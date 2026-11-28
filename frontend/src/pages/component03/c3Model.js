@@ -59,3 +59,82 @@ export function gainsByTechnology(actions = []) {
   for (const action of actions) if (action.action === 'learn' && action.score_gain > 0) map[action.technology] = action
   return map
 }
+
+// ---------- "Why not X?" ----------
+const fmt = value => Math.abs(value).toFixed(2)
+
+// Plain-language summary of a contrast response, built only from its numbers.
+export function contrastSummary(c) {
+  const lead = c.factors.filter(f => f.favours === 'best')
+  const back = c.factors.filter(f => f.favours === 'target')
+  const lines = []
+  lines.push(c.score_gap === 0
+    ? `${c.best_job} and ${c.target_job} have the same displayed score; ${c.best_job} is ahead on the model's unrounded score.`
+    : `${c.best_job} scores ${fmt(c.score_gap)} pts higher than ${c.target_job} (rank #${c.target_rank}).`)
+  if (lead[0]) lines.push(`The biggest reason: ${lead[0].label} gives ${c.best_job} ${fmt(lead[0].difference)} pts more.`)
+  if (back[0]) lines.push(`${c.target_job} is ahead on ${back[0].label} (+${fmt(back[0].difference)} pts), but not by enough.`)
+  return lines
+}
+
+// Bar width (0–1) of each factor relative to the largest difference.
+export function contrastWidths(factors) {
+  const max = Math.max(...factors.map(f => Math.abs(f.difference)), 0.01)
+  return factors.map(f => Math.abs(f.difference) / max)
+}
+
+// Occupation search: titles that start with the query first, then ones that contain it.
+export function searchOccupations(list, query, exclude = [], limit = 8) {
+  const q = query.trim().toLowerCase()
+  if (q.length < 2) return []
+  const skip = new Set(exclude)
+  const hits = list.filter(o => !skip.has(o.code) && o.title.toLowerCase().includes(q))
+  return hits.sort((a, b) => Number(!a.title.toLowerCase().startsWith(q)) - Number(!b.title.toLowerCase().startsWith(q)) || a.title.localeCompare(b.title)).slice(0, limit)
+}
+
+// ---------- Dream-career goal ----------
+export function goalSummary(g) {
+  if (g.is_best) return `${g.target_job} is already your best match.`
+  const n = g.steps.length
+  if (!n) return `No single skill change moves ${g.target_job} closer to #1 right now.`
+  const plural = n === 1 ? 'change' : 'changes'
+  return g.reaches_rank_1
+    ? `${n} skill ${plural} would make ${g.target_job} your #1 match (from #${g.start.rank}).`
+    : `${n} skill ${plural} would move ${g.target_job} from #${g.start.rank} to #${g.final.rank}; it would still be ${g.steps[n - 1].gap_to_top.toFixed(2)} pts behind ${g.steps[n - 1].leader}.`
+}
+
+// SVG path for a line chart of `values` in a w x h box on a shared [lo, hi] scale.
+export function linePath(values, w, h, lo, hi) {
+  const span = hi - lo || 1
+  return values.map((v, i) => `${i ? 'L' : 'M'}${((i / Math.max(values.length - 1, 1)) * w).toFixed(1)},${(h - ((v - lo) / span) * h).toFixed(1)}`).join(' ')
+}
+
+// ---------- Fit vs market demand ----------
+export function money(value) {
+  if (value == null) return '—'
+  if (value >= 1000) {
+    const k = Math.round(value / 100) / 10
+    return `$${Number.isInteger(k) ? k : k.toFixed(1)}K`
+  }
+  return `$${Math.round(value)}`
+}
+
+// One salary axis for every row (p25..p75 bars and median ticks share the same scale).
+export function salaryAxis(salaries) {
+  const known = salaries.filter(s => s && s.median != null)
+  if (!known.length) return null
+  const lo = Math.min(...known.map(s => s.p25)), hi = Math.max(...known.map(s => s.p75))
+  const pad = Math.max((hi - lo) * 0.08, 1000)
+  const min = Math.max(0, lo - pad), max = hi + pad
+  return { min, max, position: value => ((value - min) / (max - min)) * 100 }
+}
+
+// USD amount in Sri Lankan rupees at the given rate: "Rs 59.8M", "Rs 4.99M", "Rs 850K".
+export function rupees(usd, rate) {
+  if (usd == null || !rate) return '\u2014'
+  const value = usd * rate
+  if (value >= 1e6) return `Rs ${(value / 1e6).toFixed(value >= 1e8 ? 0 : value >= 1e7 ? 1 : 2)}M`
+  if (value >= 1e3) return `Rs ${Math.round(value / 1e3)}K`
+  return `Rs ${Math.round(value)}`
+}
+
+export const DEMAND_TEXT = { high: 'High demand', medium: 'Medium demand', low: 'Low demand', none: 'No listings seen' }

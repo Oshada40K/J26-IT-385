@@ -1,0 +1,18 @@
+{
+  "structural": {
+    "features": 21,
+    "demographic_features": [],
+    "passed": true
+  },
+  "identity_invariance": {
+    "profiles": 100,
+    "passed_share": 1.0,
+    "max_score_difference": 0.0
+  },
+  "adapter_invariance": {
+    "passed": true,
+    "detail": "personal fields ignored"
+  },
+  "limits": "This confirms the model is blind to those attributes; it does not test indirect bias that could\ncome from which skills appear on CVs (that would need real demographic data and consent).",
+  "passed": true
+}

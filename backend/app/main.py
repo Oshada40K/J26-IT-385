@@ -13,6 +13,7 @@ from app.component01_skill.router import router as skill_router
 from app.component02_personality.router import router as personality_router
 from app.component03_career.router import router as career_router
 from app.component03_career.service import career_lifespan
+from app.component03_career.research import router as career_research_router  # C3 feedback + user study (consent only)
 from app.component04_roadmap.router import router as roadmap_router
 from app.market_pulse.router import router as market_router  # Home page: Career Market Pulse
 
@@ -43,6 +44,7 @@ def health():
 app.include_router(skill_router)
 app.include_router(personality_router)
 app.include_router(career_router)
+app.include_router(career_research_router)
 app.include_router(roadmap_router)
 app.include_router(auth_router)
 app.include_router(profile_router)

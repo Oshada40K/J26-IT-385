@@ -320,7 +320,7 @@ export function ConfidenceSection({ unc, stability }) {
 }
 
 // ---------- 7. Top 5 ----------
-export function TopJobsSection({ jobs }) {
+export function TopJobsSection({ jobs, renderExtra, footer }) {
   const [zoom, setZoom] = useState(false)
   const [ref, seen] = useSeen(0.2)
   const top = jobs[0].score
@@ -340,10 +340,11 @@ export function TopJobsSection({ jobs }) {
           <span className="c3-job-title">{job.job}
             <span className="c3-job-tag">{job.ranking === 1 ? 'Best match' : gap.tied ? <b className="c3-tie">Tied for #1</b> : `${gap.label} vs #1`}</span></span>
           <div className="c3-bar" aria-hidden="true"><i style={{ '--w': Math.max(width, 1) / 100 }} /></div>
-          <span className="c3-job-score">{job.score.toFixed(2)}</span>
+          <span className="c3-job-score">{job.score.toFixed(2)}{renderExtra?.(job)}</span>
         </li>
       })}
     </ol>
+    {footer}
   </Section>
 }
 
