@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { confidenceShares, contrastSummary, goalSummary, linePath, contrastWidths, searchOccupations, gainsByTechnology, gapToTop, isNarrow, isTechnicalFactor, rangeLabel, reasonMatches, zoomAxis } from './c3Model.js'
+import { confidenceShares, contrastSummary, money, salaryAxis, goalSummary, linePath, contrastWidths, searchOccupations, gainsByTechnology, gapToTop, isNarrow, isTechnicalFactor, rangeLabel, reasonMatches, zoomAxis } from './c3Model.js'
 
 const REASONS = [
   'The main reason for this match: how many of your technical skills this job actually uses.',
@@ -66,4 +66,13 @@ test('goal summary and line path', () => {
   assert.match(goalSummary({ ...base, reaches_rank_1: true, final: { rank: 1 }, steps: [{}, {}] }), /2 skill changes would make Civil Engineers your #1 match/)
   assert.equal(goalSummary({ ...base, is_best: true, steps: [] }), 'Civil Engineers is already your best match.')
   assert.equal(linePath([0, 10], 100, 50, 0, 10), 'M0.0,50.0 L100.0,0.0')
+})
+
+test('money format and shared salary axis', () => {
+  assert.equal(money(180000), '$180K')
+  assert.equal(money(218700), '$218.7K')
+  assert.equal(money(null), '—')
+  const axis = salaryAxis([{ median: 180000, p25: 160000, p75: 210000 }, null, { median: 134525, p25: 64500, p75: 218012 }])
+  assert.ok(axis.position(64500) > 0 && axis.position(218012) < 100)
+  assert.equal(salaryAxis([null, { median: null }]), null)
 })

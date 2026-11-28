@@ -107,3 +107,25 @@ export function linePath(values, w, h, lo, hi) {
   const span = hi - lo || 1
   return values.map((v, i) => `${i ? 'L' : 'M'}${((i / Math.max(values.length - 1, 1)) * w).toFixed(1)},${(h - ((v - lo) / span) * h).toFixed(1)}`).join(' ')
 }
+
+// ---------- Fit vs market demand ----------
+export function money(value) {
+  if (value == null) return '—'
+  if (value >= 1000) {
+    const k = Math.round(value / 100) / 10
+    return `$${Number.isInteger(k) ? k : k.toFixed(1)}K`
+  }
+  return `$${Math.round(value)}`
+}
+
+// One salary axis for every row (p25..p75 bars and median ticks share the same scale).
+export function salaryAxis(salaries) {
+  const known = salaries.filter(s => s && s.median != null)
+  if (!known.length) return null
+  const lo = Math.min(...known.map(s => s.p25)), hi = Math.max(...known.map(s => s.p75))
+  const pad = Math.max((hi - lo) * 0.08, 1000)
+  const min = Math.max(0, lo - pad), max = hi + pad
+  return { min, max, position: value => ((value - min) / (max - min)) * 100 }
+}
+
+export const DEMAND_TEXT = { high: 'High demand', medium: 'Medium demand', low: 'Low demand', none: 'No listings seen' }

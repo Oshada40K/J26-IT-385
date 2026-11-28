@@ -23,8 +23,12 @@ def _options(levels, job):
     """Single changes for the goal job: missing tools (in-demand first) and +1 on matched tools."""
     learn = []
     missing = [(k, item) for k, item in job["tech"].items() if levels.get(k, 0) == 0 and k in inference.IDF]
-    missing.sort(key=lambda kv: (not kv[1]["in_demand"], -inference.IDF[kv[0]], kv[0]))
-    for key, item in missing:
+    # Suggest realistic, mainstream tools: in-demand ones first, and among those the ones used by the
+    # most occupations (lowest IDF). Rare niche products are only offered when nothing in-demand is left.
+    in_demand = [kv for kv in missing if kv[1]["in_demand"]]
+    pool = in_demand if in_demand else missing
+    pool.sort(key=lambda kv: (inference.IDF[kv[0]], kv[0]))
+    for key, item in pool:
         if len(learn) >= LEARN_OPTIONS:
             break
         name = insights._learn_name(key)

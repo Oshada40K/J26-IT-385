@@ -8,13 +8,15 @@ different part of it, so the results are always consistent with each other:
   GET /api/career/contrast   -> "Why not X?": the best job compared with any chosen occupation
   GET /api/career/goal       -> dream-career plan: skill steps that would make a chosen job #1
   GET /api/career/explanation-quality -> exactness, sparsity and faithfulness of the SHAP explanation
+  GET /api/career/market-fit -> each recommended career's fit next to live job demand and salaries
   GET /api/career/occupations -> every eligible occupation (code + title) for the job picker
   GET /api/career/insights     -> what-if actions, confidence-aware score ranges, explanation stability
 Pass ?candidate_id=... with the user's login token to use their real CV profile.
 """
 from fastapi import APIRouter, Query, Request
+from starlette.concurrency import run_in_threadpool
 
-from . import contrast, service
+from . import contrast, market_fit, service
 from .explanation_text import explanation_details
 from .schemas import (BestJobResponse, ContrastResponse, ErrorResponse, ExplanationResponse, GoalResponse, InsightsResponse,
                       OccupationsResponse, QualityResponse, TopJobsResponse)
@@ -108,3 +110,14 @@ async def career_goal(request: Request, job: str = Query(min_length=1, descripti
 async def explanation_quality(request: Request, candidate_id: str | None = Query(default=None, min_length=1)):
     result = await service.recommend_with_quality(request, candidate_id)
     return {**{key: result[key] for key in META}, **result["extra"]}
+
+@router.get("/market-fit", responses=ERRORS,
+            summary="Fit vs market demand: each recommended career's match score next to live job-board demand and salaries",
+            description=("Fit (prototype model score) and demand (Market Pulse listings, demand rank, 7-day new postings and "
+                         "disclosed salaries for Sri Lanka, remote and global) side by side; they are never combined."))
+async def market_fit_view(request: Request, candidate_id: str | None = Query(default=None, min_length=1)):
+    result = await service.recommend(request, candidate_id)
+    jobs = [{"ranking": job["rank"], "job": job["job_title"], "score": job["match_score_0_to_100"]}
+            for job in [result["best_job"], *result["alternative_jobs"]]]
+    body = await run_in_threadpool(market_fit.compute_market_fit, jobs)
+    return {**{key: result[key] for key in META}, **body}

@@ -373,15 +373,15 @@ html[data-theme='dark'] .c3-factor-tip { color: #0B1020; background: #E6E8F2; }
 html[data-theme='dark'] .c3-whynot { --c3-target: #A5B4FC; --c3-target-soft: rgb(129 140 248 / 16%); }
 .c3-whynot-badge { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 600; color: var(--color-primary); background: var(--color-primary-soft); }
 .c3-whynot-picker { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 18px; }
-.c3-whynot-picks { display: flex; flex-wrap: wrap; gap: 8px; }
-.c3-whynot-pick { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 6px 14px 6px 6px; border-radius: 999px; font-size: 13px; font-weight: 500; color: var(--color-text); background: var(--c3-raised); border: 1px solid var(--color-border); cursor: pointer; transition: transform 200ms var(--c3-ease), border-color 200ms, background-color 200ms, box-shadow 200ms; }
+.c3-whynot-picks { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; max-width: 100%; }
+.c3-whynot-pick { max-width: 100%; text-align: left; display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 6px 14px 6px 6px; border-radius: 999px; font-size: 13px; font-weight: 500; color: var(--color-text); background: var(--c3-raised); border: 1px solid var(--color-border); cursor: pointer; transition: transform 200ms var(--c3-ease), border-color 200ms, background-color 200ms, box-shadow 200ms; }
 .c3-whynot-pick:hover { transform: translateY(-1px); border-color: var(--c3-target); }
 .c3-whynot-pick.is-on { color: var(--c3-target); background: var(--c3-target-soft); border-color: var(--c3-target); box-shadow: 0 0 0 3px var(--c3-target-soft); }
 .c3-whynot-rank { display: grid; place-items: center; min-width: 26px; height: 24px; padding: 0 6px; border-radius: 999px; font: 600 11.5px var(--font-mono); color: var(--color-text-secondary); background: var(--color-surface); border: 1px solid var(--color-border); }
 .c3-whynot-search { position: relative; flex: 1 1 240px; max-width: 380px; margin-left: auto; color: var(--color-text-secondary); }
 .c3-whynot-search > svg { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); pointer-events: none; z-index: 1; }
-.c3-page .c3-whynot-search input { width: 100%; height: 38px; padding: 0 12px 0 36px; border-radius: 10px; font-size: 13px; color: var(--color-text); background: var(--color-surface); border: 1px solid var(--color-border); }
-.c3-page .c3-whynot-search input:focus { outline: none; border-color: var(--c3-target); box-shadow: 0 0 0 3px var(--c3-target-soft); }
+.c3-page .c3-card .c3-whynot-search input[role='combobox'] { width: 100%; min-height: 0; margin: 0; height: 38px; padding: 0 12px 0 36px; border-radius: 10px; font-size: 13px; color: var(--color-text); background: var(--color-surface); border: 1px solid var(--color-border); }
+.c3-page .c3-card .c3-whynot-search input[role='combobox']:focus { outline: none; border-color: var(--c3-target); box-shadow: 0 0 0 3px var(--c3-target-soft); }
 .c3-whynot-options { position: absolute; z-index: 20; left: 0; right: 0; top: calc(100% + 6px); margin: 0; padding: 6px; list-style: none; border-radius: 12px; background: var(--color-surface); border: 1px solid var(--color-border); box-shadow: 0 16px 40px rgb(15 23 42 / 18%); animation: c3-pop 180ms var(--c3-ease) both; }
 .c3-whynot-options li { display: flex; justify-content: space-between; gap: 10px; padding: 8px 10px; border-radius: 8px; font-size: 13px; color: var(--color-text); cursor: pointer; }
 .c3-whynot-options li span { font: 11px var(--font-mono); color: var(--color-text-secondary); }
@@ -523,6 +523,57 @@ html[data-theme='dark'] .c3-goal, html[data-theme='dark'] .c3-quality { --c3-tar
 @media (max-width: 640px) {
   .c3-goal-top { grid-template-columns: 1fr; }
   .c3-goal-step-meta { margin-left: 0; }
+}
+
+/* ---------- Fit vs market demand ---------- */
+.c3-market { --c3-fit: #6366F1; --c3-demand: #06B6D4; --c3-salary: #818CF8; }
+html[data-theme='dark'] .c3-market { --c3-fit: #A5B4FC; --c3-demand: #67E8F9; --c3-salary: #818CF8; }
+.c3-market-tabs { display: inline-flex; gap: 4px; padding: 4px; border-radius: 12px; background: var(--c3-raised); border: 1px solid var(--color-border); }
+.c3-market-tabs button { min-height: 0; padding: 7px 14px; border-radius: 9px; font-size: 12.5px; font-weight: 600; color: var(--color-text-secondary); background: transparent; border: 0; cursor: pointer; transition: background-color 200ms, color 200ms; }
+.c3-market-tabs button.is-on { color: #fff; background: var(--color-primary); box-shadow: 0 4px 12px rgb(99 102 241 / 30%); }
+.c3-market-head, .c3-market-row { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, .9fr) minmax(0, 1.2fr) minmax(0, 1.5fr); align-items: center; gap: 18px; }
+.c3-market-head { padding: 0 12px 8px; font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--color-text-secondary); border-bottom: 1px solid var(--color-border); }
+.c3-market-rows { margin: 0; padding: 0; list-style: none; }
+.c3-market-row { padding: 14px 12px; border-bottom: 1px solid var(--color-border); animation: c3-rise 450ms var(--c3-ease) backwards; animation-delay: calc(var(--i) * 70ms); transition: background-color 200ms; }
+.c3-market-row:hover { background: var(--c3-raised); }
+.c3-market-job { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.c3-market-job strong { display: block; font-size: 13.5px; line-height: 1.3; }
+.c3-market-family { display: block; margin-top: 2px; font-size: 11.5px; color: var(--color-text-secondary); }
+.c3-market-family.is-none { font-style: italic; }
+.c3-market-fit, .c3-market-demand, .c3-market-salary { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.c3-market-demand { flex-wrap: wrap; row-gap: 4px; }
+.c3-market-demand.is-none, .c3-market-salary.is-none { font-size: 12px; color: var(--color-text-secondary); }
+.c3-market-meter { position: relative; flex: 1 1 60px; height: 8px; min-width: 50px; border-radius: 999px; background: var(--c3-raised); overflow: hidden; }
+.c3-market-meter i { position: absolute; inset: 0; border-radius: inherit; transform-origin: left; transform: scaleX(0); transition: transform 900ms var(--c3-ease); transition-delay: calc(200ms + var(--i, 0) * 70ms); }
+.c3-market-meter.fit i { background: var(--c3-fit); }
+.c3-market-meter.demand i { background: var(--c3-demand); }
+.c3-market-body.is-in .c3-market-meter i { transform: scaleX(var(--w)); }
+.c3-market-row .c3-market-meter i { --i: inherit; }
+.c3-market-num { font: 700 13px var(--font-mono); white-space: nowrap; }
+.c3-market-n { font: 500 11px var(--font-mono); color: var(--color-text-secondary); }
+.c3-demand { padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; white-space: nowrap; border: 1px solid; }
+.c3-demand.high { color: var(--c3-up-text); background: var(--c3-up-soft); border-color: color-mix(in srgb, var(--c3-up) 45%, transparent); }
+.c3-demand.medium { color: var(--c3-amber); background: var(--c3-amber-soft); border-color: var(--c3-amber-line); }
+.c3-demand.low, .c3-demand.none { color: var(--color-text-secondary); background: var(--c3-raised); border-color: var(--color-border); }
+.c3-salary-track { position: relative; display: block; flex: 1 1 120px; height: 10px; min-width: 80px; border-radius: 999px; background: var(--c3-raised); }
+.c3-salary-range { position: absolute; top: 0; height: 100%; border-radius: 999px; background: color-mix(in srgb, var(--c3-salary) 55%, transparent); transform-origin: left; transform: scaleX(0); transition: transform 900ms var(--c3-ease) 300ms; }
+.c3-salary-median { position: absolute; top: -4px; width: 4px; height: 18px; margin-left: -2px; border-radius: 2px; background: var(--c3-salary); box-shadow: 0 0 0 2px var(--color-surface); opacity: 0; transition: opacity 300ms 900ms; }
+.c3-market-body.is-in .c3-salary-range { transform: scaleX(1); }
+.c3-market-body.is-in .c3-salary-median { opacity: 1; }
+.c3-market-axis { display: flex; justify-content: space-between; margin: 6px 12px 0 calc(62.5% + 12px); font: 500 11px var(--font-mono); color: var(--color-text-secondary); }
+.c3-market-link { display: inline-flex; align-items: center; gap: 4px; font-weight: 600; color: var(--color-primary); }
+
+@media (max-width: 1000px) {
+  .c3-market-head { display: none; }
+  .c3-market-row { grid-template-columns: 1fr 1fr; }
+  .c3-market-job { grid-column: 1 / -1; }
+  .c3-market-salary { grid-column: 1 / -1; }
+  .c3-market-axis { display: none; }
+}
+@media (max-width: 640px) {
+  .c3-market-row { grid-template-columns: 1fr; }
+  .c3-market-tabs { width: 100%; }
+  .c3-market-tabs button { flex: 1; }
 }
 
 /* ---------- Responsive ---------- */

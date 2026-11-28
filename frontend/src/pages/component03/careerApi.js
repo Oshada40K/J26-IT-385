@@ -44,6 +44,11 @@ export function getExplanationQuality(baseUrl, session) {
   return fetchCareer('/api/career/explanation-quality', baseUrl, session)
 }
 
+// Fit vs market demand for the five recommended careers (Market Pulse data, read-only).
+export function getMarketFit(baseUrl, session) {
+  return fetchCareer('/api/career/market-fit', baseUrl, session)
+}
+
 // Every eligible occupation ({ code, title }) for the "Why not X?" picker. Not candidate-specific.
 export async function getOccupations(baseUrl) {
   const response = await fetch(`${baseUrl}/api/career/occupations`)
