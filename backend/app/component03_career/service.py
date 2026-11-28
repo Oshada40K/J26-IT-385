@@ -19,7 +19,7 @@ from fastapi import HTTPException, Request
 from pydantic import ValidationError
 from starlette.concurrency import run_in_threadpool
 
-from . import contrast, explanation_quality, goal, insights, skill_resolver
+from . import contrast, effort, explanation_quality, goal, insights, narrative, onet_fit, sandbox, skill_resolver, transition
 from .job_matching_training_output import inference
 from .schemas import SoftProfile
 from .profile_adapter import adapt_technical_profile, assessment_confidence
@@ -125,6 +125,38 @@ async def recommend_with_goal(request: Request, candidate_id: str | None, target
     if contrast.job_index(target_code) is None:
         raise HTTPException(404, f"Unknown occupation code: {target_code}")
     return await _run(request, candidate_id, _predict_with(lambda s, t, r: goal.compute_goal(s, t, r, target_code)))
+
+
+async def _known(target_code):
+    if contrast.job_index(target_code) is None:
+        raise HTTPException(404, f"Unknown occupation code: {target_code}")
+
+
+async def recommend_with_transition(request: Request, candidate_id: str | None, target_code: str):
+    await _known(target_code)
+    return await _run(request, candidate_id, _predict_with(lambda s, t, r: transition.compute_transition(s, t, r, target_code)))
+
+
+async def recommend_with_effort(request: Request, candidate_id: str | None, target_code: str | None):
+    if target_code:
+        await _known(target_code)
+    return await _run(request, candidate_id, _predict_with(lambda s, t, r: effort.compute_effort(s, t, r, target_code)))
+
+
+async def recommend_with_sandbox(request: Request, candidate_id: str | None, changes: list):
+    return await _run(request, candidate_id, _predict_with(lambda s, t, r: sandbox.compute_sandbox(s, t, changes)))
+
+
+async def recommend_with_narrative(request: Request, candidate_id: str | None = None):
+    return await _run(request, candidate_id, _predict_with(lambda s, t, r: narrative.compute_narrative(r)))
+
+
+async def recommend_with_interests(request: Request, candidate_id: str | None, traits: dict):
+    return await _run(request, candidate_id, _predict_with(lambda s, t, r: onet_fit.interest_fit(s, t, r, traits)))
+
+
+async def recommend_with_knowledge(request: Request, candidate_id: str | None, areas: list):
+    return await _run(request, candidate_id, _predict_with(lambda s, t, r: onet_fit.knowledge_fit(s, t, r, areas)))
 
 
 # Explanation-quality metrics (exactness, sparsity, deletion faithfulness, ablation agreement).

@@ -9,6 +9,7 @@ O*NET occupations are linked to Market Pulse career families by the hand-checked
 below (not by title regexes, which mis-map titles such as "Credit Analysts"). Careers outside
 the crosswalk have no tracked market data and are reported as such; nothing is estimated.
 """
+from . import exchange_rate
 from ..market_pulse import config as market_config
 from ..market_pulse import service as market
 
@@ -93,6 +94,8 @@ def compute_market_fit(jobs):
         "jobs": rows,
         "min_salary_sample": next((b.get("min_salary_sample") for b in blocks.values() if b.get("min_salary_sample")), None),
         "salary_basis": "Yearly USD pay as disclosed in listings (monthly x12); a median needs a minimum sample.",
+        # Current USD->LKR rate for showing salaries in rupees; None means show USD only.
+        "exchange_rate": exchange_rate.usd_to_lkr(),
         "meaning": ("Fit is the prototype model's skill-match score. Demand is counted from public job-board listings "
                     "(Market Pulse) for the matching career family, not the whole labour market. They are shown side by "
                     "side and never combined. Careers outside the tracked tech families have no market data."),

@@ -13,6 +13,8 @@ import { ConfidenceSection, Hero, MethodSection, PathsSection, SkillsSection, To
 import { WhyNotSection } from './c3WhyNot.jsx'
 import { GoalSection, QualitySection } from './c3Goal.jsx'
 import { MarketFitSection } from './c3Market.jsx'
+import { ExploreSection, NarrativeSection } from './c3Explore.jsx'
+import { FeedbackButtons, FeedbackNote, FeedbackProvider, StudySection } from './c3Research.jsx'
 import { API_BASE_URL } from '../../api/client.js'
 import { savedSession } from '../component01/skillApi.js'
 import { ENDPOINTS, describeCareerError, getCareerInsights, getCareerResult } from './careerApi.js'
@@ -148,6 +150,7 @@ export default function CareerRecommendation() {
         {why && (
           <>
             <WhySection reasons={why.key_reasons} factors={why.factors} shapText={why.explanation.split(/(?<=\.)\s+/).filter(Boolean)} focus={focus} onFocus={setFocus} />
+            <NarrativeSection />
             <SkillsSection matched={why.matched_technologies} toLearn={why.skills_to_learn} gains={gainsByTechnology(extra?.counterfactuals?.actions)}
               target={extra?.counterfactuals?.target || best?.best_job} highlightMatched={Boolean(focus && isTechnicalFactor(focus))} onLearn={showSkill} />
           </>
@@ -155,6 +158,7 @@ export default function CareerRecommendation() {
 
         {top && <WhyNotSection bestTitle={best?.best_job || top.jobs[0].job} topJobs={top.jobs} candidateId={metadata.candidate_id} />}
         {top && <GoalSection bestTitle={best?.best_job || top.jobs[0].job} topJobs={top.jobs} candidateId={metadata.candidate_id} />}
+        {top && <ExploreSection bestTitle={best?.best_job || top.jobs[0].job} skillsToLearn={why?.skills_to_learn || []} />}
 
         {metadata && !extra && insights.loading && (
           <div className="c3-card c3-full c3-insights-pending" role="status">
@@ -179,7 +183,7 @@ export default function CareerRecommendation() {
           </>
         )}
 
-        {top && <TopJobsSection jobs={top.jobs} />}
+        {top && <FeedbackProvider candidateId={metadata.candidate_id}><TopJobsSection jobs={top.jobs} renderExtra={job => <FeedbackButtons job={job} />} footer={<FeedbackNote />} /></FeedbackProvider>}
         {top && <MarketFitSection candidateId={metadata.candidate_id} />}
 
         {best?.unrecognised_skills?.length > 0 && (
@@ -189,6 +193,7 @@ export default function CareerRecommendation() {
         )}
 
         {metadata && <QualitySection candidateId={metadata.candidate_id} />}
+        {metadata && <StudySection />}
         {metadata && <MethodSection data={metadata} />}
       </div>
     </div>
@@ -199,8 +204,8 @@ export default function CareerRecommendation() {
 function SectionNav({ heroRef, onGo, hasWhy, hasInsights, hasTop }) {
   const heroVisible = useInViewport(heroRef)
   const items = [
-    ['c3-best', 'Best match', true], ['c3-why', 'Why', hasWhy], ['c3-skills', 'Skills', hasWhy], ['c3-whynot', 'Why not?', hasTop], ['c3-goal', 'Dream career', hasTop], ['c3-whatif', 'What-if', hasInsights],
-    ['c3-paths', 'Other paths', hasInsights], ['c3-confidence', 'Confidence', hasInsights], ['c3-top5', 'Top 5', hasTop], ['c3-market', 'Market', hasTop], ['c3-quality', 'Trust', true], ['c3-method', 'Method', true],
+    ['c3-best', 'Best match', true], ['c3-why', 'Why', hasWhy], ['c3-skills', 'Skills', hasWhy], ['c3-whynot', 'Why not?', hasTop], ['c3-goal', 'Dream career', hasTop], ['c3-explore', 'Explore', hasTop], ['c3-whatif', 'What-if', hasInsights],
+    ['c3-paths', 'Other paths', hasInsights], ['c3-confidence', 'Confidence', hasInsights], ['c3-top5', 'Top 5', hasTop], ['c3-market', 'Market', hasTop], ['c3-quality', 'Trust', true], ['c3-study', 'Study', true], ['c3-method', 'Method', true],
   ].filter(([, , shown]) => shown)
   const ids = items.map(([id]) => id).join()
   const [active, setActive] = useState(items[0][0])

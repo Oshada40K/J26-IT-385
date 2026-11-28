@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { confidenceShares, contrastSummary, money, salaryAxis, goalSummary, linePath, contrastWidths, searchOccupations, gainsByTechnology, gapToTop, isNarrow, isTechnicalFactor, rangeLabel, reasonMatches, zoomAxis } from './c3Model.js'
+import { confidenceShares, contrastSummary, money, rupees, salaryAxis, goalSummary, linePath, contrastWidths, searchOccupations, gainsByTechnology, gapToTop, isNarrow, isTechnicalFactor, rangeLabel, reasonMatches, zoomAxis } from './c3Model.js'
 
 const REASONS = [
   'The main reason for this match: how many of your technical skills this job actually uses.',
@@ -75,4 +75,11 @@ test('money format and shared salary axis', () => {
   const axis = salaryAxis([{ median: 180000, p25: 160000, p75: 210000 }, null, { median: 134525, p25: 64500, p75: 218012 }])
   assert.ok(axis.position(64500) > 0 && axis.position(218012) < 100)
   assert.equal(salaryAxis([null, { median: null }]), null)
+})
+
+test('rupee conversion uses the given rate and never guesses one', () => {
+  assert.equal(rupees(180000, 332.5), 'Rs 59.9M')
+  assert.equal(rupees(15000, 332.5), 'Rs 4.99M')
+  assert.equal(rupees(2000, 332.5), 'Rs 665K')
+  assert.equal(rupees(180000, null), '\u2014')
 })

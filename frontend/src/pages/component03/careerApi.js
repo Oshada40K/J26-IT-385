@@ -49,6 +49,34 @@ export function getMarketFit(baseUrl, session) {
   return fetchCareer('/api/career/market-fit', baseUrl, session)
 }
 
+// Explore tools (all re-run the saved model; see the backend modules of the same names).
+export const getNarrative = (baseUrl, session) => fetchCareer('/api/career/narrative', baseUrl, session)
+export const getEffort = (baseUrl, session, code) => fetchCareer('/api/career/effort', baseUrl, session, code ? { job: code } : {})
+export const getTransition = (baseUrl, session, code) => fetchCareer('/api/career/transition', baseUrl, session, { job: code })
+export const runSandbox = (baseUrl, session, changes) => fetchCareer('/api/career/sandbox', baseUrl, session, {}, { changes })
+export const getInterestFit = (baseUrl, session, traits) => fetchCareer('/api/career/interest-fit', baseUrl, session, {}, { traits })
+export const getKnowledgeFit = (baseUrl, session, areas) => fetchCareer('/api/career/knowledge-fit', baseUrl, session, {}, { areas })
+export async function getKnowledgeAreas(baseUrl) {
+  const response = await fetch(`${baseUrl}/api/career/knowledge-areas`)
+  if (!response.ok) throw new Error(`API error ${response.status}: ${await response.text()}`)
+  return (await response.json()).areas
+}
+
+// Component 02's own scoring API, called with the answers Component 02 keeps in this browser tab
+// (sessionStorage "careernova-personality-draft"). Read-only use; returns null when there are none.
+export async function personalityTraits(baseUrl) {
+  let draft
+  try { draft = JSON.parse(sessionStorage.getItem('careernova-personality-draft') || 'null') } catch { draft = null }
+  if (!draft) return null
+  const texts = Object.values(draft.text || {}).filter(text => typeof text === 'string' && text.trim())
+  const payload = { questionnaire: draft.questionnaire ? draft.likert : null, sjt: draft.sjt ? draft.choices : null,
+    answers: draft.writing && texts.length ? texts : null }
+  if (!payload.questionnaire && !payload.sjt && !payload.answers) return null
+  const response = await fetch(`${baseUrl}/api/personality/assess`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) })
+  if (!response.ok) return null
+  return (await response.json()).traits || null
+}
+
 // Every eligible occupation ({ code, title }) for the "Why not X?" picker. Not candidate-specific.
 export async function getOccupations(baseUrl) {
   const response = await fetch(`${baseUrl}/api/career/occupations`)
@@ -56,12 +84,13 @@ export async function getOccupations(baseUrl) {
   return (await response.json()).occupations
 }
 
-async function fetchCareer(path, baseUrl, session, extra = {}) {
+async function fetchCareer(path, baseUrl, session, extra = {}, body) {
   const live = Boolean(session?.candidate_id && session?.access_token)
   const params = new URLSearchParams({ ...extra, ...(live ? { candidate_id: session.candidate_id } : {}) }).toString()
   const query = params ? `?${params}` : ''
   const headers = live ? { Authorization: `Bearer ${session.access_token}` } : {}
-  const response = await fetch(`${baseUrl}${path}${query}`, { headers })
+  if (body !== undefined) headers['Content-Type'] = 'application/json'
+  const response = await fetch(`${baseUrl}${path}${query}`, body === undefined ? { headers } : { method: 'POST', headers, body: JSON.stringify(body) })
   if (!response.ok) throw new Error(`API error ${response.status}: ${await response.text()}`)
   const data = await response.json()
   if (live && data.candidate_id !== session.candidate_id) {

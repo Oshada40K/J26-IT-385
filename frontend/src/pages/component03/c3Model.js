@@ -128,4 +128,13 @@ export function salaryAxis(salaries) {
   return { min, max, position: value => ((value - min) / (max - min)) * 100 }
 }
 
+// USD amount in Sri Lankan rupees at the given rate: "Rs 59.8M", "Rs 4.99M", "Rs 850K".
+export function rupees(usd, rate) {
+  if (usd == null || !rate) return '\u2014'
+  const value = usd * rate
+  if (value >= 1e6) return `Rs ${(value / 1e6).toFixed(value >= 1e8 ? 0 : value >= 1e7 ? 1 : 2)}M`
+  if (value >= 1e3) return `Rs ${Math.round(value / 1e3)}K`
+  return `Rs ${Math.round(value)}`
+}
+
 export const DEMAND_TEXT = { high: 'High demand', medium: 'Medium demand', low: 'Low demand', none: 'No listings seen' }

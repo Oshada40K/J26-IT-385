@@ -9,14 +9,20 @@ different part of it, so the results are always consistent with each other:
   GET /api/career/goal       -> dream-career plan: skill steps that would make a chosen job #1
   GET /api/career/explanation-quality -> exactness, sparsity and faithfulness of the SHAP explanation
   GET /api/career/market-fit -> each recommended career's fit next to live job demand and salaries
+  GET /api/career/transition -> career map: stepping-stone careers from the best match to a goal career
+  GET /api/career/effort     -> score gain per hour of learning (Component 04 hour rule)
+  POST /api/career/sandbox   -> change several skills at once and re-rank all careers
+  GET /api/career/narrative  -> plain-language explanation with every statement verified against SHAP
+  POST /api/career/interest-fit / knowledge-fit -> separate RIASEC-interest and domain-knowledge fit
   GET /api/career/occupations -> every eligible occupation (code + title) for the job picker
   GET /api/career/insights     -> what-if actions, confidence-aware score ranges, explanation stability
 Pass ?candidate_id=... with the user's login token to use their real CV profile.
 """
-from fastapi import APIRouter, Query, Request
+from fastapi import APIRouter, HTTPException, Query, Request
+from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
-from . import contrast, market_fit, service
+from . import contrast, market_fit, onet_fit, service
 from .explanation_text import explanation_details
 from .schemas import (BestJobResponse, ContrastResponse, ErrorResponse, ExplanationResponse, GoalResponse, InsightsResponse,
                       OccupationsResponse, QualityResponse, TopJobsResponse)
@@ -121,3 +127,68 @@ async def market_fit_view(request: Request, candidate_id: str | None = Query(def
             for job in [result["best_job"], *result["alternative_jobs"]]]
     body = await run_in_threadpool(market_fit.compute_market_fit, jobs)
     return {**{key: result[key] for key in META}, **body}
+
+
+def _extra(result):
+    extra = result["extra"]
+    if isinstance(extra, dict) and extra.get("error"):
+        raise HTTPException(422, extra["error"])
+    return {**{key: result[key] for key in META}, **extra}
+
+
+@router.get("/transition", responses={**ERRORS, 404: {"model": ErrorResponse}},
+            summary="Career transition map: stepping-stone careers between the best match and a goal career")
+async def career_transition(request: Request, job: str = Query(min_length=1), candidate_id: str | None = Query(default=None, min_length=1)):
+    return _extra(await service.recommend_with_transition(request, candidate_id, job))
+
+
+@router.get("/effort", responses={**ERRORS, 404: {"model": ErrorResponse}},
+            summary="Effort-aware plan: model score gain per hour of learning, using Component 04's hour rule")
+async def career_effort(request: Request, job: str | None = Query(default=None, min_length=1),
+                        candidate_id: str | None = Query(default=None, min_length=1)):
+    return _extra(await service.recommend_with_effort(request, candidate_id, job))
+
+
+class SkillChange(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+    level: float = Field(ge=0, le=5)
+
+
+class SandboxInput(BaseModel):
+    changes: list[SkillChange] = Field(default_factory=list, max_length=40)
+
+
+@router.post("/sandbox", responses=ERRORS, summary="Skill sandbox: set several skill levels and re-rank every career")
+async def career_sandbox(body: SandboxInput, request: Request, candidate_id: str | None = Query(default=None, min_length=1)):
+    return _extra(await service.recommend_with_sandbox(request, candidate_id, [c.model_dump() for c in body.changes]))
+
+
+@router.get("/narrative", responses=ERRORS, summary="Plain-language explanation, every statement checked against SHAP")
+async def career_narrative(request: Request, candidate_id: str | None = Query(default=None, min_length=1)):
+    return _extra(await service.recommend_with_narrative(request, candidate_id))
+
+
+class TraitsInput(BaseModel):
+    traits: dict[str, float] = Field(description="Component 02 Big Five: OPN, CON, EXT, AGR, NEU as P(high) 0-1")
+
+
+@router.post("/interest-fit", responses=ERRORS, summary="Personality-interest (RIASEC) fit, estimated from Component 02 traits")
+async def career_interest_fit(body: TraitsInput, request: Request, candidate_id: str | None = Query(default=None, min_length=1)):
+    missing = [t for t in onet_fit.TRAITS if t not in body.traits or not 0 <= body.traits[t] <= 1]
+    if missing:
+        raise HTTPException(422, f"Traits must include {', '.join(onet_fit.TRAITS)} between 0 and 1 (missing or invalid: {', '.join(missing)})")
+    return _extra(await service.recommend_with_interests(request, candidate_id, body.traits))
+
+
+class KnowledgeInput(BaseModel):
+    areas: list[str] = Field(min_length=1, max_length=33)
+
+
+@router.get("/knowledge-areas", summary="The 33 O*NET knowledge areas a student can choose from")
+def career_knowledge_areas():
+    return {"areas": onet_fit.knowledge_areas()}
+
+
+@router.post("/knowledge-fit", responses=ERRORS, summary="Domain-knowledge fit for chosen O*NET knowledge areas")
+async def career_knowledge_fit(body: KnowledgeInput, request: Request, candidate_id: str | None = Query(default=None, min_length=1)):
+    return _extra(await service.recommend_with_knowledge(request, candidate_id, body.areas))

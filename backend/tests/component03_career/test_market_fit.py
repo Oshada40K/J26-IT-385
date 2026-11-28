@@ -22,7 +22,29 @@ def salaries(market):
             'insufficient': [{'career': 'QA / Test Engineer', 'sample_size': 2}]}
 
 
+RATE = {'usd_to_lkr': 300.0, 'as_of': '2026-11-28', 'source': 'test', 'source_url': 'x'}
+
+
+@mock.patch.object(market_fit.exchange_rate, 'usd_to_lkr', lambda: RATE)
 class MarketFitTests(unittest.TestCase):
+    def test_exchange_rate_is_passed_through_or_none(self):
+        with mock.patch.object(market_fit.market, 'trending', trending), mock.patch.object(market_fit.market, 'salary_insights', salaries):
+            self.assertEqual(market_fit.compute_market_fit([])['exchange_rate'], RATE)
+            with mock.patch.object(market_fit.exchange_rate, 'usd_to_lkr', lambda: None):
+                self.assertIsNone(market_fit.compute_market_fit([])['exchange_rate'])
+
+
+class ExchangeRateTests(unittest.TestCase):
+    def test_rate_fetch_failure_returns_none(self):
+        from app.component03_career import exchange_rate as fx
+        fx._cache.update(value=None, fetched=0.0, failed=0.0)
+        with mock.patch.object(fx, '_fetch', side_effect=OSError('offline')):
+            self.assertIsNone(fx.usd_to_lkr())
+        fx._cache.update(value=None, fetched=0.0, failed=0.0)
+
+
+@mock.patch.object(market_fit.exchange_rate, 'usd_to_lkr', lambda: RATE)
+class CrosswalkAndDemandTests(unittest.TestCase):
     def test_crosswalk_uses_real_titles_and_careers(self):
         from app.market_pulse.taxonomy import CAREERS
         titles = {job['title'] for job in json.loads(CATALOGUE.read_text(encoding='utf-8'))['jobs']}
