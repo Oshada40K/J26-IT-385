@@ -11,6 +11,7 @@ import { useInViewport } from '../home/viewport.js'
 import { gainsByTechnology, isTechnicalFactor } from './c3Model.js'
 import { ConfidenceSection, Hero, MethodSection, PathsSection, SkillsSection, TopJobsSection, WhatIfSection, WhySection } from './c3Sections.jsx'
 import { WhyNotSection } from './c3WhyNot.jsx'
+import { GoalSection, QualitySection } from './c3Goal.jsx'
 import { API_BASE_URL } from '../../api/client.js'
 import { savedSession } from '../component01/skillApi.js'
 import { ENDPOINTS, describeCareerError, getCareerInsights, getCareerResult } from './careerApi.js'
@@ -152,6 +153,7 @@ export default function CareerRecommendation() {
         )}
 
         {top && <WhyNotSection bestTitle={best?.best_job || top.jobs[0].job} topJobs={top.jobs} candidateId={metadata.candidate_id} />}
+        {top && <GoalSection bestTitle={best?.best_job || top.jobs[0].job} topJobs={top.jobs} candidateId={metadata.candidate_id} />}
 
         {metadata && !extra && insights.loading && (
           <div className="c3-card c3-full c3-insights-pending" role="status">
@@ -184,6 +186,7 @@ export default function CareerRecommendation() {
           </p>
         )}
 
+        {metadata && <QualitySection candidateId={metadata.candidate_id} />}
         {metadata && <MethodSection data={metadata} />}
       </div>
     </div>
@@ -194,8 +197,8 @@ export default function CareerRecommendation() {
 function SectionNav({ heroRef, onGo, hasWhy, hasInsights, hasTop }) {
   const heroVisible = useInViewport(heroRef)
   const items = [
-    ['c3-best', 'Best match', true], ['c3-why', 'Why', hasWhy], ['c3-skills', 'Skills', hasWhy], ['c3-whynot', 'Why not?', hasTop], ['c3-whatif', 'What-if', hasInsights],
-    ['c3-paths', 'Other paths', hasInsights], ['c3-confidence', 'Confidence', hasInsights], ['c3-top5', 'Top 5', hasTop], ['c3-method', 'Method', true],
+    ['c3-best', 'Best match', true], ['c3-why', 'Why', hasWhy], ['c3-skills', 'Skills', hasWhy], ['c3-whynot', 'Why not?', hasTop], ['c3-goal', 'Dream career', hasTop], ['c3-whatif', 'What-if', hasInsights],
+    ['c3-paths', 'Other paths', hasInsights], ['c3-confidence', 'Confidence', hasInsights], ['c3-top5', 'Top 5', hasTop], ['c3-quality', 'Trust', true], ['c3-method', 'Method', true],
   ].filter(([, , shown]) => shown)
   const ids = items.map(([id]) => id).join()
   const [active, setActive] = useState(items[0][0])

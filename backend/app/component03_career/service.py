@@ -19,7 +19,7 @@ from fastapi import HTTPException, Request
 from pydantic import ValidationError
 from starlette.concurrency import run_in_threadpool
 
-from . import contrast, insights
+from . import contrast, explanation_quality, goal, insights, skill_resolver
 from .job_matching_training_output import inference
 from .schemas import SoftProfile
 from .profile_adapter import adapt_technical_profile, assessment_confidence
@@ -111,6 +111,27 @@ async def recommend_with_insights(request: Request, candidate_id: str | None = N
     return await _run(request, candidate_id, _predict_with_insights)
 
 
+def _predict_with(extra_fn):
+    # Same recommendation as the core APIs, plus one extra analysis on the same inputs (under the model lock).
+    def run(soft_input, technical_input, _confidence):
+        result = _predict(soft_input, technical_input)
+        with _inference_lock:
+            return {**result, "extra": extra_fn(soft_input, technical_input, result)}
+    return run
+
+
+# Dream-career goal mode: the plan that would make any chosen occupation the best match.
+async def recommend_with_goal(request: Request, candidate_id: str | None, target_code: str):
+    if contrast.job_index(target_code) is None:
+        raise HTTPException(404, f"Unknown occupation code: {target_code}")
+    return await _run(request, candidate_id, _predict_with(lambda s, t, r: goal.compute_goal(s, t, r, target_code)))
+
+
+# Explanation-quality metrics (exactness, sparsity, deletion faithfulness, ablation agreement).
+async def recommend_with_quality(request: Request, candidate_id: str | None = None):
+    return await _run(request, candidate_id, _predict_with(explanation_quality.compute_quality))
+
+
 # "Why not X?": the best match compared with any occupation (by O*NET-SOC code).
 async def recommend_with_contrast(request: Request, candidate_id: str | None, target_code: str):
     if contrast.job_index(target_code) is None:
@@ -150,6 +171,11 @@ async def _run(request: Request, candidate_id, predictor):
                 soft_input = {**soft_input, 'candidate_id': technical_input['candidate_id']}
             else:
                 raise ValueError("Upstream profiles must have matching candidate IDs")
+        # Rename everyday tool names ("AutoCAD") to O*NET names ("Autodesk AutoCAD") so careers
+        # outside software development can match; levels are unchanged.
+        technical_input, renamed = skill_resolver.resolve_profile(technical_input)
+        confidence_by_name = {**confidence_by_name, **{new: confidence_by_name[old] for new, old in renamed.items()
+                                                      if old in confidence_by_name}}
         return await run_in_threadpool(predictor, soft_input, technical_input, confidence_by_name)
     except HTTPException:
         raise

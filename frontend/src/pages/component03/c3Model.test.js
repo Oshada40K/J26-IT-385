@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { confidenceShares, contrastSummary, contrastWidths, searchOccupations, gainsByTechnology, gapToTop, isNarrow, isTechnicalFactor, rangeLabel, reasonMatches, zoomAxis } from './c3Model.js'
+import { confidenceShares, contrastSummary, goalSummary, linePath, contrastWidths, searchOccupations, gainsByTechnology, gapToTop, isNarrow, isTechnicalFactor, rangeLabel, reasonMatches, zoomAxis } from './c3Model.js'
 
 const REASONS = [
   'The main reason for this match: how many of your technical skills this job actually uses.',
@@ -58,4 +58,12 @@ test('occupation search ranks prefix matches first and skips excluded codes', ()
   assert.deepEqual(searchOccupations(list, 'data').map(o => o.code), ['2', '3', '4'])
   assert.deepEqual(searchOccupations(list, 'data', ['3']).map(o => o.code), ['2', '4'])
   assert.deepEqual(searchOccupations(list, 'd'), [])
+})
+
+test('goal summary and line path', () => {
+  const base = { target_job: 'Civil Engineers', is_best: false, start: { rank: 335 }, final: { rank: 7 } }
+  assert.match(goalSummary({ ...base, reaches_rank_1: false, steps: [{ gap_to_top: 0.7, leader: 'Software Developers' }] }), /from #335 to #7; it would still be 0\.70 pts behind Software Developers/)
+  assert.match(goalSummary({ ...base, reaches_rank_1: true, final: { rank: 1 }, steps: [{}, {}] }), /2 skill changes would make Civil Engineers your #1 match/)
+  assert.equal(goalSummary({ ...base, is_best: true, steps: [] }), 'Civil Engineers is already your best match.')
+  assert.equal(linePath([0, 10], 100, 50, 0, 10), 'M0.0,50.0 L100.0,0.0')
 })

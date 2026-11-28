@@ -34,6 +34,16 @@ export function getCareerContrast(baseUrl, session, code) {
   return fetchCareer('/api/career/contrast', baseUrl, session, { job: code })
 }
 
+// Dream-career goal mode: skill plan that would make the chosen occupation the best match.
+export function getCareerGoal(baseUrl, session, code) {
+  return fetchCareer('/api/career/goal', baseUrl, session, { job: code })
+}
+
+// Quantitative quality of the SHAP explanation (exactness, sparsity, faithfulness).
+export function getExplanationQuality(baseUrl, session) {
+  return fetchCareer('/api/career/explanation-quality', baseUrl, session)
+}
+
 // Every eligible occupation ({ code, title }) for the "Why not X?" picker. Not candidate-specific.
 export async function getOccupations(baseUrl) {
   const response = await fetch(`${baseUrl}/api/career/occupations`)

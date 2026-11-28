@@ -6,6 +6,8 @@ different part of it, so the results are always consistent with each other:
   GET /api/career/top-jobs     -> exactly 5 ranked jobs with 0-100 match scores
   GET /api/career/explanation  -> why the best job was chosen (SHAP + plain language)
   GET /api/career/contrast   -> "Why not X?": the best job compared with any chosen occupation
+  GET /api/career/goal       -> dream-career plan: skill steps that would make a chosen job #1
+  GET /api/career/explanation-quality -> exactness, sparsity and faithfulness of the SHAP explanation
   GET /api/career/occupations -> every eligible occupation (code + title) for the job picker
   GET /api/career/insights     -> what-if actions, confidence-aware score ranges, explanation stability
 Pass ?candidate_id=... with the user's login token to use their real CV profile.
@@ -14,8 +16,8 @@ from fastapi import APIRouter, Query, Request
 
 from . import contrast, service
 from .explanation_text import explanation_details
-from .schemas import (BestJobResponse, ContrastResponse, ErrorResponse, ExplanationResponse, InsightsResponse,
-                      OccupationsResponse, TopJobsResponse)
+from .schemas import (BestJobResponse, ContrastResponse, ErrorResponse, ExplanationResponse, GoalResponse, InsightsResponse,
+                      OccupationsResponse, QualityResponse, TopJobsResponse)
 
 router = APIRouter(prefix="/api/career", tags=["Explainable Career Recommendation"])
 ERRORS = {502: {"model": ErrorResponse, "description": "Invalid or unavailable upstream profile"},
@@ -87,3 +89,22 @@ async def contrast_job(request: Request, job: str = Query(min_length=1, descript
     result = await service.recommend_with_contrast(request, candidate_id, job)
     fields = ["candidate_id", "onet_version", "model_type", "score_meaning", "eligible_occupations"]
     return {**{key: result[key] for key in fields}, **result["contrast"]}
+
+
+META = ["candidate_id", "onet_version", "model_type", "score_meaning", "eligible_occupations"]
+
+@router.get("/goal", response_model=GoalResponse,
+            responses={**ERRORS, 404: {"model": ErrorResponse, "description": "Unknown occupation code"}},
+            summary="Dream-career goal mode: how far a chosen job is from #1 and a step-by-step skill plan to get there",
+            description=("Greedy search of up to six single skill changes; after every step all occupations are re-scored "
+                         "with the saved model, so each projected score and rank is exact for the prototype."))
+async def career_goal(request: Request, job: str = Query(min_length=1, description="O*NET-SOC code, e.g. 29-1215.00"),
+                      candidate_id: str | None = Query(default=None, min_length=1)):
+    result = await service.recommend_with_goal(request, candidate_id, job)
+    return {**{key: result[key] for key in META}, **result["extra"]}
+
+@router.get("/explanation-quality", response_model=QualityResponse, responses=ERRORS,
+            summary="Quantitative quality of the SHAP explanation: exactness, sparsity, deletion faithfulness, ablation agreement")
+async def explanation_quality(request: Request, candidate_id: str | None = Query(default=None, min_length=1)):
+    result = await service.recommend_with_quality(request, candidate_id)
+    return {**{key: result[key] for key in META}, **result["extra"]}

@@ -90,3 +90,20 @@ export function searchOccupations(list, query, exclude = [], limit = 8) {
   const hits = list.filter(o => !skip.has(o.code) && o.title.toLowerCase().includes(q))
   return hits.sort((a, b) => Number(!a.title.toLowerCase().startsWith(q)) - Number(!b.title.toLowerCase().startsWith(q)) || a.title.localeCompare(b.title)).slice(0, limit)
 }
+
+// ---------- Dream-career goal ----------
+export function goalSummary(g) {
+  if (g.is_best) return `${g.target_job} is already your best match.`
+  const n = g.steps.length
+  if (!n) return `No single skill change moves ${g.target_job} closer to #1 right now.`
+  const plural = n === 1 ? 'change' : 'changes'
+  return g.reaches_rank_1
+    ? `${n} skill ${plural} would make ${g.target_job} your #1 match (from #${g.start.rank}).`
+    : `${n} skill ${plural} would move ${g.target_job} from #${g.start.rank} to #${g.final.rank}; it would still be ${g.steps[n - 1].gap_to_top.toFixed(2)} pts behind ${g.steps[n - 1].leader}.`
+}
+
+// SVG path for a line chart of `values` in a w x h box on a shared [lo, hi] scale.
+export function linePath(values, w, h, lo, hi) {
+  const span = hi - lo || 1
+  return values.map((v, i) => `${i ? 'L' : 'M'}${((i / Math.max(values.length - 1, 1)) * w).toFixed(1)},${(h - ((v - lo) / span) * h).toFixed(1)}`).join(' ')
+}

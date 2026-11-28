@@ -14,7 +14,7 @@ const SHOWN_FACTORS = 8
 let occupationList = null            // the catalogue is the same for everyone; fetch it once per page load
 const contrastCache = new Map()      // `${candidate}:${code}` -> response
 
-function useOccupations() {
+export function useOccupations() {
   const [list, setList] = useState(occupationList)
   const [error, setError] = useState(null)
   useEffect(() => {
@@ -92,7 +92,7 @@ export function WhyNotSection({ bestTitle, topJobs, candidateId }) {
   </Section>
 }
 
-function OccupationSearch({ occupations, exclude, onPick }) {
+export function OccupationSearch({ occupations, exclude, onPick, label = 'Search any career to compare' }) {
   const [query, setQuery] = useState('')
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState(0)
@@ -110,7 +110,7 @@ function OccupationSearch({ occupations, exclude, onPick }) {
   return <div className="c3-whynot-search">
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
     <input type="text" role="combobox" aria-expanded={shown} aria-controls={`${id}-list`} aria-autocomplete="list"
-      aria-activedescendant={shown ? `${id}-${active}` : undefined} aria-label="Search any career to compare"
+      aria-activedescendant={shown ? `${id}-${active}` : undefined} aria-label={label}
       placeholder={occupations ? `Or search all ${occupations.length} careers…` : 'Loading careers…'} disabled={!occupations}
       value={query} onChange={event => { setQuery(event.target.value); setOpen(true); setActive(0) }}
       onFocus={() => setOpen(true)} onBlur={() => setTimeout(() => setOpen(false), 120)} onKeyDown={onKey} />

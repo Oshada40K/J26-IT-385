@@ -268,5 +268,78 @@ class OccupationsResponse(BaseModel):
     occupations: list[Occupation]
 
 
+class GoalStep(BaseModel):
+    action: Literal["learn", "improve"]
+    technology: str
+    in_demand: bool
+    from_level: float
+    to_level: float
+    new_score: float
+    score_gain: float
+    new_rank: int = Field(ge=1)
+    rank_change: int
+    gap_to_top: float = Field(description="Points still behind the #1 job after this step (0 once it leads).")
+    leader: str = Field(description="The job ranked #1 after this step, other than the goal job.")
+    reaches_rank_1: bool
+
+
+class GoalPoint(BaseModel):
+    score: float
+    rank: int = Field(ge=1)
+
+
+class GoalStart(GoalPoint):
+    leader: str
+    gap_to_top: float
+
+
+class GoalResponse(BaseModel):
+    candidate_id: str
+    onet_version: str
+    model_type: str
+    score_meaning: str
+    eligible_occupations: int
+    target_job: str
+    target_code: str
+    best_job: str
+    is_best: bool
+    start: GoalStart
+    steps: list[GoalStep]
+    reaches_rank_1: bool
+    final: GoalPoint
+    max_steps: int
+    meaning: str
+
+
+class JobQuality(BaseModel):
+    job: str
+    score: float
+    additivity_error: float
+    features: int
+    features_for_80: int
+    features_for_90: int
+    top3_share: float
+    deletion_drop_shap: float
+    deletion_drop_random: float
+    deletion_win_rate: Annotated[float, Field(ge=0, le=1)]
+    deletion_curve_shap: list[float]
+    deletion_curve_random: list[float]
+    ablation_spearman: float
+
+
+class QualityResponse(BaseModel):
+    candidate_id: str
+    onet_version: str
+    model_type: str
+    score_meaning: str
+    eligible_occupations: int
+    best: JobQuality
+    top5_mean: dict[str, float]
+    random_orders: int
+    deletion_k: int
+    reference: str
+    meaning: str
+
+
 class ErrorResponse(BaseModel):
     detail: str
