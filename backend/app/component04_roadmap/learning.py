@@ -202,15 +202,16 @@ def open_activity(record, owner, skill_id, topic_id=None, kind="lesson", scope=N
     # The delivery decision uses the version just chosen (also for rows saved before next_mode existed).
     decided = dict(prev, next_mode=chosen_mode) if prev.get("state") == "needs_revision" else dict(prev)
     extras, extra_notes = _extra_content(topic, skill_id, decided)
+    note = ((ctx["record"].get("form") or {}).get("preferences") or {}).get("learning_methods_other")
     plan = delivery.choose_delivery(topic, decided, dict(level=ctx["profile"]["level"], entry_stage=step["entry_stage"]),
                                     ctx["analysis"]["inputs"].get("learning_methods") or [],
-                                    available=delivery.available_formats(topic, extras), cfg=ctx["cfg"])
+                                    available=delivery.available_formats(topic, extras), cfg=ctx["cfg"], note=note)
     lesson = tutor.compose_lesson(topic, chosen_mode, tutor.career_family(ctx["career"]["career_name"]), prev,
                                   plan, step["skill_name"], ctx["career"]["career_name"], extras)
     resources = service.engine().recommend_resources(
         skill_id, step["current_level"] / 5, ctx["style"], k=3, entry_stage=topic["stage"], profile=ctx["profile"])
     listed = {r.get("url") for r in resources}                  # what the lesson added is always also in "More resources"
-    lesson["supplementary_resources"] = resources + [r for r in (extras.get("video"), extras.get("reading"))
+    lesson["supplementary_resources"] = resources + [r for r in (extras.get("video"), extras.get("reading"), extras.get("course"))
                                                      if r and r.get("url") not in listed]
     _explain(lesson, ctx, prev, topics, topic, extra_notes)
     lesson["why_now"] = (view["next"] or {}).get("reason") if (view["next"] or {}).get("topic_id") == topic["id"] else \
@@ -250,6 +251,18 @@ def _extra_content(topic, skill_id, decided):
             extras["video"] = video
             extras["video_note"] = f"This topic has no curated video, so a {level.lower()}-level video from the dataset was added."
             notes.append(f"Extra video: {extras['video_note'][0].lower()}{extras['video_note'][1:]}")
+    if rule["course"]:                                           # excluded courses are never in engine.res (analysis.py)
+        course, level = engine.level_resource(skill_id, "course", stage, rule["course"])
+        if course:
+            extras["course"] = course
+            if level == stage:
+                extras["course_note"] = (f"A {level.lower()}-level online course for this skill from the learning-resources "
+                                         "dataset. It covers more than this topic.")
+            else:
+                extras["course_note"] = (f"There is no course at {stage.lower()} level, so this {level.lower()}-level course "
+                                         "for this skill is offered for the re-teach. It covers more than this topic.")
+                notes.append(f"Online course: no course exists at {stage.lower()} level in the dataset, so one at "
+                             f"{level.lower()} level was chosen for this re-teach.")
     return extras, notes
 
 
@@ -277,9 +290,10 @@ def _explain(lesson, ctx, prev, topics, topic, extra_notes):
     """Why this lesson is delivered this way (shown to the student), in the order the factors matter: the lesson
     version, where the lesson starts, the delivery reasons (topic, results, level, preference), the extra content
     the system added, and the career used for the examples. The student's preference is never the reason on its own."""
+    length = [lesson["delivery"]["length_note"]] if lesson["delivery"].get("length_note") else []
     lesson["personalised"] = ([_mode_reason(lesson["mode"], prev, ctx["profile"]["level"], ctx["cfg"]),
                                lesson["delivery"]["lead_text"]] + lesson["delivery"]["reasons"] + list(extra_notes)
-                              + [f"Examples chosen for {ctx['career']['career_name']}."])
+                              + length + [f"Examples chosen for {ctx['career']['career_name']}."])
     lesson["topic_number"] = next(i for i, t in enumerate(topics, 1) if t["id"] == topic["id"])
     lesson["topic_total"] = len(topics)
 
@@ -423,6 +437,32 @@ def check_exercise(record, owner, skill_id, topic_id, exercise_id, answer=None, 
     return dict(feedback, attempt_id=attempt_id)
 
 
+def check_walkthrough(record, owner, skill_id, topic_id, check_id, answer=None, reveal=False):
+    """Check one "What happens next?" step of the guided walkthrough (or reveal it). PRACTICE ONLY, like
+    check_exercise: stored as kind 'walkthrough', never reads or writes progress, placement, demonstrated level,
+    events or the analysis, so it can never count as mastery or evidence."""
+    _check_owner(record, owner)
+    topics, _ = topics_for(skill_id)
+    if not topics:
+        raise LearningError("There are no lessons for this skill.", 404)
+    topic = _topic(topics, topic_id)
+    check = next((c for c in tutor.walkthrough_checks(topic) if c["id"] == check_id), None)
+    if not check:
+        raise LearningError("Unknown walkthrough step for this topic.", 404)
+    reveal = bool(reveal)
+    index = tutor._index(answer)
+    if not reveal and (index is None or not 0 <= index < len(check["options"])):
+        raise LearningError("Choose what happens next before checking.", 400)
+    feedback = dict(tutor.check_walkthrough(check, answer, reveal), check_id=check_id, practice_only=True)
+    attempt_id = uuid4().hex
+    repository.save_attempt(dict(attempt_id=attempt_id, candidate_id=owner, assessment_id=record["assessment_id"],
+                                 skill_id=skill_id, topic_id=topic["id"], kind="walkthrough",
+                                 score=None if reveal else float(feedback["correct"]),
+                                 answers=dict(check_id=check_id, answer=answer, reveal=reveal),
+                                 result=feedback, created_at=_now()))
+    return dict(feedback, attempt_id=attempt_id)
+
+
 def _exercise_summary(rows):
     """Per student: exercises tried, solved, solved without revealing the answer, and revealed."""
     ids = lambda pred: sorted({a["answers"].get("exercise_id") for a in rows if pred(a)})
@@ -439,8 +479,10 @@ def history(record, owner):
     if record.get("candidate_id") != ctx_owner:
         raise LearningError("You can only see your own learning progress.", 403)
     exercise_rows = repository.attempts_for(owner, limit=None, kind="exercise")
-    return dict(attempts=repository.attempts_for(owner, exclude_kind="exercise"),        # quizzes, diagnostics, self-checks
+    graded = [a for a in repository.attempts_for(owner, limit=None, exclude_kind="exercise") if a["kind"] != "walkthrough"]
+    return dict(attempts=graded[:50],                                                     # quizzes, diagnostics, self-checks
                 exercise_attempts=exercise_rows[:50], exercise_summary=_exercise_summary(exercise_rows),
+                walkthrough_attempts=repository.attempts_for(owner, limit=50, kind="walkthrough"),   # practice only
                 events=repository.learning_events(owner, limit=50))
 
 

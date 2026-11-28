@@ -189,20 +189,35 @@ The first format (the lead, marked "Start here") is where the lesson starts afte
 
 **Topic fit.** Every curated topic has an author-assigned `delivery_type` (validated at load): 24 syntax, 5 procedure, 3 layout, 11 concept. AI-generated topics fall back on the worked example's language (python/javascript/java/sql → syntax, bash → procedure, html/css → layout, other → concept).
 
-| delivery_type | video | worked_example | interactive | reading | hands_on | Teaching reason |
-|---|---|---|---|---|---|---|
-| syntax | 1 | 2 | **3** | 1 | 1 | Code rules are learned by trying code with instant feedback |
-| procedure | 1 | **3** | 1 | 1 | 2 | A step-by-step walkthrough, then doing it for real |
-| layout | **3** | 2 | 1 | 1 | 2 | The visual result has to be seen; building a page comes next |
-| concept | **3** | 2 | 1 | 2 | 0 | An idea is understood by seeing it explained, then reading more |
+| delivery_type | video | worked_example | interactive | reading | hands_on | course | guided_walkthrough | study_with_others | Teaching reason |
+|---|---|---|---|---|---|---|---|---|---|
+| syntax | 1 | 2 | **3** | 1 | 1 | 1 | 2 | 1 | Code rules are learned by trying code with instant feedback |
+| procedure | 1 | **3** | 1 | 1 | 2 | 1 | 2 | 1 | A step-by-step walkthrough, then doing it for real |
+| layout | **3** | 2 | 1 | 1 | 2 | 1 | 1 | 1 | The visual result has to be seen; building a page comes next |
+| concept | **3** | 2 | 1 | 2 | 0 | 1 | 1 | 2 | An idea is understood by seeing it explained, then reading more |
+
+The three newer columns: an online course covers far more than one topic, so it supports a lesson but never fits one topic best (1); the guided walkthrough suits code and procedures, where predicting each next step builds the model of what happens (2), less so layout and ideas (1); studying with others suits ideas, because explaining an idea to someone deepens understanding (2), and is useful but weaker for the rest (1).
 
 **Result signal** (from the stored adaptive decision): a focused revision (quiz 50–80 %) gives +2 to interactive. A re-teach (quiz below 50 %, repeated mistakes, a prerequisite revisit or a failed check) leads with the best-scoring format that was *not* the lead when the topic was failed (`avoid_lead`, fixed at that moment, so reopening never flips it back).
 
 **Level signal:** a Novice learner profile or a Beginner entry stage for the skill gives +1 to worked_example; an Experienced profile gives +1 to hands_on.
 
-**Preference:** +1 to each format the student said they prefer (video tutorials → video, reading → reading, interactive coding exercises → interactive, hands-on projects → hands_on; never more than +1 per format). Online courses, instructor-led classes, group learning and other only affect the extra resources.
+**Preference:** +1 to each format the student said they prefer, never more than +1 per format. Every learning method of the form maps to a format except "other":
 
-**Ties** follow a fixed order: worked_example, video, interactive, reading, hands_on (a complete example first, then seeing it, trying it, reading more and building).
+| Learning method | Lesson format |
+|---|---|
+| Video tutorials | video (the curated video) |
+| Reading documentation and books | reading (dataset documentation, when the extra-content rule adds it) |
+| Interactive coding exercises | interactive (the topic's exercises) |
+| Hands-on projects | hands_on (the practical task) |
+| Online courses | course: one course from `learning_resources.csv` for the skill, at the topic's stage (at or below it on a re-teach); when none matches, a student who chose online courses is told "No course at this level in the dataset." |
+| Instructor-led classes | guided_walkthrough: an *instructor-style* walkthrough generated from the topic's worked example (no instructor is involved), one step at a time with a "What happens next?" check before each step (the options are the steps not yet shown; checked on the server; practice only, never mastery or evidence) |
+| Group learning | study_with_others: two discussion questions (the topic's last key idea, its first common mistake) and a pair task (one writes the practice task, the other reviews it with the common mistakes). The system does not connect students |
+| Other | no format: the note is shown as "Your note '…' was recorded." and never parsed, so it cannot change the delivery |
+
+**Ties** follow a fixed order: worked_example, video, interactive, guided_walkthrough, reading, study_with_others, course, hands_on (a complete example first, then seeing it, trying it, stepping through it, reading more, discussing it, a whole course, and building). When the walkthrough leads a re-teach, the reason text says it is the same worked example, taught step by step with checks.
+
+**Lesson length:** the system opens its top 3 formats and folds the rest (folded, never removed); the reason text says which are folded.
 
 **Preference guard:** the preference may change the lead only to a format whose topic fit is at most 1 below the lead the system would choose without it. So the preference can break a tie, but it never beats the topic or the quiz results. Example: on a layout topic after a focused quiz, interactive reaches 1 + 2 + 1 = 4 against the video's 3, but its topic fit is 2 lower, so the video still leads and the lesson says so.
 
@@ -212,9 +227,11 @@ The first format (the lead, marked "Start here") is where the lesson starts afte
 
 **Resources** (`analysis.recommend_resources`, also for the roadmap): after level fit, each resource type scores profile points (2 for the learner profile's first type, 1 for its second) + 1 if preferred; ties go to the profile order, so a preference never beats the profile's first type.
 
-**Tests:** `DeliveryPolicy` in `tests/component04_roadmap/test_tutor.py` runs the policy over all 43 topics × all 256 combinations of the 8 learning methods × 70 student states (770,560 decisions): no format is missing, a re-teach never repeats the failed lead, and the preference never changes the lead when the topic fit differs by 2 or more.
+**Tests:** `DeliveryPolicy` in `tests/component04_roadmap/test_tutor.py` runs the policy over all 43 topics × all 256 combinations of the 8 learning methods × 100 student states (1,100,800 decisions): no format is missing, a re-teach never repeats the failed lead, and the preference never changes the lead when the topic fit differs by 2 or more.
 
-**Limitations:** the types and scores are design decisions, not validated with students; the policy orders formats but cannot create content a topic does not have (one worked example, one curated video); and the dataset limits the extra reading.
+**Course data:** 19 courses that the C4 author reviewed as unsuitable (not in English, another language or tool such as Swift, Kotlin, C++ or AngularJS, mobile development, or not about the skill) are removed when the resources load (`analysis.EXCLUDED_RESOURCES`), so neither lessons nor the roadmap's resources ever offer them. After that, a first visit finds a course at the topic's stage for 20 of the 43 topics: there is none above Beginner for Programming Fundamentals, Python, SQL, Git, HTML and CSS, JavaScript and OOP, none at Advanced for Java, and none at Beginner for DSA. A re-teach (at or below the stage) finds one for 41 topics; only dsa-b1 and dsa-b2 have none.
+
+**Limitations:** the types and scores are design decisions, not validated with students; the policy orders formats but cannot create content a topic does not have (one worked example, one curated video); the guided walkthrough and study-with-others are generated from the topic's own content (no instructor, no group matching); and the dataset limits the extra reading and the courses.
 
 **Lesson layout** (lecture-notes style): what you will learn, main idea, explain from zero (everyday analogy and steps), real-life career example, how it works, visual, then the delivery formats in the order the system chose (video, worked example, interactive exercises, extra reading, practical task; see [How the system decides lesson delivery](#how-the-system-decides-lesson-delivery)), key ideas, memory trick, interview and job hack, common mistakes, try it yourself, mini summary, memory test (answers revealed on click, not graded), practice questions Q1-Q3 (graded), what comes next. The extra parts live in `curriculum/enrichment.py`. Curated lessons embed one short YouTube video chosen by the lesson author (privacy-enhanced `youtube-nocookie.com` player, with an "Open on YouTube" link); AI-generated lessons never show one. Each video link was verified with YouTube oEmbed (HTTP 200), its title and channel were copied exactly from that response, and `checked_on` records the date. `validate_enrichment` checks the ID format and the required text when the bank loads. oEmbed confirms only the link, title and channel, not the content, so the author must watch each video. Each lesson shows *Why this lesson is delivered this way*: the lesson version and why, where the lesson starts, the delivery reasons (topic, results, level, then preference), any extra content the system added, and the career used for the examples.
 

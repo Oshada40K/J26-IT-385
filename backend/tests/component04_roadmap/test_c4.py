@@ -376,6 +376,36 @@ class C4Tests(unittest.TestCase):
         self.assertIn("video", with_video)
         self.assertLess(with_video.index("video"), without.index("video"))
 
+    # The reviewed exclusion list applies everywhere resources are ranked: never in the engine's resources, never in
+    # "More resources" for any skill and level, and never in the roadmap
+    def test_excluded_courses_are_never_recommended(self):
+        from app.component04_roadmap.analysis import EXCLUDED_RESOURCES
+        eng = service.engine()
+        raw = pd.read_csv(Path(__file__).parents[2] / "app" / "component04_roadmap" / "inputs" / "learning_resources.csv")
+        self.assertEqual(len(EXCLUDED_RESOURCES), 19)
+        self.assertEqual(set(raw.resource_id) & set(EXCLUDED_RESOURCES), set(EXCLUDED_RESOURCES))   # all are real ids
+        self.assertEqual(set(raw[raw.resource_id.isin(EXCLUDED_RESOURCES)].resource_type), {"course"})
+        self.assertFalse(set(eng.res.resource_id) & set(EXCLUDED_RESOURCES))
+        methods = [["online_courses"], ["video_tutorials", "reading"], []]
+        for sid in sorted(set(raw.skill_id)):
+            for proficiency in (0.0, 0.5, 0.8):
+                for types in methods:
+                    picked = {r["resource_id"] for r in eng.recommend_resources(sid, proficiency, types, k=20)}
+                    self.assertFalse(picked & set(EXCLUDED_RESOURCES), (sid, proficiency, types))
+            for stage in ("Beginner", "Intermediate", "Advanced"):
+                for direction in ("at", "up", "down"):
+                    found, _ = eng.level_resource(sid, "course", stage, direction)
+                    self.assertNotIn((found or {}).get("resource_id"), EXCLUDED_RESOURCES)
+
+    @needs_models
+    def test_roadmap_never_recommends_an_excluded_course(self):
+        from app.component04_roadmap.analysis import EXCLUDED_RESOURCES
+        result, _, _ = self.analyse([{"name": "Python", "level": 1, "confidence": "low"}], methods=["online_courses"])
+        steps = [s for stage in result["roadmap"]["stages"] for s in stage["steps"]]
+        offered = {r["resource_id"] for s in steps for r in s["resources"]}
+        self.assertTrue(offered)
+        self.assertFalse(offered & set(EXCLUDED_RESOURCES))
+
     # The profile's first type is never beaten by a preference, for every profile and every set of preferred types
     def test_preference_never_beats_the_profiles_top_resource_type(self):
         import itertools

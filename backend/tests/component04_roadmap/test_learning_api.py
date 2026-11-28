@@ -130,6 +130,20 @@ class LearningApiTests(unittest.TestCase):
         self.assertEqual(opened.status_code, 200)
         self.assertIn(opened.json()["mode"], ("foundation", "standard"))
 
+    # The walkthrough check endpoint: checked on the server, practice only, private to the student
+    def test_walkthrough_check_endpoint(self):
+        aid, headers = self.student([])
+        _, other = self.student([])
+        url = f"/api/roadmap/learning/{aid}/walkthrough/check"
+        body = {"skill_id": "SK001", "topic_id": "pf-b1", "check_id": "pf-b1-w1", "answer": 0}
+        response = self.client.post(url, headers=headers, json=body)
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertTrue(response.json()["practice_only"])
+        self.assertEqual(self.client.post(url, headers=other, json=body).status_code, 403)
+        self.assertEqual(self.client.post(url, headers=headers, json=dict(body, check_id="pf-b1-w99")).status_code, 404)
+        self.assertEqual(self.client.post(url, headers=headers, json=dict(body, answer=None)).status_code, 400)
+        self.assertEqual(self.client.post(url, headers=headers, json=dict(body, answer="x")).status_code, 422)
+
     def test_invalid_requests(self):
         aid, headers = self.student([])
         self.assertEqual(self.client.post(f"/api/roadmap/learning/{aid}/attempts", headers=headers,

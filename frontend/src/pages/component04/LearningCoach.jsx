@@ -3,7 +3,7 @@
 // tutor's decision (advance / targeted practice / re-teach / prerequisite) -> the regenerated roadmap and readiness.
 import { useEffect, useState } from 'react'
 import Icon from '../../components/Icon.jsx'
-import { checkExercise, getLearningPlan, hasCvSession, openActivity, submitLearningAttempt } from './assessmentApi.js'
+import { checkExercise, checkWalkthrough, getLearningPlan, hasCvSession, openActivity, submitLearningAttempt } from './assessmentApi.js'
 import './LearningCoach.css'
 
 const TOPIC_STATE = {
@@ -48,7 +48,58 @@ function Visual({ visual }) {
 const PART_ICON = {
   objective: '🎯', watch_first: '▶️', video: '🎬', focus: '🔁', main_idea: '💡', from_zero: '🧠', career: '🌍', explanation: '📖', read_more: '📚',
   visual: '📊', worked_example: '💻', exercises: '🧪', key_ideas: '🔑', memory_trick: '🧩', career_hack: '⚡', mistakes: '⚠️', practice: '✍️',
-  practical: '🛠️', challenge: '🚀', summary: '📌', recall: '🧠', next: '➡️',
+  practical: '🛠️', challenge: '🚀', summary: '📌', recall: '🧠', next: '➡️', course: '🎓', walkthrough: '🪜', study: '👥',
+}
+
+// Guided walkthrough (instructor-style, generated from the worked example; no instructor is involved): one step at a
+// time, with a "What happens next?" check before each step that still has alternatives. The server checks the answer;
+// it is practice only and never counts as mastery or evidence.
+function Walkthrough({ section, onCheck }) {
+  const [shown, setShown] = useState(1)
+  const [choice, setChoice] = useState(null)
+  const [result, setResult] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const check = section.checks.find(c => c.before_step === shown)
+  function next() { setShown(n => n + 1); setChoice(null); setResult(null) }
+  async function send(reveal) {
+    setBusy(true)
+    setError('')
+    try {
+      const out = await onCheck(check.id, reveal ? null : choice, reveal)
+      setResult(out)
+    } catch (err) { setError(err.message) } finally { setBusy(false) }
+  }
+  const done = result && (result.correct || result.revealed)
+  return <div className="c4l-walkthrough">
+    <small className="muted">{section.note}</small>
+    <pre className="c4l-code"><code>{section.code}</code></pre>
+    <ol>{section.steps.slice(0, shown).map(step => <li key={step}>{step}</li>)}</ol>
+    {shown < section.steps.length && (check ? <fieldset className="c4l-question">
+      <legend>{check.prompt}</legend>
+      {check.options.map((option, i) => <label key={option}>
+        <input type="radio" name={check.id} checked={choice === i} disabled={!!done} onChange={() => { setChoice(i); setResult(null) }} /> {option}
+      </label>)}
+      <div className="c4x-actions">
+        {!done && <button type="button" disabled={choice === null || busy} onClick={() => send(false)}>Check</button>}
+        {!done && result && <button type="button" className="button-secondary" disabled={busy} onClick={() => send(true)}>Show the next step</button>}
+        {done && <button type="button" onClick={next}>Continue</button>}
+      </div>
+      {result && <p role="status">{result.message}</p>}
+      {error && <p className="error-message" role="alert">{error}</p>}
+    </fieldset> : <button type="button" className="button-secondary" onClick={next}>Show the next step</button>)}
+  </div>
+}
+
+// Study with others: discussion questions and a pair task built from the topic. The system does not connect students.
+function StudyCard({ section }) {
+  return <>
+    <p className="muted">{section.note}</p>
+    <p className="c4l-sub">Discuss</p>
+    <ol>{section.questions.map(q => <li key={q}>{q}</li>)}</ol>
+    <p className="c4l-sub">Pair task</p>
+    <p>{section.pair_task}</p>
+  </>
 }
 
 function VideoPlayer({ video, note }) {
@@ -211,7 +262,7 @@ function Exercises({ section, onCheck }) {
   </>
 }
 
-function Section({ section, rubric, onRubric, onExercise }) {
+function Section({ section, rubric, onRubric, onExercise, onWalkthrough }) {
   const list = items => <ul>{items.map(item => <li key={item}>{item}</li>)}</ul>
   // section.lead: the delivery format the system chose to start with (delivery.choose_delivery on the server)
   const title = <h4><span className="c4l-part-icon" aria-hidden="true">{PART_ICON[section.kind] || '•'}</span>{section.title}
@@ -224,9 +275,11 @@ function Section({ section, rubric, onRubric, onExercise }) {
   // Folded parts (fast-track version) stay in the lesson: the student opens them when needed. Nothing is deleted.
   const Part = section.collapsed ? 'details' : 'section'
   return <Part className={`c4l-part c4l-part-${section.kind}`}>
-    {section.collapsed ? <summary>{title}<small className="muted"> (folded in the fast-track version)</small></summary> : title}
-    {section.text && !['watch_first', 'read_more'].includes(section.kind) && <p>{section.text}</p>}
-    {['watch_first', 'read_more'].includes(section.kind) && <ResourceCard resource={section.resource} text={section.text} />}
+    {section.collapsed ? <summary>{title}<small className="muted"> ({section.fold_note || 'folded in the fast-track version'})</small></summary> : title}
+    {section.text && !['watch_first', 'read_more', 'course'].includes(section.kind) && <p>{section.text}</p>}
+    {['watch_first', 'read_more', 'course'].includes(section.kind) && <ResourceCard resource={section.resource} text={section.text} />}
+    {section.kind === 'walkthrough' && <Walkthrough section={section} onCheck={onWalkthrough} />}
+    {section.kind === 'study' && <StudyCard section={section} />}
     {section.kind === 'video' && <VideoPlayer video={section.video} note={section.note} />}
     {section.kind === 'steps' && <ol>{section.items.map(item => <li key={item}>{item}</li>)}</ol>}
     {['focus', 'key_ideas', 'mistakes'].includes(section.kind) && list(section.items)}
@@ -393,7 +446,9 @@ export function Activity({ assessmentId, request, onDone, onClose }) {
           {activity.sections.filter(x => x.kind !== 'next').map(section => <Section key={section.kind + section.title} section={section} rubric={rubric}
             onRubric={i => setRubric(r => r.includes(i) ? r.filter(x => x !== i) : [...r, i])}
             onExercise={(exerciseId, answer, reveal) => checkExercise(assessmentId,
-              { skillId: request.skillId, topicId: activity.topic_id, exerciseId, answer, reveal })} />)}
+              { skillId: request.skillId, topicId: activity.topic_id, exerciseId, answer, reveal })}
+            onWalkthrough={(checkId, answer, reveal) => checkWalkthrough(assessmentId,
+              { skillId: request.skillId, topicId: activity.topic_id, checkId, answer, reveal })} />)}
           <div className="c4r-actions">
             <button type="button" className="button-secondary" disabled={state.busy || rubric.length === 0}
               onClick={() => submit('practical', { rubric })}>Record my self-check</button>

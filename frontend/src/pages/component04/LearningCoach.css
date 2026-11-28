@@ -123,6 +123,9 @@ details.c4l-part[open] > summary { margin-bottom: 6px; }
 .c4l-recall .c4l-link { padding-left: 0; }
 .c4l-arranged { padding: 10px 14px; border-radius: var(--radius-sm); border: 1px dashed var(--component-accent); font-size: 12px; }
 .c4l-arranged ul { margin: 4px 0 0; padding-left: 18px; display: grid; gap: 2px; }
+.c4l-walkthrough { display: grid; gap: 8px; }
+.c4l-walkthrough ol { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
+.c4l-walkthrough .c4l-question label { display: block; }
 .c4l-start-here { margin-left: 8px; vertical-align: middle; border-color: var(--component-accent); color: var(--component-accent); }
 .c4l-q-level { justify-self: start; font-size: 10px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--component-accent); }
 .c4l-quiz-note { margin: -4px 0 0; font-size: 12px; }

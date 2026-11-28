@@ -251,6 +251,16 @@ class LearningAttempt(BaseModel):
         return self
 
 
+class WalkthroughCheck(BaseModel):
+    """POST /api/roadmap/learning/{assessment_id}/walkthrough/check - one "What happens next?" step of a guided
+    walkthrough (practice only). answer: the index of the chosen option; reveal=true shows the next step instead."""
+    skill_id: str = Field(min_length=1, max_length=20)
+    topic_id: str = Field(min_length=1, max_length=40)
+    check_id: str = Field(min_length=1, max_length=60)
+    answer: int | None = None
+    reveal: bool = False
+
+
 class ExerciseCheck(BaseModel):
     """POST /api/roadmap/learning/{assessment_id}/exercises/check - one interactive practice exercise (practice only).
     answer: option / line index (predict_output, find_bug), text (fill_blank) or the lines in the chosen order

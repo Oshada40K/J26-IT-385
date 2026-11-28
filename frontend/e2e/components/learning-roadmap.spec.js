@@ -210,7 +210,8 @@ test.describe('Component 04 - Learning roadmap', () => {
 
     // The formats appear in the server's order, all after "How it works", and the lead is marked "Start here".
     const kindOf = { video: ['video', 'watch_first'], worked_example: ['worked_example'], interactive: ['exercises'],
-      reading: ['read_more'], hands_on: ['practical'] }
+      reading: ['read_more'], hands_on: ['practical'], course: ['course'], guided_walkthrough: ['walkthrough'],
+      study_with_others: ['study'] }
     const shown = await page.locator('.c4l-lesson > .c4l-part').evaluateAll(parts =>   // parts without a kind (extra resources) are skipped
       parts.map(p => [...p.classList].find(c => c.startsWith('c4l-part-'))?.replace('c4l-part-', '')).filter(Boolean))
     const formatsShown = shown.map(k => Object.keys(kindOf).find(f => kindOf[f].includes(k))).filter(Boolean)
@@ -220,7 +221,18 @@ test.describe('Component 04 - Learning roadmap', () => {
     const lead = page.locator(`.c4l-lesson > .c4l-part-${shown[firstFormat]}`)
     await expect(lead.getByText('Start here', { exact: true })).toBeVisible()
     await expect(page.locator('.c4l-start-here')).toHaveCount(1)
+    // Lesson length: the system's top 3 formats are open, the others are folded (still in the page, closed).
+    for (const [i, format] of lesson.delivery.order.entries()) {
+      const part = page.locator(`.c4l-lesson > .c4l-part-${kindOf[format].find(k => shown.includes(k))}`)
+      if (i < 3) expect(await part.evaluate(el => el.tagName)).toBe('SECTION')          // open, not foldable
+      if (i >= 3) {
+        expect(await part.evaluate(el => el.tagName)).toBe('DETAILS')
+        expect(await part.evaluate(el => el.open)).toBe(false)
+      }
+    }
+    if (lesson.delivery.length_note) await expect(why.getByText(lesson.delivery.length_note, { exact: true })).toBeVisible()
     const section = page.locator('.c4l-part-exercises')
+    if (await section.evaluate(el => el.tagName === 'DETAILS' && !el.open)) await section.locator('summary').click()   // folded: open it, as a student would
     await expect(section.getByRole('heading', { name: /Practice: interactive exercises/ })).toBeVisible()
     await expect(section.locator('li.c4x')).toHaveCount(exercisesSection.exercises.length)
 

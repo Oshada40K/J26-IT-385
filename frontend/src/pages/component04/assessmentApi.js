@@ -169,6 +169,14 @@ export function checkExercise(assessmentId, { skillId, topicId, exerciseId, answ
   }, ROOT)
 }
 
+// One "What happens next?" step of a guided walkthrough (practice only; never mastery or evidence).
+export function checkWalkthrough(assessmentId, { skillId, topicId, checkId, answer = null, reveal = false }) {
+  return request(`${LEARN(assessmentId)}/walkthrough/check`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', ...authHeaders() },
+    body: JSON.stringify({ skill_id: skillId, topic_id: topicId, check_id: checkId, answer, reveal }),
+  }, ROOT)
+}
+
 export function getLearningHistory(assessmentId) {
   return request(`${LEARN(assessmentId)}/history`, { headers: authHeaders() }, ROOT)
 }

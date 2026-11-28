@@ -129,6 +129,21 @@ PROJECT_LEVELS = {
     "Advanced": ("Realistic capstone", "Make it realistic: add error handling, automated tests and deployment or monitoring, "
                                        "and document your design trade-offs."),
 }
+# Courses in learning_resources.csv that the C4 author reviewed as unsuitable for this skill catalogue. They are
+# removed when the analyzer loads the resources, so no part of C4 (lesson courses, "More resources", the roadmap's
+# resources) ever recommends them. Drafted with an AI assistant and reviewed by the C4 author.
+EXCLUDED_RESOURCES = {
+    "RS00511": "not in English (Portuguese)", "RS00512": "not in English (Portuguese)", "RS00513": "not in English (Portuguese)",
+    "RS00520": "not in English (Portuguese)", "RS00565": "not in English (Portuguese)", "RS00521": "not in English (French)",
+    "RS00567": "not in English (Spanish)",
+    "RS00499": "teaches Swift, not general programming fundamentals", "RS00503": "teaches Kotlin, not general programming fundamentals",
+    "RS00504": "teaches Kotlin, not general programming fundamentals", "RS00549": "a C++ cryptography course, not OOP",
+    "RS00532": "the AngularJS framework, not core JavaScript", "RS00533": "the AngularJS framework, not core JavaScript",
+    "RS00536": "mostly PHP and SQL, not a JavaScript course", "RS00537": "mostly PHP and SQL, not a JavaScript course",
+    "RS00619": "React Native (mobile apps), not HTML and CSS", "RS00622": "mobile development, not HTML and CSS",
+    "RS00568": "data-analytics foundations, not SQL", "RS00569": "data-analytics foundations, not SQL",
+}
+
 # Learner profile (see learner_profile): the system's resource-type order for each profile level. In
 # recommend_resources the profile's first type gets 2 points and its second 1; a preferred type gets 1 more point
 # (one weighted input). Ties go to this order, so a preference never beats the profile's first type.
@@ -230,6 +245,7 @@ def _plural(n, word):
 class C4Analyzer(C4Engine):
     def __init__(self, inputs_dir=INPUTS_DIR, models_dir=MODELS_DIR):
         super().__init__(str(inputs_dir), None)          # models are loaded lazily, see ensure_models
+        self.res = self.res[~self.res.resource_id.isin(EXCLUDED_RESOURCES)].reset_index(drop=True)   # reviewed exclusions
         self.models_dir = Path(models_dir)
         self._models_ready = False                        # set only after every model file is loaded
         self.category = self.cat.set_index("skill_id").category.to_dict()
@@ -361,11 +377,12 @@ class C4Analyzer(C4Engine):
 
     def level_resource(self, skill_id, resource_type, stage, direction):
         """One dataset resource of this type for a lesson's extra content (learning.open_activity): the best one AT the
-        topic's stage, else the nearest stage in `direction` ("up" or "down", never the other way). Ranked free, then
-        rating. Returns (resource dict, its level) or (None, None)."""
+        topic's stage, else the nearest stage in `direction` ("up" or "down", never the other way; "at" = the stage
+        only). Ranked free, then rating. Returns (resource dict, its level) or (None, None)."""
         r = self.res[(self.res.skill_id == skill_id) & (self.res.resource_type == resource_type)]
         want = STAGE_ORD[stage]
-        stages = [want] + (list(range(want + 1, len(STAGES))) if direction == "up" else list(range(want - 1, -1, -1)))
+        stages = [want] + ([] if direction == "at" else list(range(want + 1, len(STAGES))) if direction == "up"
+                           else list(range(want - 1, -1, -1)))
         for s in stages:
             rows = sorted(r[r.level.map(STAGE_ORD) == s].itertuples(), key=lambda x: (
                 -int(x.is_free), -(4.0 if np.isnan(x.rating) else float(x.rating)), x.resource_id))

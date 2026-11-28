@@ -415,7 +415,8 @@ class TutorScenarios(unittest.TestCase):
             self.assertIn(kind, kinds)
         self.assertLess(kinds.index("main_idea"), kinds.index("from_zero"))
         # syntax, Novice + Beginner: worked 2+1 = 3 ties interactive 3 -> tie order -> worked example; video 1+1, hands-on 1+1
-        self.assertEqual(lesson["delivery"]["order"], ["worked_example", "interactive", "video", "hands_on"])
+        self.assertEqual(lesson["delivery"]["order"], ["worked_example", "interactive", "video", "guided_walkthrough", "hands_on",
+                                                     "study_with_others", "course"])
         self.assertEqual(lesson["delivery"]["lead"], "worked_example")
         self.assertLess(kinds.index("practice"), kinds.index("summary"))
         notes = lesson["personalised"]
@@ -460,7 +461,7 @@ class TutorScenarios(unittest.TestCase):
     def test_curated_video_first_for_video_learners(self):
         rec = self.student("vid", [], {PF: 1}, methods=("video_tutorials",))
         lesson = learning.open_activity(rec, "vid", PF, "pf-b1")
-        self.assertEqual(self.zone(lesson), ["worked_example", "interactive", "video", "hands_on"])
+        self.assertEqual(self.zone(lesson), ["worked_example", "interactive", "video", "guided_walkthrough", "study_with_others", "course", "hands_on"])
         kinds = [s["kind"] for s in lesson["sections"]]
         expected = topic(PF, "pf-b1")["video"]
         self.assertEqual(kinds.count("video"), 1)
@@ -477,7 +478,7 @@ class TutorScenarios(unittest.TestCase):
     def test_curated_video_after_explanation_for_other_learners(self):
         rec = self.student("rd", [], {PF: 1}, methods=("reading",))
         lesson = learning.open_activity(rec, "rd", PF, "pf-b1")
-        self.assertEqual(self.zone(lesson), ["worked_example", "interactive", "video", "hands_on"])
+        self.assertEqual(self.zone(lesson), ["worked_example", "interactive", "guided_walkthrough", "video", "study_with_others", "course", "hands_on"])
         kinds = [s["kind"] for s in lesson["sections"]]
         expected = topic(PF, "pf-b1")["video"]
         section = next(s for s in lesson["sections"] if s["kind"] == "video")
@@ -502,7 +503,7 @@ class TutorScenarios(unittest.TestCase):
                 patch.object(service.engine(), "level_resource", side_effect=level_resource):
             first = learning.open_activity(rec, "ds-vid", PF, "pf-b1")
             self.assertNotIn("video", self.zone(first))
-            self.assertEqual(calls, [])                                    # the rule asked for nothing
+            self.assertEqual(calls, [("course", "Beginner", "at")])        # only the course lookup; no video asked for
             self.assertIn("Topic: this topic is about writing code (syntax), so the interactive exercises fit it best.",
                           first["personalised"])
             self.assertIn("Preference: your preference for video tutorials was considered, but this lesson has no video.",
@@ -535,7 +536,7 @@ class TutorScenarios(unittest.TestCase):
     # preference (+1) decides, and the lesson says so; the exercises keep the foundation order
     def test_interactive_learner_gets_exercises_after_how_it_works(self):
         _, lesson, kinds = self.lesson_kinds("ix", ("interactive_exercises",))
-        self.assertEqual(self.zone(lesson), ["interactive", "worked_example", "video", "hands_on"])
+        self.assertEqual(self.zone(lesson), ["interactive", "worked_example", "guided_walkthrough", "video", "study_with_others", "course", "hands_on"])
         self.assertEqual(kinds.count("exercises"), 1)
         self.assertEqual(kinds.index("exercises"), kinds.index("explanation") + 1)
         self.assertIn("Preference: your preference for interactive coding exercises tipped the balance: without it, the "
@@ -549,9 +550,9 @@ class TutorScenarios(unittest.TestCase):
     # Without an interactive preference the system's lead (worked example) stays; other preferences only reorder the
     # formats behind it, within one point
     def test_other_learners_get_exercises_after_the_worked_example(self):
-        expected = {("reading",): ["worked_example", "interactive", "video", "hands_on"],
-                    ("hands_on_projects",): ["worked_example", "interactive", "hands_on", "video"],
-                    ("video_tutorials",): ["worked_example", "interactive", "video", "hands_on"]}
+        expected = {("reading",): ["worked_example", "interactive", "guided_walkthrough", "video", "study_with_others", "course", "hands_on"],
+                    ("hands_on_projects",): ["worked_example", "interactive", "guided_walkthrough", "hands_on", "video", "study_with_others", "course"],
+                    ("video_tutorials",): ["worked_example", "interactive", "video", "guided_walkthrough", "study_with_others", "course", "hands_on"]}
         for cid, methods in (("rx", ("reading",)), ("hx", ("hands_on_projects",)), ("vx", ("video_tutorials",))):
             _, lesson, kinds = self.lesson_kinds(cid, methods)
             self.assertEqual(self.zone(lesson), expected[methods], methods)
@@ -562,7 +563,7 @@ class TutorScenarios(unittest.TestCase):
     # Dewmi's own case: video tutorials AND interactive exercises. Interactive tips the tie; video is considered
     def test_video_and_interactive_learner(self):
         _, lesson, kinds = self.lesson_kinds("vix", ("video_tutorials", "interactive_exercises"))
-        self.assertEqual(self.zone(lesson), ["interactive", "worked_example", "video", "hands_on"])
+        self.assertEqual(self.zone(lesson), ["interactive", "worked_example", "video", "guided_walkthrough", "study_with_others", "course", "hands_on"])
         notes = lesson["personalised"]
         self.assertIn("Preference: your preference for interactive coding exercises tipped the balance: without it, the "
                       "lesson would start with the worked example.", notes)
@@ -582,10 +583,11 @@ class TutorScenarios(unittest.TestCase):
         with patch.object(service.engine(), "level_resource", side_effect=level_resource):
             first = learning.open_activity(rec, "irx", PF, "pf-b1")
             self.assertNotIn("reading", self.zone(first))
-            self.assertEqual(calls, [])
+            self.assertEqual(calls, [("course", "Beginner", "at")])        # no reading asked for on a first visit
             self.quiz(rec, "irx", PF, "pf-b1", wrong=[q["id"] for q in topic(PF, "pf-b1")["quiz"]])
             again = learning.open_activity(rec, "irx", PF, "pf-b1")
-        self.assertEqual(calls, [("documentation", "Beginner", "down")])
+        self.assertEqual(calls, [("course", "Beginner", "at"), ("course", "Beginner", "at"),    # 2nd: quiz() opens it again
+                                 ("documentation", "Beginner", "down"), ("course", "Beginner", "down")])
         formats = self.zone(again)
         self.assertIn("reading", formats)
         self.assertEqual(next(s for s in again["sections"] if s["kind"] == "read_more")["resource"], docs)
@@ -1007,7 +1009,7 @@ class DeliveryPolicy(unittest.TestCase):
                     if fit[baseline["lead"]] - fit[d["lead"]] >= 2:
                         self.fail(f"preference beat the topic: {t['id']} {prefs} {progress}")
                     checked += 1
-        self.assertEqual(checked, 43 * 2 * 7 * 5 * 256)
+        self.assertEqual(checked, 43 * 2 * (2 + len(delivery.FORMATS)) * 5 * 256)
 
     # The guard is what keeps the rule above true when a quiz result closes the topic gap
     def test_preference_guard(self):
@@ -1049,9 +1051,10 @@ class DeliveryPolicy(unittest.TestCase):
                 tags = [next(i for i, p in enumerate(order) if r.startswith(p)) for r in d["reasons"]]
                 self.assertEqual(tags, sorted(tags), (t["id"], d["reasons"]))
                 self.assertEqual(tags[0], 0)
-        d = delivery.choose_delivery(topic(PF, "pf-b1"), {}, {}, ["online_courses"])
-        self.assertIn("Preference: your preference for online courses is used to choose the extra resources, not the order "
-                      "of this lesson.", d["reasons"])
+        d = delivery.choose_delivery(topic(PF, "pf-b1"), {}, {}, ["online_courses"],
+                                     available=delivery.available_formats(topic(PF, "pf-b1")))   # no course here
+        self.assertIn("Preference: your preference for online courses was considered. No course at this level in the "
+                      "dataset.", d["reasons"])
 
     # The three example students of the design, on the same topic (html-i2, layout), with the exact reason text
     def test_three_example_students(self):
@@ -1063,15 +1066,18 @@ class DeliveryPolicy(unittest.TestCase):
         s2 = delivery.choose_delivery(t, {}, dict(level="Developing", entry_stage="Intermediate"), [], available)
         s3 = delivery.choose_delivery(t, {}, dict(level="Experienced", entry_stage="Intermediate"), ["hands_on_projects"], available)
         topic_line = "Topic: this topic is about how a page looks (layout), so the video fits it best."
-        self.assertEqual((s1["order"], s1["lead_text"]), (["worked_example", "video", "hands_on", "interactive"], "Starts with: the worked example."))
+        self.assertEqual((s1["order"], s1["lead_text"]), (["worked_example", "video", "hands_on", "interactive", "guided_walkthrough", "study_with_others"],
+                                                          "Starts with: the worked example."))
         self.assertEqual(s1["reasons"], [
             topic_line,
             "Results: your last quiz score was below 50%, so this time the lesson starts with the worked example instead of the video.",
             "Level: you start this skill at Beginner and your learner profile is Novice, so the worked example gets extra weight.",
             "Preference: your preference for video tutorials was also considered."])
         self.assertEqual((s2["order"], s2["lead_text"], s2["reasons"]),
-                         (["video", "worked_example", "hands_on", "interactive"], "Starts with: the video.", [topic_line]))
-        self.assertEqual((s3["order"], s3["lead_text"]), (["hands_on", "video", "worked_example", "interactive"], "Starts with: the practical task."))
+                         (["video", "worked_example", "hands_on", "interactive", "guided_walkthrough", "study_with_others"], "Starts with: the video.",
+                          [topic_line]))
+        self.assertEqual((s3["order"], s3["lead_text"]), (["hands_on", "video", "worked_example", "interactive", "guided_walkthrough", "study_with_others"],
+                                                          "Starts with: the practical task."))
         self.assertEqual(s3["reasons"], [
             topic_line,
             "Level: your learner profile is Experienced, so the practical task gets extra weight.",
@@ -1079,7 +1085,8 @@ class DeliveryPolicy(unittest.TestCase):
 
     # Nothing is hidden in a real lesson: every available format is a section exactly once, after "How it works"
     def test_lessons_contain_every_available_format(self):
-        kind_of = dict(video="video", worked_example="worked_example", interactive="exercises", reading="read_more", hands_on="practical")
+        kind_of = dict(video="video", worked_example="worked_example", interactive="exercises", reading="read_more",
+                       hands_on="practical", course="course", guided_walkthrough="walkthrough", study_with_others="study")
         extras = dict(reading=dict(title="Docs", type="documentation", level="Beginner", url="https://example.com/d"))
         for t in [t for ts in BANK.values() for t in ts]:
             for profile in self.PROFILES:
@@ -1098,12 +1105,12 @@ class DeliveryPolicy(unittest.TestCase):
     # at the stage or (only if none there) above
     def test_extra_content_rule_and_stage_direction(self):
         rule = delivery.extra_content_rule
-        self.assertEqual(rule("syntax", None, True), dict(reading=None, video=None))
-        self.assertEqual(rule("concept", None, True), dict(reading="up", video=None))
-        self.assertEqual(rule("syntax", "reteach", True), dict(reading="down", video=None))
-        self.assertEqual(rule("layout", None, False), dict(reading=None, video="up"))
-        self.assertEqual(rule("syntax", "reteach", False), dict(reading="down", video="down"))
-        self.assertEqual(rule("concept", "focused", True), dict(reading="up", video=None))
+        self.assertEqual(rule("syntax", None, True), dict(reading=None, video=None, course="at"))
+        self.assertEqual(rule("concept", None, True), dict(reading="up", video=None, course="at"))
+        self.assertEqual(rule("syntax", "reteach", True), dict(reading="down", video=None, course="down"))
+        self.assertEqual(rule("layout", None, False), dict(reading=None, video="up", course="at"))
+        self.assertEqual(rule("syntax", "reteach", False), dict(reading="down", video="down", course="down"))
+        self.assertEqual(rule("concept", "focused", True), dict(reading="up", video=None, course="at"))
         eng = service.engine()
         import pandas as pd
         rows = [dict(resource_id=f"R{i}", title=f"{lvl} doc", skill_id="SKX", skill_name="X", resource_type="documentation",
@@ -1116,6 +1123,130 @@ class DeliveryPolicy(unittest.TestCase):
             self.assertEqual(eng.level_resource("SKX", "documentation", "Advanced", "down")[1], "Advanced")
         with patch.object(eng, "res", pd.DataFrame(rows[1:])):                 # only an Advanced document
             self.assertEqual(eng.level_resource("SKX", "documentation", "Beginner", "down"), (None, None))   # never above
+
+
+class NewFormats(unittest.TestCase):
+    """Commit 3: every learning method appears in lessons (course, guided walkthrough, study with others)."""
+    def all_topics(self):
+        return [t for ts in BANK.values() for t in ts]
+
+    # Every form method maps to a lesson format, except "other", which is recorded only
+    def test_every_method_maps_to_a_format_or_is_recorded_only(self):
+        from app.component04_roadmap.analysis import METHOD_RESOURCE_TYPES          # the form's 8 learning methods
+        self.assertEqual(set(METHOD_RESOURCE_TYPES), set(delivery.METHOD_FORMAT) | set(delivery.RECORDED_ONLY))
+        self.assertEqual(set(delivery.METHOD_FORMAT) & set(delivery.RECORDED_ONLY), set())
+        named = list(delivery.METHOD_FORMAT.values())                                # one method per format; the
+        self.assertEqual(len(named), len(set(named)))                                  # worked example is always part
+        self.assertEqual(set(named), set(delivery.FORMATS) - {"worked_example"})       # of the lesson (no method)
+        self.assertEqual(sorted(delivery.TIE_ORDER), sorted(delivery.FORMATS))
+        old = [f for f in delivery.TIE_ORDER if f in ("worked_example", "video", "interactive", "reading", "hands_on")]
+        self.assertEqual(old, ["worked_example", "video", "interactive", "reading", "hands_on"])     # commit 2 order kept
+        for dtype, row in delivery.TOPIC_FIT.items():
+            self.assertEqual(set(row), set(delivery.FORMATS), dtype)
+            self.assertTrue(all(0 <= v <= 3 for v in row.values()), dtype)
+        self.assertEqual({k: (r["course"], r["guided_walkthrough"], r["study_with_others"]) for k, r in delivery.TOPIC_FIT.items()},
+                         dict(syntax=(1, 2, 1), procedure=(1, 2, 1), layout=(1, 1, 1), concept=(1, 1, 2)))
+
+    # The system opens its top 3 formats and folds the rest; folded formats are still in the lesson
+    def test_top_three_open_and_the_rest_folded(self):
+        extras = dict(course=dict(title="A course", type="course", level="Beginner", url="https://example.com/c"))
+        for t in self.all_topics():
+            for prefs in ([], ["online_courses", "group_learning", "instructor_led"]):
+                avail = delivery.available_formats(t, extras)
+                plan = delivery.choose_delivery(t, {}, dict(level="Developing", entry_stage="Beginner"), prefs, available=avail)
+                lesson = tutor.compose_lesson(t, "standard", "software", {}, plan, extras=extras)
+                parts = [s for s in lesson["sections"] if s.get("format")]
+                self.assertEqual([s["format"] for s in parts], plan["order"])
+                self.assertEqual(sorted(s["format"] for s in parts), sorted(avail))            # nothing removed
+                for i, s in enumerate(parts):
+                    self.assertEqual(bool(s.get("collapsed")), i >= delivery.OPEN_FORMATS, (t["id"], s["format"]))
+                self.assertEqual(lesson["delivery"]["open"], plan["order"][:3])
+                folded = plan["order"][3:]
+                self.assertEqual(lesson["delivery"]["folded"], folded)
+                self.assertIn(f"the other {len(folded)} (", plan["length_note"])
+                self.assertIn("folded below. Open them any time.", plan["length_note"])
+
+    # No label claims a real instructor or a real group
+    def test_no_label_claims_a_real_instructor_or_group(self):
+        claims = ("your instructor", "your teacher", "your tutor", "your group", "we will connect", "matched with",
+                  "we connect", "an instructor will", "live class")
+        for t in self.all_topics():
+            lesson = tutor.compose_lesson(t, "standard", "software", {})
+            walk = next(s for s in lesson["sections"] if s["kind"] == "walkthrough")
+            study = next(s for s in lesson["sections"] if s["kind"] == "study")
+            self.assertTrue(walk["title"].startswith("Guided walkthrough (instructor-style): "), t["id"])
+            self.assertIn("No instructor is involved", walk["note"])
+            self.assertIn("The system does not connect you with other students", study["note"])
+            text = " ".join(str(v) for s in (walk, study) for v in s.values()).lower()
+            for claim in claims:
+                self.assertNotIn(claim, text, (t["id"], claim))
+        reasons = " ".join(delivery.choose_delivery(topic(PF, "pf-b1"), {}, {}, ["instructor_led", "group_learning"])["reasons"])
+        for claim in claims:
+            self.assertNotIn(claim, reasons.lower())
+
+    # The walkthrough is built only from the worked example's steps; its checks carry no answer to the browser
+    def test_walkthrough_is_built_from_the_worked_example(self):
+        for t in self.all_topics():
+            steps = t["example"]["steps"]
+            checks = tutor.walkthrough_checks(t)
+            self.assertEqual(len(checks), max(0, len(steps) - 2), t["id"])
+            for c in checks:
+                k = c["before_step"]
+                self.assertEqual(sorted(c["options"]), sorted(steps[k:]))                  # the steps not shown yet
+                self.assertEqual(c["options"][c["answer"]], steps[k])
+                self.assertEqual(set(tutor.public_walkthrough_check(c)), {"id", "before_step", "prompt", "options"})
+                wrong = (c["answer"] + 1) % len(c["options"])
+                self.assertNotIn("correct_answer", tutor.check_walkthrough(c, wrong))       # "Not quite" only
+                self.assertTrue(tutor.check_walkthrough(c, c["answer"])["correct"])
+            walk = next(s for s in tutor.compose_lesson(t, "standard", "software", {})["sections"] if s["kind"] == "walkthrough")
+            self.assertEqual((walk["code"], walk["steps"]), (t["example"]["code"], steps))
+
+    def test_study_with_others_is_built_from_the_topic(self):
+        for t in self.all_topics():
+            study = tutor.study_with_others(t)
+            self.assertEqual(len(study["questions"]), 2)
+            self.assertIn(t["key_ideas"][-1], study["questions"][0])
+            self.assertIn(t["mistakes"][0], study["questions"][1])
+            self.assertIn(t["practice"], study["pair_task"])
+            for m in t["mistakes"]:
+                self.assertIn(m, study["pair_task"])
+        py = tutor.study_with_others(topic(PY, "py-b2"))
+        self.assertEqual(py["questions"][0], "Explain to each other, in your own words: 'for loops visit each item; while "
+                         "loops repeat until a condition is false.' Each of you gives one example from your own code.")
+
+    # "Other": the note is shown as recorded and never parsed, so it cannot change the delivery
+    def test_other_note_is_recorded_and_never_changes_the_delivery(self):
+        t = topic(PF, "pf-b1")
+        profile = dict(level="Developing", entry_stage="Beginner")
+        for base in ([], ["video_tutorials"]):
+            plain = delivery.choose_delivery(t, {}, profile, base)
+            noted = delivery.choose_delivery(t, {}, profile, base + ["other"], note="please start with the video first")
+            self.assertEqual((noted["order"], noted["lead"]), (plain["order"], plain["lead"]))
+            self.assertEqual(noted["reasons"][:len(plain["reasons"])], plain["reasons"])
+            self.assertEqual(noted["reasons"][-1], "Preference: your note 'please start with the video first' was recorded.")
+
+    # Absent course: mentioned only when the student chose online courses (consistent with commit 2)
+    def test_absent_course_is_mentioned_only_when_chosen(self):
+        t = topic(PF, "pf-b1")
+        avail = delivery.available_formats(t)                                          # no course in extras
+        chosen = delivery.choose_delivery(t, {}, {}, ["online_courses"], available=avail)
+        self.assertIn("Preference: your preference for online courses was considered. No course at this level in the "
+                      "dataset.", chosen["reasons"])
+        other = delivery.choose_delivery(t, {}, {}, ["video_tutorials"], available=avail)
+        self.assertFalse(any("course" in r for r in other["reasons"]))
+        self.assertNotIn("course", other["order"])
+
+    # A procedure re-teach can now lead with the walkthrough, and says it is the same worked example step by step
+    def test_walkthrough_lead_says_it_is_the_same_worked_example(self):
+        t = topic(PF, "pf-i1")                                                         # procedure
+        d = delivery.choose_delivery(t, dict(state="needs_revision", next_mode="foundation", avoid_lead="worked_example",
+                                             source="quiz", last_score=0.1),
+                                     dict(level="Novice", entry_stage="Beginner"), [], available=delivery.available_formats(t))
+        self.assertEqual(d["lead"], "guided_walkthrough")
+        self.assertEqual(d["lead_text"], "Starts with: the guided walkthrough (the same worked example, taught step by step "
+                                         "with checks).")
+        self.assertIn("Results: your last quiz score was below 50%, so this time the lesson starts with the guided walkthrough "
+                      "(the same worked example, taught step by step with checks) instead of the worked example.", d["reasons"])
 
 
 class DeliveryScenarios(unittest.TestCase):
@@ -1141,6 +1272,50 @@ class DeliveryScenarios(unittest.TestCase):
         self.assertNotIn("read_more", [s["kind"] for s in again["sections"]])  # re-teach: at or below Beginner: none
         self.assertFalse(any(n.startswith("Extra reading") for n in again["personalised"]))
         self.assertNotEqual(again["delivery"]["lead"], lesson["delivery"]["lead"])
+
+    # Walkthrough checks are practice only: they never change progress, placement, events, evidence or the plan
+    def test_walkthrough_checks_are_never_evidence(self):
+        rec = self.student("wk", [], {PF: 1})
+        lesson = learning.open_activity(rec, "wk", PF, "pf-b1")
+        walk = next(s for s in lesson["sections"] if s["kind"] == "walkthrough")
+        self.assertFalse({"answer", "explanation"} & {k for c in walk["checks"] for k in c})   # nothing to cheat with
+        before = (repository.topic_progress("wk"), repository.skill_learning("wk"), repository.learning_events("wk"),
+                  service.evidence_summary("wk"), learning.plan(rec, "wk")["skills"])
+        check = tutor.walkthrough_checks(topic(PF, "pf-b1"))[0]
+        right = learning.check_walkthrough(rec, "wk", PF, "pf-b1", check["id"], check["answer"])
+        wrong = learning.check_walkthrough(rec, "wk", PF, "pf-b1", check["id"], (check["answer"] + 1) % len(check["options"]))
+        shown = learning.check_walkthrough(rec, "wk", PF, "pf-b1", check["id"], reveal=True)
+        self.assertEqual((right["correct"], wrong["correct"], shown["revealed"]), (True, False, True))
+        self.assertTrue(all(r["practice_only"] for r in (right, wrong, shown)))
+        self.assertNotIn("correct_answer", wrong)
+        after = (repository.topic_progress("wk"), repository.skill_learning("wk"), repository.learning_events("wk"),
+                 service.evidence_summary("wk"), learning.plan(rec, "wk")["skills"])
+        self.assertEqual(after, before)
+        history = learning.history(rec, "wk")
+        self.assertEqual(len(history["walkthrough_attempts"]), 3)
+        self.assertFalse(any(a["kind"] == "walkthrough" for a in history["attempts"]))  # not in the graded list
+        for call, status in ((lambda: learning.check_walkthrough(rec, "wk", PF, "pf-b1", "pf-b1-w99", 0), 404),
+                             (lambda: learning.check_walkthrough(rec, "wk", PF, "pf-b1", check["id"], None), 400),
+                             (lambda: learning.check_walkthrough(rec, "someone-else", PF, "pf-b1", check["id"], 0), 403)):
+            with self.assertRaises(LearningError) as ctx:
+                call()
+            self.assertEqual(ctx.exception.status_code, status)
+
+    # The lesson's course matches the skill and stage, and an excluded course is never offered
+    def test_lesson_course_matches_the_skill_and_stage(self):
+        from app.component04_roadmap.analysis import EXCLUDED_RESOURCES
+        rec = self.student("cs", [], {PF: 1}, methods=("online_courses",))
+        for skill_id, topic_id, expected in ((PF, "pf-b1", "RS00500"), ("SK017", "html-b1", "RS00141")):
+            lesson = learning.open_activity(rec, "cs", skill_id, topic_id)
+            course = next(s for s in lesson["sections"] if s["kind"] == "course")
+            self.assertEqual((course["resource"]["resource_id"], course["resource"]["level"]), (expected, "Beginner"))
+            self.assertNotIn(course["resource"]["resource_id"], EXCLUDED_RESOURCES)
+            self.assertIn(expected, [r["resource_id"] for r in lesson["supplementary_resources"]])
+            self.assertIn("Preference: your preference for online courses was also considered.", lesson["personalised"])
+        eng = service.engine()                                            # RS00499 (Swift) was the naive first pick
+        self.assertEqual(eng.level_resource(PF, "course", "Beginner", "at")[0]["resource_id"], "RS00500")
+        self.assertEqual(eng.level_resource("SK017", "course", "Intermediate", "at"), (None, None))   # none at that stage
+        self.assertEqual(eng.level_resource("SK017", "course", "Intermediate", "down")[1], "Beginner")  # re-teach: below
 
     # The new progress columns are added to an older database at start-up; existing rows are kept
     def test_progress_columns_are_added_to_an_older_database(self):

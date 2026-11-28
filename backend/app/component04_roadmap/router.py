@@ -10,7 +10,7 @@ from .errors import EvidenceError, LearningError, ModelsUnavailable
 from .evidence_check import MAX_FILE_BYTES
 from .schemas import (AnalysisResponse, AssessmentRecord, AssessmentSaved, AssessmentSubmission, Career, CareerCheck,
                       EvidenceDeleted, EvidenceRecord, EvidenceReview, EvidenceSubmission, ExerciseCheck, LearningAttempt,
-                      QuestionRequest, QuestionResponse, RecommendedCareer)
+                      QuestionRequest, QuestionResponse, RecommendedCareer, WalkthroughCheck)
 
 router = APIRouter(prefix="/api/roadmap", tags=["Learning Roadmap & Skill Gap"])
 security = HTTPBearer(auto_error=False)
@@ -333,6 +333,14 @@ async def learning_attempt(assessment_id: str, body: LearningAttempt, owner: Ann
                      "evidence, the roadmap or readiness")
 async def learning_exercise_check(assessment_id: str, body: ExerciseCheck, owner: Annotated[str | None, Depends(_candidate)]):
     return await _learning("check_exercise", assessment_id, owner, body.skill_id, body.topic_id, body.exercise_id,
+                           body.answer, body.reveal)
+
+
+@router.post("/learning/{assessment_id}/walkthrough/check",
+             summary="Check one 'What happens next?' step of a guided walkthrough (or reveal it). Practice only: never "
+                     "changes mastery, evidence, the roadmap or readiness")
+async def learning_walkthrough_check(assessment_id: str, body: WalkthroughCheck, owner: Annotated[str | None, Depends(_candidate)]):
+    return await _learning("check_walkthrough", assessment_id, owner, body.skill_id, body.topic_id, body.check_id,
                            body.answer, body.reveal)
 
 
