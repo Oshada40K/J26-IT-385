@@ -129,7 +129,11 @@ PROJECT_LEVELS = {
     "Advanced": ("Realistic capstone", "Make it realistic: add error handling, automated tests and deployment or monitoring, "
                                        "and document your design trade-offs."),
 }
-# Learner profile (see learner_profile): resource types ranked after the student's own learning methods.
+# Learner profile (see learner_profile): the system's resource-type order for each profile level. In
+# recommend_resources the profile's first type gets 2 points and its second 1; a preferred type gets 1 more point
+# (one weighted input). Ties go to this order, so a preference never beats the profile's first type.
+PROFILE_TYPE_POINTS = {0: 2, 1: 1}
+RESOURCE_PREFERENCE_POINT = 1
 LEARNER_TYPE_ORDER = {
     "Novice": ["course", "video", "documentation", "project", "certification"],
     "Developing": ["course", "project", "video", "documentation", "certification"],
@@ -305,8 +309,11 @@ class C4Analyzer(C4Engine):
     # ------------------------------------------------------------------ feature 3: adaptive resources
     def recommend_resources(self, skill_id, proficiency, resource_types, k=3, first_types=(), entry_stage=None, profile=None):
         """Level-matched resources. Resources BELOW the student's entry stage are never returned (no beginner lessons
-        for an intermediate student). Ranking (lexicographic): first_types (verify path, in order) > entry stage,
-        then the next stage up > the student's learning methods > learner-profile type order > free > rating.
+        for an intermediate student). Ranking: first_types (verify path, in order) > level fit (entry stage, then the
+        next stage up) > type score > learner-profile type order > free > rating.
+        Type score = profile points (2 for the profile's first type, 1 for its second) + 1 if the student prefers the
+        type, so the preference is one weighted input: it can lift a type above the profile's lower-ranked types, but
+        a tie goes to the profile order, so it never beats the profile's first type (RESOURCE_PREFERENCE_POINT).
         At most two resources of the same type. Returns [] when nothing exists at or above the entry stage."""
         entry = entry_stage or entry_stage_of(_to_level(proficiency))
         r = self.res[(self.res.skill_id == skill_id) & (self.res.level.map(STAGE_ORD) >= STAGE_ORD[entry])]
@@ -316,9 +323,10 @@ class C4Analyzer(C4Engine):
         type_order = (profile or {}).get("resource_type_order", [])
         first_rank = {t: i for i, t in enumerate(first_types)}
         profile_rank = {t: i for i, t in enumerate(type_order)}
+        type_score = lambda t: PROFILE_TYPE_POINTS.get(profile_rank.get(t), 0) + RESOURCE_PREFERENCE_POINT * (t in preferred)
         ranked = sorted(r.itertuples(), key=lambda x: (
             first_rank.get(x.resource_type, len(first_rank)), STAGE_ORD[x.level] - STAGE_ORD[entry],
-            x.resource_type not in preferred, profile_rank.get(x.resource_type, len(profile_rank)),
+            -type_score(x.resource_type), profile_rank.get(x.resource_type, len(profile_rank)),
             -int(x.is_free), -(4.0 if np.isnan(x.rating) else float(x.rating)), x.resource_id))
         picks, per_type = [], {}
         for x in ranked:                                # at most two resources of the same type
@@ -333,10 +341,11 @@ class C4Analyzer(C4Engine):
             label = RESOURCE_TYPE_LABELS.get(x.resource_type, x.resource_type)
             if x.resource_type in first_types:
                 why.append("a project or certificate lets you verify this skill in your CV")
-            elif x.resource_type in preferred:
-                why.append(f"matches your preference for {label} learning")
-            elif x.resource_type in type_order[:2]:
-                why.append(f"{label} suits your {profile['level'].lower()} learner profile")
+            else:
+                if x.resource_type in type_order[:2]:
+                    why.append(f"{label} suits your {profile['level'].lower()} learner profile")
+                if x.resource_type in preferred:
+                    why.append(f"{'it also' if why else 'it'} matches your preference for {label} learning")
             gap = STAGE_ORD[x.level] - STAGE_ORD[entry]
             why.append(f"{x.level.lower()} level " + ("matches your starting stage" if gap == 0 else
                                                       "is the next stage up from where you start" if gap == 1 else
@@ -349,6 +358,25 @@ class C4Analyzer(C4Engine):
                             provider=str(x.provider_type).replace("–", "-"), url=x.url, source=x.source,
                             why=why[0][0].upper() + "; ".join(why)[1:] + "."))
         return out
+
+    def level_resource(self, skill_id, resource_type, stage, direction):
+        """One dataset resource of this type for a lesson's extra content (learning.open_activity): the best one AT the
+        topic's stage, else the nearest stage in `direction` ("up" or "down", never the other way). Ranked free, then
+        rating. Returns (resource dict, its level) or (None, None)."""
+        r = self.res[(self.res.skill_id == skill_id) & (self.res.resource_type == resource_type)]
+        want = STAGE_ORD[stage]
+        stages = [want] + (list(range(want + 1, len(STAGES))) if direction == "up" else list(range(want - 1, -1, -1)))
+        for s in stages:
+            rows = sorted(r[r.level.map(STAGE_ORD) == s].itertuples(), key=lambda x: (
+                -int(x.is_free), -(4.0 if np.isnan(x.rating) else float(x.rating)), x.resource_id))
+            if rows:
+                x = rows[0]
+                return dict(resource_id=x.resource_id, title=x.title, type=x.resource_type, level=x.level,
+                            duration_hours=None if np.isnan(x.duration_hours) else float(x.duration_hours),
+                            rating=None if np.isnan(x.rating) else float(x.rating), is_free=bool(x.is_free),
+                            provider=str(x.provider_type).replace("–", "-"), url=x.url, source=x.source,
+                            why=f"Chosen by the lesson's delivery rule: {x.level.lower()} level."), x.level
+        return None, None
 
     # ------------------------------------------------------------------ feature 1: gap status
     def _gap_status(self, g, st=None):

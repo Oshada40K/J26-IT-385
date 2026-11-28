@@ -171,9 +171,10 @@ test.describe('Component 04 - Learning roadmap', () => {
     await expect(page.getByRole('button', { name: 'Back to my results' })).toBeVisible()
   })
 
-  // Interactive exercises: a student who chose "Interactive coding exercises" gets them right after "How it works";
-  // answers stay on the server until an attempt; a wrong check shows only "Not quite" until "Show answer".
-  test('interactive exercises come right after "How it works" and are checked on the server', async ({ page }) => {
+  // System-decided delivery: the page shows the formats in the order the server chose (the preference is one input),
+  // explains why, and marks where to start; answers stay on the server until an attempt; a wrong check shows only
+  // "Not quite" until "Show answer".
+  test('lessons follow the delivery the system chose, and exercises are checked on the server', async ({ page }) => {
     await uploadCv(page)
     const career = await openForm(page)
     await fillForm(page, ['Interactive coding exercises'])
@@ -199,16 +200,26 @@ test.describe('Component 04 - Learning roadmap', () => {
       expect(Object.keys(exercise).filter(k => ['answer', 'answers', 'explanation', 'fix'].includes(k))).toEqual([])
     }
 
-    // Order and the personalisation note.
-    await expect(page.getByText('Interactive practice first: you prefer interactive coding exercises.')).toBeVisible()
-    await expect(page.getByText('Practical task first: you prefer hands-on learning.')).toHaveCount(0)
+    // Why this lesson is delivered this way: the server's reasons, starting with the version and where it starts.
+    const why = page.locator('.c4l-arranged')
+    await expect(why.getByText('Why this lesson is delivered this way')).toBeVisible()
+    await expect(why.getByText(lesson.delivery.lead_text, { exact: true })).toBeVisible()
+    await expect(why.getByText(lesson.delivery.reasons[0], { exact: true })).toBeVisible()   // the topic reason comes first
+    expect(lesson.delivery.reasons[0]).toMatch(/^Topic: /)
+    await expect(why.getByText(/you prefer/)).toHaveCount(0)                                 // old preference-led notes are gone
+
+    // The formats appear in the server's order, all after "How it works", and the lead is marked "Start here".
+    const kindOf = { video: ['video', 'watch_first'], worked_example: ['worked_example'], interactive: ['exercises'],
+      reading: ['read_more'], hands_on: ['practical'] }
     const shown = await page.locator('.c4l-lesson > .c4l-part').evaluateAll(parts =>   // parts without a kind (extra resources) are skipped
       parts.map(p => [...p.classList].find(c => c.startsWith('c4l-part-'))?.replace('c4l-part-', '')).filter(Boolean))
-    // The foundation version places "Common mistakes" directly before the first practice part; check that rule, then
-    // compare the other parts' order.
-    if (lesson.mode === 'foundation') expect(shown.indexOf('mistakes')).toBe(shown.indexOf('exercises') - 1)
-    const kinds = lesson.mode === 'foundation' ? shown.filter(k => k !== 'mistakes') : shown
-    expect(kinds.indexOf('exercises')).toBe(kinds.indexOf('explanation') + 1)
+    const formatsShown = shown.map(k => Object.keys(kindOf).find(f => kindOf[f].includes(k))).filter(Boolean)
+    expect(formatsShown).toEqual(lesson.delivery.order)
+    const firstFormat = Math.min(...lesson.delivery.order.map(f => shown.findIndex(k => kindOf[f].includes(k))))
+    expect(firstFormat).toBeGreaterThan(shown.indexOf('explanation'))
+    const lead = page.locator(`.c4l-lesson > .c4l-part-${shown[firstFormat]}`)
+    await expect(lead.getByText('Start here', { exact: true })).toBeVisible()
+    await expect(page.locator('.c4l-start-here')).toHaveCount(1)
     const section = page.locator('.c4l-part-exercises')
     await expect(section.getByRole('heading', { name: /Practice: interactive exercises/ })).toBeVisible()
     await expect(section.locator('li.c4x')).toHaveCount(exercisesSection.exercises.length)

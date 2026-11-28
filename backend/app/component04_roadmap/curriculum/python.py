@@ -3,7 +3,7 @@ SKILL_ID = "SK002"
 
 TOPICS = [
     dict(
-        id="py-b1", title="Variables, types and expressions", stage="Beginner", requires=[],
+        id="py-b1", title="Variables, types and expressions", stage="Beginner", requires=[], delivery_type="syntax",
         objective="Store values in variables, recognise Python's basic types (int, float, str, bool) and combine them in expressions.",
         main_idea="A variable is a name that points to a value. The value's type decides what you can do with it: you can add numbers, "
                   "join strings, and test booleans.",
@@ -64,7 +64,7 @@ TOPICS = [
         ],
     ),
     dict(
-        id="py-b2", title="Lists, dictionaries and loops", stage="Beginner", requires=["py-b1"],
+        id="py-b2", title="Lists, dictionaries and loops", stage="Beginner", requires=["py-b1"], delivery_type="syntax",
         objective="Store collections in lists and dictionaries, and process every item with for and while loops.",
         main_idea="A list keeps items in order; a dictionary maps keys to values. A for loop repeats the same work for each item.",
         explanation="Lists use square brackets and are indexed from 0: names[0] is the first item and names[-1] the last. "
@@ -120,7 +120,7 @@ TOPICS = [
         ],
     ),
     dict(
-        id="py-i1", title="Functions, arguments and modules", stage="Intermediate", requires=["py-b2"],
+        id="py-i1", title="Functions, arguments and modules", stage="Intermediate", requires=["py-b2"], delivery_type="syntax",
         objective="Write functions with parameters, default values and return values, and organise code into modules.",
         main_idea="A function gives a name to a piece of logic so you can reuse it and test it on its own.",
         explanation="Define a function with def name(params): and send a result back with return. Code after return does not run. "
@@ -177,7 +177,7 @@ TOPICS = [
         ],
     ),
     dict(
-        id="py-i2", title="Files and exceptions", stage="Intermediate", requires=["py-i1"],
+        id="py-i2", title="Files and exceptions", stage="Intermediate", requires=["py-i1"], delivery_type="syntax",
         objective="Read and write files safely with with-blocks and handle expected errors using try/except.",
         main_idea="Real programs meet missing files and bad data. Exceptions let you handle those cases on purpose instead of crashing.",
         explanation="Open files with a with-block: with open('data.csv', encoding='utf-8') as f:. The file closes automatically, even "
@@ -232,7 +232,7 @@ TOPICS = [
         ],
     ),
     dict(
-        id="py-a1", title="Automated testing with unittest", stage="Advanced", requires=["py-i1", "py-i2"],
+        id="py-a1", title="Automated testing with unittest", stage="Advanced", requires=["py-i1", "py-i2"], delivery_type="syntax",
         objective="Write unit tests that check normal cases, edge cases and errors, and run them automatically.",
         main_idea="A test is code that checks other code. Good tests let you change a program with confidence.",
         explanation="With unittest, create a class that extends unittest.TestCase and write methods whose names start with test_. "

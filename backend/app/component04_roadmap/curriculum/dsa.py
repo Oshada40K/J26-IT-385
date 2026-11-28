@@ -3,7 +3,7 @@ SKILL_ID = "SK009"
 
 TOPICS = [
     dict(
-        id="dsa-b1", title="Big-O and arrays", stage="Beginner", requires=[],
+        id="dsa-b1", title="Big-O and arrays", stage="Beginner", requires=[], delivery_type="concept",
         objective="Describe how an algorithm's work grows with input size using Big-O, and know the cost of common list operations.",
         main_idea="Big-O tells you how the running time grows when the input gets bigger, so you can predict which solution scales.",
         explanation="O(1) means constant time (reading list[i]). O(n) means the work grows with the size (a loop over all items, or "
@@ -54,7 +54,7 @@ TOPICS = [
         ],
     ),
     dict(
-        id="dsa-b2", title="Stacks and queues", stage="Beginner", requires=["dsa-b1"],
+        id="dsa-b2", title="Stacks and queues", stage="Beginner", requires=["dsa-b1"], delivery_type="concept",
         objective="Use a stack (last in, first out) and a queue (first in, first out) and pick the right one for a problem.",
         main_idea="A stack serves the newest item first; a queue serves the oldest item first.",
         explanation="A stack supports push (add on top) and pop (remove from top). In Python, a list works: append() and pop(). Stacks "
@@ -104,7 +104,7 @@ TOPICS = [
         ],
     ),
     dict(
-        id="dsa-i1", title="Hash tables", stage="Intermediate", requires=["dsa-b2"],
+        id="dsa-i1", title="Hash tables", stage="Intermediate", requires=["dsa-b2"], delivery_type="concept",
         objective="Explain how hash tables give fast lookups and use dictionaries and sets to solve counting and matching problems.",
         main_idea="A hash table turns a key into a position with a hash function, so finding a key usually takes O(1) time.",
         explanation="Python's dict and set are hash tables. The hash function maps a key to a bucket; collisions (two keys in one bucket) "
@@ -152,7 +152,7 @@ TOPICS = [
         ],
     ),
     dict(
-        id="dsa-i2", title="Sorting and binary search", stage="Intermediate", requires=["dsa-i1"],
+        id="dsa-i2", title="Sorting and binary search", stage="Intermediate", requires=["dsa-i1"], delivery_type="concept",
         objective="Use efficient sorting (O(n log n)) and binary search (O(log n)) correctly, including custom sort keys.",
         main_idea="Sorting once lets you search many times quickly: binary search halves the search space every step.",
         explanation="Python's sorted() and list.sort() use Timsort, O(n log n). Sort by a field with key=lambda r: r['price'] and use "
@@ -200,7 +200,7 @@ TOPICS = [
         ],
     ),
     dict(
-        id="dsa-a1", title="Trees, graphs and traversal (BFS/DFS)", stage="Advanced", requires=["dsa-i2"],
+        id="dsa-a1", title="Trees, graphs and traversal (BFS/DFS)", stage="Advanced", requires=["dsa-i2"], delivery_type="concept",
         objective="Represent graphs with adjacency lists and traverse them with breadth-first and depth-first search.",
         main_idea="Graphs model connections (friends, roads, prerequisites). BFS explores level by level; DFS goes deep first.",
         explanation="Store a graph as an adjacency list: a dictionary from each node to its neighbours. BFS uses a queue and finds the "

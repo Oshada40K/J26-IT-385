@@ -22,7 +22,10 @@ LEGACY_CAREER_SOURCE = "student_selected_legacy"
 # Topic progress columns added later (nullable; added to older databases at start-up, existing rows stay NULL).
 #   next_mode  the lesson version the last adaptive decision chose (tutor.decide_after_quiz / a failed check); the
 #              next lesson opens in it, so the stored decision is the single source of truth
-TOPIC_PROGRESS_EXTRA_COLUMNS = {"next_mode": "TEXT"}
+#   last_lead  the delivery format the lesson started with when it was last opened (delivery.choose_delivery)
+#   avoid_lead the lead a re-teach must not start with: last_lead at the moment the quiz or check was failed. Fixed at
+#              that moment, so reopening the re-teach lesson never flips the lead back
+TOPIC_PROGRESS_EXTRA_COLUMNS = {"next_mode": "TEXT", "last_lead": "TEXT", "avoid_lead": "TEXT"}
 
 
 def database_path():
@@ -296,17 +299,25 @@ def topic_progress(candidate_id, skill_id=None):
 
 
 def save_topic_progress(candidate_id, skill_id, topic_id, now, state, attempts=0, low_attempts=0, best_score=None,
-                        last_score=None, missed=None, source=None, next_mode=None):
-    """Insert or replace a topic's progress. next_mode is the stored adaptive decision (None = no pending decision)."""
+                        last_score=None, missed=None, source=None, next_mode=None, avoid_lead=None):
+    """Insert or replace a topic's progress. next_mode is the stored adaptive decision (None = no pending decision);
+    avoid_lead the lead a re-teach must not start with. last_lead is kept: only save_last_lead changes it."""
     with connection() as db:
         db.execute("""INSERT INTO c4_topic_progress (candidate_id, skill_id, topic_id, state, attempts, low_attempts, best_score,
-                      last_score, missed_json, source, updated_at, next_mode) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)
+                      last_score, missed_json, source, updated_at, next_mode, avoid_lead) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)
                       ON CONFLICT(candidate_id, skill_id, topic_id) DO UPDATE SET state=excluded.state,
                       attempts=excluded.attempts, low_attempts=excluded.low_attempts, best_score=excluded.best_score,
                       last_score=excluded.last_score, missed_json=excluded.missed_json, source=excluded.source,
-                      updated_at=excluded.updated_at, next_mode=excluded.next_mode""",
+                      updated_at=excluded.updated_at, next_mode=excluded.next_mode, avoid_lead=excluded.avoid_lead""",
                    (candidate_id, skill_id, topic_id, state, attempts, low_attempts, best_score, last_score,
-                    json.dumps(missed or {}), source, now, next_mode))
+                    json.dumps(missed or {}), source, now, next_mode, avoid_lead))
+
+
+def save_last_lead(candidate_id, skill_id, topic_id, lead):
+    """Record the format an opened lesson started with (only for topics that already have a progress row)."""
+    with connection() as db:
+        db.execute("UPDATE c4_topic_progress SET last_lead=? WHERE candidate_id=? AND skill_id=? AND topic_id=?",
+                   (lead, candidate_id, skill_id, topic_id))
 
 
 def skill_learning(candidate_id):

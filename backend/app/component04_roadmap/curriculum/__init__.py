@@ -12,6 +12,7 @@ import re
 
 from . import dsa, git, html_css, java, javascript, oop, programming_fundamentals, python, sql
 from .enrichment import ENRICHMENT
+from ..delivery import DELIVERY_TYPES
 
 STAGES = ("Beginner", "Intermediate", "Advanced")
 QUESTION_TYPES = ("single", "multi", "short")
@@ -57,6 +58,8 @@ def validate_topic(topic, skill_id="?"):
         raise CurriculumError(f"{where}: missing {missing}")
     if topic["stage"] not in STAGES:
         raise CurriculumError(f"{where}: stage must be one of {STAGES}")
+    if "delivery_type" in topic and topic["delivery_type"] not in DELIVERY_TYPES:   # required for curated topics (load)
+        raise CurriculumError(f"{where}: delivery_type must be one of {DELIVERY_TYPES}")
     if len(topic["quiz"]) < 3 or len(topic["diagnostic"]) < 2:
         raise CurriculumError(f"{where}: needs at least 3 quiz and 2 diagnostic questions")
     if not topic["example"].get("code") or not topic["example"].get("steps"):
@@ -201,6 +204,8 @@ def load():
         topics = [dict(t, **ENRICHMENT.get(t["id"], {})) for t in module.TOPICS]
         for t in topics:
             validate_enrichment(t, f"{module.SKILL_ID}/{t['id']}")
+            if t.get("delivery_type") not in DELIVERY_TYPES:      # author-assigned for every curated topic (delivery.py)
+                raise CurriculumError(f"{module.SKILL_ID}/{t['id']}: curated topics need a delivery_type, one of {DELIVERY_TYPES}")
         bank[module.SKILL_ID] = validate_skill(module.SKILL_ID, topics)
         ids.update(t["id"] for t in topics)
     unknown = set(ENRICHMENT) - ids

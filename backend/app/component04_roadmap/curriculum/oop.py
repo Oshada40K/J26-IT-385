@@ -3,7 +3,7 @@ SKILL_ID = "SK008"
 
 TOPICS = [
     dict(
-        id="oop-b1", title="Classes and objects", stage="Beginner", requires=[],
+        id="oop-b1", title="Classes and objects", stage="Beginner", requires=[], delivery_type="syntax",
         objective="Define a class with attributes and methods and create objects from it.",
         main_idea="A class is a blueprint; an object is one thing built from it, with its own data and behaviour.",
         explanation="class Student: defines a blueprint. The __init__ method runs when an object is created and sets its attributes "
@@ -49,7 +49,7 @@ TOPICS = [
         ],
     ),
     dict(
-        id="oop-i1", title="Encapsulation and inheritance", stage="Intermediate", requires=["oop-b1"],
+        id="oop-i1", title="Encapsulation and inheritance", stage="Intermediate", requires=["oop-b1"], delivery_type="concept",
         objective="Hide internal details behind methods and properties, and reuse behaviour with inheritance.",
         main_idea="Encapsulation protects an object's data; inheritance lets a new class reuse and extend an existing one.",
         explanation="Encapsulation means other code changes an object only through its methods, so rules are always applied (a "
@@ -97,7 +97,7 @@ TOPICS = [
         ],
     ),
     dict(
-        id="oop-i2", title="Polymorphism and abstraction", stage="Intermediate", requires=["oop-i1"],
+        id="oop-i2", title="Polymorphism and abstraction", stage="Intermediate", requires=["oop-i1"], delivery_type="concept",
         objective="Write code that works with any object that provides the right methods, using abstract base classes.",
         main_idea="Polymorphism means different objects respond to the same method call in their own way, so one piece of code handles many types.",
         explanation="If Circle and Square both have area(), a loop can call shape.area() without checking the type. An abstract base "
@@ -145,7 +145,7 @@ TOPICS = [
         ],
     ),
     dict(
-        id="oop-a1", title="SOLID principles and composition", stage="Advanced", requires=["oop-i2"],
+        id="oop-a1", title="SOLID principles and composition", stage="Advanced", requires=["oop-i2"], delivery_type="concept",
         objective="Apply SOLID principles and prefer composition to keep object-oriented designs flexible and testable.",
         main_idea="Good designs change easily: each class has one reason to change, and parts are combined rather than tightly inherited.",
         explanation="S: Single responsibility, one reason to change per class. O: Open/closed, extend behaviour by adding classes, not "

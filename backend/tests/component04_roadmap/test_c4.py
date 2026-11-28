@@ -195,11 +195,23 @@ class C4Tests(unittest.TestCase):
             seen.add(step["skill_name"])
         stages = [s["stage"] for s in result["roadmap"]["stages"]]
         self.assertEqual(stages, sorted(stages, key=["Beginner", "Intermediate", "Advanced"].index))
+        # Rewritten (was: the preferred type always first). Among resources at the starting stage, the first type has
+        # the highest type score = profile points (2 for the profile's first type, 1 for its second) + 1 if preferred,
+        # ties going to the profile order, so a preference never beats the profile's first type.
         eng = service.engine()
-        for step in steps:                          # preferred type first among resources at the starting stage
+        order = result["learner_profile"]["resource_type_order"]
+        score = lambda t: {0: 2, 1: 1}.get(order.index(t) if t in order else None, 0) + (t == "video")
+        checked = 0
+        for step in steps:
+            if step["status"] == "unverified":      # the verify path puts projects and certificates first
+                continue
             res = eng.res[eng.res.skill_id == step["skill_id"]]
-            if "video" in set(res[res.level == step["entry_stage"]].resource_type):
-                self.assertEqual(step["resources"][0]["type"], "video")
+            at_stage = set(res[res.level == step["entry_stage"]].resource_type)
+            if at_stage and step["resources"]:
+                expected = max(sorted(at_stage), key=lambda t: (score(t), -(order.index(t) if t in order else len(order))))
+                self.assertEqual(step["resources"][0]["type"], expected, step["skill_name"])
+                checked += 1
+        self.assertGreater(checked, 0)
 
     @needs_models
     def test_roadmap_updates_when_cv_and_experience_change(self):
@@ -356,8 +368,36 @@ class C4Tests(unittest.TestCase):
         self.assertNotEqual(first_novice, first_experienced)
         self.assertIn(first_novice[0], ("course", "video"))
         self.assertIn(first_experienced[0], ("project", "documentation", "certification"))
-        # The student's own learning methods still come before the profile order.
-        self.assertEqual(eng.recommend_resources("SK004", 0.0, ["video"], profile=experienced["learner_profile"])[0]["type"], "video")
+        # Rewritten (was: the student's methods come before the profile order). The preference is one weighted input:
+        # it never beats the profile's first type, but it does lift the preferred type in the ranking.
+        with_video = [r["type"] for r in eng.recommend_resources("SK004", 0.0, ["video"], k=20, profile=experienced["learner_profile"])]
+        without = [r["type"] for r in eng.recommend_resources("SK004", 0.0, [], k=20, profile=experienced["learner_profile"])]
+        self.assertEqual(with_video[0], first_experienced[0])
+        self.assertIn("video", with_video)
+        self.assertLess(with_video.index("video"), without.index("video"))
+
+    # The profile's first type is never beaten by a preference, for every profile and every set of preferred types
+    def test_preference_never_beats_the_profiles_top_resource_type(self):
+        import itertools
+        from app.component04_roadmap.analysis import LEARNER_TYPE_ORDER
+        eng = service.engine()
+        types = ["course", "video", "documentation", "project", "certification"]
+        rows = [dict(resource_id=f"R{i}", title=t, skill_id="SKX", skill_name="X", resource_type=t, level="Beginner",
+                     duration_hours=1.0, rating=4.0, is_free=1, provider_type="free", url=f"https://example.com/{t}", source="test")
+                for i, t in enumerate(types)]
+        with patch.object(eng, "res", pd.DataFrame(rows)):
+            for level, order in LEARNER_TYPE_ORDER.items():
+                profile = dict(level=level, resource_type_order=order)
+                for n in range(len(types) + 1):
+                    for preferred in itertools.combinations(types, n):
+                        ranked = [r["type"] for r in eng.recommend_resources("SKX", 0.0, list(preferred), k=5, profile=profile)]
+                        self.assertEqual(ranked[0], order[0], (level, preferred))
+                        self.assertEqual(sorted(ranked), sorted(types))
+                        # a preferred type ranked third or lower by the profile moves above the non-preferred ones there
+                        low = order[2:]
+                        for p in (t for t in low if t in preferred):
+                            for q in (t for t in low if t not in preferred):
+                                self.assertLess(ranked.index(p), ranked.index(q), (level, preferred, p, q))
 
     @needs_models
     def test_no_lower_level_resource_when_none_at_entry_stage(self):

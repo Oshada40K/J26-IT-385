@@ -11,7 +11,7 @@ from datetime import datetime, timezone
 from functools import lru_cache
 from uuid import uuid4
 
-from . import curriculum, lesson_provider, repository, service, tutor
+from . import curriculum, delivery, lesson_provider, repository, service, tutor
 from .analysis import METHOD_RESOURCE_TYPES
 from .errors import LearningError
 
@@ -199,19 +199,58 @@ def open_activity(record, owner, skill_id, topic_id=None, kind="lesson", scope=N
     topic = _open_topic(topics, states, place, topic_id)
     prev = repository.topic_progress(owner, skill_id).get(topic["id"], {})
     chosen_mode = tutor.lesson_mode(topic, prev, ctx["profile"]["level"], ctx["cfg"])
+    # The delivery decision uses the version just chosen (also for rows saved before next_mode existed).
+    decided = dict(prev, next_mode=chosen_mode) if prev.get("state") == "needs_revision" else dict(prev)
+    extras, extra_notes = _extra_content(topic, skill_id, decided)
+    plan = delivery.choose_delivery(topic, decided, dict(level=ctx["profile"]["level"], entry_stage=step["entry_stage"]),
+                                    ctx["analysis"]["inputs"].get("learning_methods") or [],
+                                    available=delivery.available_formats(topic, extras), cfg=ctx["cfg"])
     lesson = tutor.compose_lesson(topic, chosen_mode, tutor.career_family(ctx["career"]["career_name"]), prev,
-                                  ctx["style"], step["skill_name"], ctx["career"]["career_name"])
-    engine = service.engine()
-    lesson["supplementary_resources"] = engine.recommend_resources(
+                                  plan, step["skill_name"], ctx["career"]["career_name"], extras)
+    resources = service.engine().recommend_resources(
         skill_id, step["current_level"] / 5, ctx["style"], k=3, entry_stage=topic["stage"], profile=ctx["profile"])
-    _personalise(lesson, ctx, prev, topics, topic)
+    listed = {r.get("url") for r in resources}                  # what the lesson added is always also in "More resources"
+    lesson["supplementary_resources"] = resources + [r for r in (extras.get("video"), extras.get("reading"))
+                                                     if r and r.get("url") not in listed]
+    _explain(lesson, ctx, prev, topics, topic, extra_notes)
     lesson["why_now"] = (view["next"] or {}).get("reason") if (view["next"] or {}).get("topic_id") == topic["id"] else \
         "You are reviewing this topic." if states[topic["id"]] == "mastered" else "You opened this topic yourself."
     lesson["state"] = states[topic["id"]]
     if states[topic["id"]] == "not_started":                     # opening a lesson is recorded, but is not evidence
         repository.save_topic_progress(owner, skill_id, topic["id"], _now(), "learning", source="opened")
         lesson["state"] = "learning"
+    repository.save_last_lead(owner, skill_id, topic["id"], lesson["delivery"]["lead"])
     return lesson
+
+
+def _extra_content(topic, skill_id, decided):
+    """Dataset resources the system adds inside the lesson (delivery.extra_content_rule) and a true note for each.
+    Nothing is claimed when the dataset has no resource that fits the rule."""
+    rule = delivery.extra_content_rule(delivery.delivery_type(topic), delivery.pending_decision(decided),
+                                       bool(topic.get("video") and not topic.get("ai_generated")))
+    engine, stage = service.engine(), topic["stage"]
+    extras, notes = {}, []
+    if rule["reading"]:
+        doc, level = engine.level_resource(skill_id, "documentation", stage, rule["reading"])
+        if doc:
+            extras["reading"] = doc
+            if rule["reading"] == "down":
+                note = (f"Extra reading: a second explanation in other words was added for this re-teach "
+                        f"({level.lower()} level).")
+            elif level == stage:
+                note = "Extra reading: this topic is an idea to understand, so a document at this level was added."
+            else:
+                note = (f"Extra reading: no document exists at {stage.lower()} level, so the closest one, at "
+                        f"{level.lower()} level, was added.")
+            extras["reading_note"] = note
+            notes.append(note)
+    if rule["video"]:
+        video, level = engine.level_resource(skill_id, "video", stage, rule["video"])
+        if video:
+            extras["video"] = video
+            extras["video_note"] = f"This topic has no curated video, so a {level.lower()}-level video from the dataset was added."
+            notes.append(f"Extra video: {extras['video_note'][0].lower()}{extras['video_note'][1:]}")
+    return extras, notes
 
 
 def _mode_reason(mode, prev, level, cfg):
@@ -234,47 +273,13 @@ def _mode_reason(mode, prev, level, cfg):
     return f"Standard version: your learner profile is {level}."
 
 
-def _personalise(lesson, ctx, prev, topics, topic):
-    """Arrange the lesson for this student and say how: lesson version (profile and last result), video first (the
-    topic's curated video, else a level-matched video from the dataset), extra reading (dataset), interactive
-    exercises right after "How it works" (prefers interactive coding exercises), practical first (prefers hands-on
-    projects), career examples."""
-    methods = ctx["analysis"]["inputs"].get("learning_methods") or []
-    resources = lesson.get("supplementary_resources") or []
-    sections = lesson["sections"]
-    notes = [_mode_reason(lesson["mode"], prev, ctx["profile"]["level"], ctx["cfg"])]
-    curated = next((x for x in sections if x["kind"] == "video"), None)
-    video = next((r for r in resources if r.get("type") == "video"), None)
-    first = 2 if len(sections) > 1 and sections[1]["kind"] == "focus" else 1   # the ideas you missed stay first
-    if "video_tutorials" in methods and curated:
-        sections.remove(curated)
-        curated["title"] = f"Watch first: {curated['video']['title']}"
-        sections.insert(first, curated)
-        notes.append("Video first: you prefer video tutorials.")
-    elif "video_tutorials" in methods and video:
-        sections.insert(first, dict(kind="watch_first", title="Watch first", resource=video,
-                                    text="A short video at this level to watch before you read the lesson."))
-        notes.append("Video first: you prefer video tutorials.")
-    docs = next((r for r in resources if r.get("type") == "documentation"), None)
-    if "reading" in methods and docs:
-        at = next((i for i, x in enumerate(sections) if x["kind"] == "explanation"), len(sections) - 1) + 1
-        if at < len(sections) and sections[at]["kind"] == "video":   # the curated video stays right after "How it works"
-            at += 1
-        sections.insert(at, dict(kind="read_more", title="Read more", resource=docs,
-                                 text="Documentation at this level for a deeper read."))
-        notes.append("Further reading added: you prefer reading documentation.")
-    exercises = next((x for x in sections if x["kind"] == "exercises"), None)
-    if "interactive_exercises" in methods and exercises:         # after the other moves, so nothing ends up between them
-        sections.remove(exercises)
-        at = next((i for i, x in enumerate(sections) if x["kind"] == "explanation"), len(sections) - 1) + 1
-        sections.insert(at, exercises)
-        notes.append("Interactive practice first: you prefer interactive coding exercises.")
-    if "project" in (ctx["style"] or []):                        # only hands_on_projects maps to "project"
-        notes.append("Practical task first: you prefer hands-on learning.")
-    if lesson["mode"] == "foundation":                           # after every move, so the rule holds in the final order
-        tutor.mistakes_before_practice(sections)
-    notes.append(f"Examples chosen for {ctx['career']['career_name']}.")
-    lesson["personalised"] = notes
+def _explain(lesson, ctx, prev, topics, topic, extra_notes):
+    """Why this lesson is delivered this way (shown to the student), in the order the factors matter: the lesson
+    version, where the lesson starts, the delivery reasons (topic, results, level, preference), the extra content
+    the system added, and the career used for the examples. The student's preference is never the reason on its own."""
+    lesson["personalised"] = ([_mode_reason(lesson["mode"], prev, ctx["profile"]["level"], ctx["cfg"]),
+                               lesson["delivery"]["lead_text"]] + lesson["delivery"]["reasons"] + list(extra_notes)
+                              + [f"Examples chosen for {ctx['career']['career_name']}."])
     lesson["topic_number"] = next(i for i, t in enumerate(topics, 1) if t["id"] == topic["id"])
     lesson["topic_total"] = len(topics)
 
@@ -293,8 +298,11 @@ def submit_attempt(record, owner, skill_id, kind, answers, topic_id=None, scope=
     if kind == "quiz":
         topic = _open_topic(topics, states, place, topic_id)
         graded = tutor.grade(topic["quiz"], answers)
-        fields, decision = tutor.decide_after_quiz(topic, topics, graded, progress.get(topic["id"], {}), cfg)
-        repository.save_topic_progress(owner, skill_id, topic["id"], now, source="quiz", **fields)
+        before_row = progress.get(topic["id"], {})
+        fields, decision = tutor.decide_after_quiz(topic, topics, graded, before_row, cfg)
+        # A re-teach must start differently: remember the lead the student had when this quiz was failed.
+        avoid = before_row.get("last_lead") if fields["next_mode"] == "foundation" else None
+        repository.save_topic_progress(owner, skill_id, topic["id"], now, source="quiz", avoid_lead=avoid, **fields)
         if decision.get("revisit_topic_id"):
             # The revisited topic opens in the version the decision chose. Its old scores are kept as history only;
             # lesson_mode reads the stored next_mode, never the old last_score.
@@ -302,7 +310,8 @@ def submit_attempt(record, owner, skill_id, kind, answers, topic_id=None, scope=
             repository.save_topic_progress(owner, skill_id, decision["revisit_topic_id"], now, "needs_revision",
                                            attempts=back.get("attempts", 0), low_attempts=back.get("low_attempts", 0),
                                            best_score=back.get("best_score"), last_score=back.get("last_score"),
-                                           missed=back.get("missed"), source="prerequisite", next_mode=decision["next_mode"])
+                                           missed=back.get("missed"), source="prerequisite", next_mode=decision["next_mode"],
+                                           avoid_lead=back.get("last_lead"))
     elif kind == "diagnostic":
         scope = scope or place["checkpoint"]
         chosen = _diagnostic_scope(topics, place, scope, topic_id, states)
@@ -314,7 +323,8 @@ def submit_attempt(record, owner, skill_id, kind, answers, topic_id=None, scope=
                                            low_attempts=old.get("low_attempts", 0),
                                            best_score=old.get("best_score"), last_score=old.get("last_score"),
                                            missed=old.get("missed"), source="diagnostic",
-                                           next_mode="foundation" if state == "needs_revision" else None)
+                                           next_mode="foundation" if state == "needs_revision" else None,
+                                           avoid_lead=old.get("last_lead") if state == "needs_revision" else None)
         if scope in ("checkpoint", "claim"):
             weak = [t for t in chosen if new_states.get(t["id"]) == "needs_revision"]
             lowest = min((tutor.STAGE_ORD[t["stage"]] for t in weak), default=None)

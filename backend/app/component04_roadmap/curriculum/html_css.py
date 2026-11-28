@@ -3,7 +3,7 @@ SKILL_ID = "SK017"
 
 TOPICS = [
     dict(
-        id="html-b1", title="Semantic HTML page structure", stage="Beginner", requires=[],
+        id="html-b1", title="Semantic HTML page structure", stage="Beginner", requires=[], delivery_type="syntax",
         objective="Build a page with a doctype, head and body, headings in order, header/nav/main/section/footer, links and images with alt text.",
         main_idea="HTML describes what each part of a page is (a heading, navigation, the main content). Browsers, search engines "
                   "and screen readers use that meaning, so choose elements by meaning, not by how they look.",
@@ -74,7 +74,7 @@ TOPICS = [
         ],
     ),
     dict(
-        id="html-b2", title="Forms and accessible inputs", stage="Beginner", requires=["html-b1"],
+        id="html-b2", title="Forms and accessible inputs", stage="Beginner", requires=["html-b1"], delivery_type="syntax",
         objective="Build forms with labels linked to inputs, the right input types, built-in validation and the right button type.",
         main_idea="A form collects data. Each input needs a label, the right type and simple rules, so every user (also with a "
                   "screen reader or a phone) can fill it in and the browser can catch mistakes early.",
@@ -138,7 +138,7 @@ TOPICS = [
         ],
     ),
     dict(
-        id="html-i1", title="Selectors, the cascade and the box model", stage="Intermediate", requires=["html-b2"],
+        id="html-i1", title="Selectors, the cascade and the box model", stage="Intermediate", requires=["html-b2"], delivery_type="layout",
         objective="Predict which CSS rule wins (specificity and order) and how big an element is from content, padding, border, margin and box-sizing.",
         main_idea="CSS rules pick elements with selectors. When rules conflict, the more specific selector wins, then the later "
                   "rule. Every element is a box: content, padding, border and margin.",
@@ -202,7 +202,7 @@ TOPICS = [
         ],
     ),
     dict(
-        id="html-i2", title="Flexbox and grid layout", stage="Intermediate", requires=["html-i1"],
+        id="html-i2", title="Flexbox and grid layout", stage="Intermediate", requires=["html-i1"], delivery_type="layout",
         objective="Lay out rows, columns and page grids with flexbox (direction, justify, align, wrap, gap) and grid (template columns, fr, gap).",
         main_idea="Flexbox places items along one line and lets them share or wrap the space; grid places items on rows and columns "
                   "that you define. Both use gap for spacing.",
@@ -264,7 +264,7 @@ TOPICS = [
         ],
     ),
     dict(
-        id="html-a1", title="Responsive design", stage="Advanced", requires=["html-i2"],
+        id="html-a1", title="Responsive design", stage="Advanced", requires=["html-i2"], delivery_type="layout",
         objective="Make pages work on phones and desktops with the viewport meta tag, mobile-first media queries, relative units and responsive images.",
         main_idea="A responsive page adapts to the screen. Write the phone layout first, then add rules for wider screens with "
                   "min-width media queries, and use flexible units and images.",

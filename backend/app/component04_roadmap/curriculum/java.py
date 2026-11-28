@@ -3,7 +3,7 @@ SKILL_ID = "SK003"
 
 TOPICS = [
     dict(
-        id="java-b1", title="Types, variables and control flow", stage="Beginner", requires=[],
+        id="java-b1", title="Types, variables and control flow", stage="Beginner", requires=[], delivery_type="syntax",
         objective="Declare variables with primitive types and String, predict int and double division, and use if/else, switch, for and while.",
         main_idea="Java is statically typed: every variable has a type that the compiler checks before the program runs. "
                   "Control flow (if, switch, loops) decides which statements run and how often.",
@@ -72,7 +72,7 @@ TOPICS = [
         ],
     ),
     dict(
-        id="java-b2", title="Methods, arrays and strings", stage="Beginner", requires=["java-b1"],
+        id="java-b2", title="Methods, arrays and strings", stage="Beginner", requires=["java-b1"], delivery_type="syntax",
         objective="Write static methods with parameters and return values, use arrays with loops, and compare strings with equals.",
         main_idea="A method is a named block of code with inputs (parameters) and an output (return type). Arrays hold a "
                   "fixed number of values of one type. Strings are objects, so compare them with equals.",
@@ -137,7 +137,7 @@ TOPICS = [
         ],
     ),
     dict(
-        id="java-i1", title="Classes, constructors and interfaces", stage="Intermediate", requires=["java-b2"],
+        id="java-i1", title="Classes, constructors and interfaces", stage="Intermediate", requires=["java-b2"], delivery_type="syntax",
         objective="Write classes with private fields, constructors, this, getters and toString; implement an interface; know static from instance members.",
         main_idea="A class is a blueprint for objects: fields hold each object's data and methods define what it can do. An "
                   "interface is a contract: any class that implements it promises to provide its methods.",
@@ -211,7 +211,7 @@ TOPICS = [
         ],
     ),
     dict(
-        id="java-i2", title="Collections and generics", stage="Intermediate", requires=["java-i1"],
+        id="java-i2", title="Collections and generics", stage="Intermediate", requires=["java-i1"], delivery_type="syntax",
         objective="Use List and ArrayList, Map and HashMap with generic types, iterate over them, and avoid boxing and modification pitfalls.",
         main_idea="Collections hold groups of objects and can grow. A List keeps items in order; a Map looks values up by a "
                   "key. Generics (List<String>) tell the compiler what type they hold.",
@@ -285,7 +285,7 @@ TOPICS = [
         ],
     ),
     dict(
-        id="java-a1", title="Exceptions and try-with-resources", stage="Advanced", requires=["java-i2"],
+        id="java-a1", title="Exceptions and try-with-resources", stage="Advanced", requires=["java-i2"], delivery_type="syntax",
         objective="Tell checked from unchecked exceptions, use try/catch/finally and try-with-resources, and create and throw custom exceptions.",
         main_idea="An exception stops normal flow when something goes wrong. Catch it where you can do something useful, let "
                   "it travel up otherwise, and use try-with-resources so files and connections are always closed.",
@@ -359,7 +359,7 @@ TOPICS = [
         ],
     ),
     dict(
-        id="java-a2", title="Lambdas and the Stream API", stage="Advanced", requires=["java-a1"],
+        id="java-a2", title="Lambdas and the Stream API", stage="Advanced", requires=["java-a1"], delivery_type="syntax",
         objective="Write lambdas for functional interfaces, process collections with stream().filter().map().collect(), and use Optional safely.",
         main_idea="A lambda is a short function you can pass around. Streams describe what to do with a collection (filter, "
                   "map, collect) instead of writing the loop yourself. Optional makes 'maybe no value' explicit.",

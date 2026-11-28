@@ -213,7 +213,9 @@ function Exercises({ section, onCheck }) {
 
 function Section({ section, rubric, onRubric, onExercise }) {
   const list = items => <ul>{items.map(item => <li key={item}>{item}</li>)}</ul>
-  const title = <h4><span className="c4l-part-icon" aria-hidden="true">{PART_ICON[section.kind] || '•'}</span>{section.title}</h4>
+  // section.lead: the delivery format the system chose to start with (delivery.choose_delivery on the server)
+  const title = <h4><span className="c4l-part-icon" aria-hidden="true">{PART_ICON[section.kind] || '•'}</span>{section.title}
+    {section.lead && <span className="c4r-tag c4l-start-here">Start here</span>}</h4>
   if (section.kind === 'from_zero') return <details className="c4l-part c4l-part-from_zero" open={!section.collapsed}>
     <summary>{title}{section.collapsed && <small className="muted"> (you can skip this: fast-track version)</small>}</summary>
     {section.text && <p>{section.text}</p>}
@@ -380,7 +382,7 @@ export function Activity({ assessmentId, request, onDone, onClose }) {
     </div>
     {(activity.why_now || activity.reason) && <p className="c4r-caution"><Icon name="spark" size={15} />{activity.why_now || activity.reason}</p>}
     {isLesson && activity.personalised?.length > 0 && !result && <div className="c4l-arranged">
-      <strong>✨ Arranged for you</strong>
+      <strong>✨ Why this lesson is delivered this way</strong>
       <ul>{activity.personalised.map(note => <li key={note}>{note}</li>)}</ul>
     </div>}
 

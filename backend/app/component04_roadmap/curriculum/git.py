@@ -3,7 +3,7 @@ SKILL_ID = "SK014"
 
 TOPICS = [
     dict(
-        id="git-b1", title="Commits and the staging area", stage="Beginner", requires=[],
+        id="git-b1", title="Commits and the staging area", stage="Beginner", requires=[], delivery_type="procedure",
         objective="Track changes with git init, git add, git commit and git status, and write useful commit messages.",
         main_idea="Git saves snapshots of your project. You choose what goes into each snapshot by staging it first.",
         explanation="A Git repository has three areas: the working directory (your files), the staging area (changes chosen for the "
@@ -54,7 +54,7 @@ TOPICS = [
         ],
     ),
     dict(
-        id="git-b2", title="Branches and merging", stage="Beginner", requires=["git-b1"],
+        id="git-b2", title="Branches and merging", stage="Beginner", requires=["git-b1"], delivery_type="procedure",
         objective="Create branches for separate work, switch between them and merge them back.",
         main_idea="A branch is a separate line of work. You can try a feature without breaking the main code, then merge it.",
         explanation="git branch feature-login creates a branch; git switch feature-login (or git checkout) moves to it; git switch -c "
@@ -101,7 +101,7 @@ TOPICS = [
         ],
     ),
     dict(
-        id="git-i1", title="Remotes, pull requests and conflicts", stage="Intermediate", requires=["git-b2"],
+        id="git-i1", title="Remotes, pull requests and conflicts", stage="Intermediate", requires=["git-b2"], delivery_type="procedure",
         objective="Collaborate through a remote (GitHub): push, pull, open pull requests and resolve merge conflicts.",
         main_idea="A remote is the shared copy of the repository. You sync with it, and teammates review your work in pull requests.",
         explanation="git clone copies a remote repository; git push origin branch uploads your commits; git pull fetches and merges "
@@ -150,7 +150,7 @@ TOPICS = [
         ],
     ),
     dict(
-        id="git-a1", title="Undoing and rewriting history safely", stage="Advanced", requires=["git-i1"],
+        id="git-a1", title="Undoing and rewriting history safely", stage="Advanced", requires=["git-i1"], delivery_type="procedure",
         objective="Choose the safe tool to undo work: restore, revert, reset and rebase, and know which are safe on shared branches.",
         main_idea="Some undo commands add new history (safe to share); others rewrite history (only safe on your own branches).",
         explanation="git restore file discards uncommitted changes. git revert <commit> creates a new commit that undoes an old one; it "

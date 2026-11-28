@@ -274,8 +274,10 @@ export default function CareerReadinessForm({ initialRecord = null, onSubmitted,
                 <span className="step-number">02</span>
                 <div><h2 id="c4-preferences-title">Learning Preferences</h2><p className="muted">Help us understand how and when you learn best.</p></div>
               </div>
-              <fieldset className={`c4-question ${errors.methods || errors.other ? 'has-error' : ''}`} aria-describedby={errors.methods ? 'c4-methods-error' : undefined}>
+              <fieldset className={`c4-question ${errors.methods || errors.other ? 'has-error' : ''}`}
+                aria-describedby={['c4-methods-hint', errors.methods ? 'c4-methods-error' : null].filter(Boolean).join(' ')}>
                 <legend>1. Which learning methods do you prefer? <small>Select all that apply.</small></legend>
+                <p id="c4-methods-hint" className="muted">The system uses this as one factor when it decides how each lesson is taught.</p>
                 <div className="c4-choice-grid">
                   {METHODS.map(method => <label key={method.value} className={methods.includes(method.value) ? 'is-selected' : ''}>
                     <input type="checkbox" id={`c4-method-${method.value}`} checked={methods.includes(method.value)} onChange={() => toggleMethod(method.value)} />

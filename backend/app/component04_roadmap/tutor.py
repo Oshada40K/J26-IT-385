@@ -18,6 +18,8 @@ import os
 import random
 import re
 
+from . import delivery as delivery_policy
+
 STAGES = ("Beginner", "Intermediate", "Advanced")
 STAGE_ORD = {s: i for i, s in enumerate(STAGES)}
 
@@ -490,18 +492,20 @@ def mistakes_before_practice(sections):
     return sections
 
 
-def compose_lesson(topic, mode, family, prev=None, style_types=(), skill_name="", career_name=""):
-    """The lesson the student sees, in a lecture-notes layout (main idea, explain from zero, real-life example, how it
-    works, curated video, visual, worked example, interactive exercises, key ideas, memory trick, interview hack, common
-    mistakes, practice, summary, memory test, next).
+def compose_lesson(topic, mode, family, prev=None, plan=None, skill_name="", career_name="", extras=None):
+    """The lesson the student sees, in a lecture-notes layout: what you will learn, (missed ideas), main idea, explain
+    from zero, real-life example, how it works, visual, then the delivery formats in the order the system chose
+    (plan = delivery.choose_delivery: video, worked example, interactive exercises, extra reading, practical task),
+    key ideas, memory trick, interview hack, common mistakes, (challenge), try it yourself, summary, memory test, next.
+    extras: dataset resources the delivery rule added (video, reading). Without a plan, the system's default plan for
+    a student with no profile, results or preferences is used.
     What each version changes (no version ever deletes a section; challenge only folds them):
       foundation  the ideas you missed come first (when a quiz recorded any); "Common mistakes" moves to just before the
                   first practice part; the exercises are ordered predict_output, find_bug, order_steps, fill_blank
       focused     the ideas you missed come first
       challenge   "Explain from zero", the visual and the common mistakes are folded (the mistakes stay open when a quiz
                   recorded missed ideas), and a harder challenge task is added
-      standard    the layout above
-    Learning-style changes that need resources (video first, reading) are added by learning.open_activity."""
+      standard    the layout above"""
     prev = prev or {}
     missed = sorted((prev.get("missed") or {}).items(), key=lambda kv: -kv[1])
     example_text = (topic.get("career_examples") or {}).get(family) or (topic.get("career_examples") or {}).get("software")
@@ -515,20 +519,37 @@ def compose_lesson(topic, mode, family, prev=None, style_types=(), skill_name=""
     if example_text:
         sections.append(dict(kind="career", title=f"Real-life example: {career_name or 'your career'}", text=example_text))
     sections.append(dict(kind="explanation", title="How it works", text=topic["explanation"]))
-    if topic.get("video") and not topic.get("ai_generated"):  # only videos the lesson author checked, never AI-suggested links
-        video = topic["video"]
-        sections.append(dict(kind="video", title=f"Watch: {video['title']}", video=dict(video),
-                             note=f"Video from YouTube ({video['channel'].strip()}), chosen by the lesson author. Not produced by CareerNova."))
     if topic.get("visual"):
         sections.append(dict(kind="visual", title=topic["visual"]["caption"], visual=topic["visual"], collapsed=mode == "challenge"))
-    sections.append(dict(kind="worked_example", title=f"Worked example: {topic['example']['title']}", example=topic["example"]))
+    # The delivery formats, in the order the delivery policy chose (delivery.choose_delivery); "How it works" is fixed
+    # before them, so no student meets a format before the core explanation. Every available format is included.
+    extras = extras or {}
+    blocks = {}
+    if topic.get("video") and not topic.get("ai_generated"):  # only videos the lesson author checked, never AI-suggested links
+        video = topic["video"]
+        blocks["video"] = dict(kind="video", title=f"Watch: {video['title']}", video=dict(video),
+                               note=f"Video from YouTube ({video['channel'].strip()}), chosen by the lesson author. Not produced by CareerNova.")
+    elif extras.get("video"):
+        blocks["video"] = dict(kind="watch_first", title="Watch", resource=extras["video"],
+                               text=extras.get("video_note") or "A short video at this level from the learning-resources dataset.")
+    blocks["worked_example"] = dict(kind="worked_example", title=f"Worked example: {topic['example']['title']}", example=topic["example"])
     if topic.get("exercises"):
         exercises = list(topic["exercises"])
         if mode == "foundation":                              # stable sort: same-type exercises keep the author's order
             exercises.sort(key=lambda e: FOUNDATION_EXERCISE_ORDER.index(e["type"]))
-        sections.append(dict(kind="exercises", title="Practice: interactive exercises",
-                             exercises=[public_exercise(e) for e in exercises],
-                             note="Practice only: checked instantly, but never graded and never counted as evidence of mastery."))
+        blocks["interactive"] = dict(kind="exercises", title="Practice: interactive exercises",
+                                     exercises=[public_exercise(e) for e in exercises],
+                                     note="Practice only: checked instantly, but never graded and never counted as evidence of mastery.")
+    if extras.get("reading"):
+        blocks["reading"] = dict(kind="read_more", title="Read more", resource=extras["reading"],
+                                 text=extras.get("reading_note") or "Documentation for a deeper read.")
+    blocks["hands_on"] = dict(kind="practical", title="Practical task (self-check)", text=topic["practical"]["task"],
+                              items=list(topic["practical"]["rubric"]),
+                              note="Use the checklist to judge your own work. Self-checks are recorded as practice, not as proof of mastery.")
+    plan = plan or delivery_policy.choose_delivery(topic, prev, {}, [], available=list(blocks))
+    order = [f for f in plan["order"] if f in blocks] + [f for f in delivery_policy.FORMATS if f in blocks and f not in plan["order"]]
+    for i, fmt in enumerate(order):
+        sections.append(dict(blocks[fmt], format=fmt, lead=i == 0))
     sections.append(dict(kind="key_ideas", title="Key ideas to remember", items=list(topic["key_ideas"])))
     if topic.get("memory_trick"):
         sections.append(dict(kind="memory_trick", title="Memory trick", text=topic["memory_trick"]))
@@ -536,16 +557,9 @@ def compose_lesson(topic, mode, family, prev=None, style_types=(), skill_name=""
         sections.append(dict(kind="career_hack", title="Interview and job hack", text=topic["career_hack"]))
     sections.append(dict(kind="mistakes", title="Common mistakes", items=list(topic["mistakes"]),
                          collapsed=mode == "challenge" and not missed))
-    hands_on = "project" in style_types                    # only "hands_on_projects" maps to "project" (analysis.METHOD_RESOURCE_TYPES)
-    practice = [dict(kind="practice", title="Try it yourself", text=topic["practice"]),
-                dict(kind="practical", title="Practical task (self-check)", text=topic["practical"]["task"],
-                     items=list(topic["practical"]["rubric"]),
-                     note="Use the checklist to judge your own work. Self-checks are recorded as practice, not as proof of mastery.")]
     if mode == "challenge":
-        practice.insert(0, dict(kind="challenge", title="Challenge", text=topic["challenge"]))
-    if hands_on:
-        practice.reverse()                                   # project-based learners see the practical task first
-    sections.extend(practice)
+        sections.append(dict(kind="challenge", title="Challenge", text=topic["challenge"]))
+    sections.append(dict(kind="practice", title="Try it yourself", text=topic["practice"]))
     if mode == "foundation":
         mistakes_before_practice(sections)
     sections.append(dict(kind="summary", title="Mini summary", text=f"{topic['main_idea']} {topic['key_ideas'][0]}"))
@@ -555,6 +569,8 @@ def compose_lesson(topic, mode, family, prev=None, style_types=(), skill_name=""
     sections.append(dict(kind="next", title="What comes next", text=topic["next_link"]))
     return dict(topic_id=topic["id"], title=topic["title"], stage=topic["stage"], skill_name=skill_name, mode=mode,
                 mode_label=MODE_LABELS[mode], sections=sections,
+                delivery=dict(type=plan["delivery_type"], lead=order[0], order=order, lead_text=plan["lead_text"],
+                              reasons=list(plan["reasons"]), scores=plan["scores"]),
                 quiz=[public_question(q) for q in topic["quiz"]],
                 ai_generated=bool(topic.get("ai_generated")),
                 source="AI-generated lesson (checked automatically against the lesson rules)" if topic.get("ai_generated")

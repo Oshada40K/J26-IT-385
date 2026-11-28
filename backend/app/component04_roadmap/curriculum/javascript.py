@@ -3,7 +3,7 @@ SKILL_ID = "SK004"
 
 TOPICS = [
     dict(
-        id="js-b1", title="Values, variables and types", stage="Beginner", requires=[],
+        id="js-b1", title="Values, variables and types", stage="Beginner", requires=[], delivery_type="syntax",
         objective="Store values with const and let, know the basic types, build text with template literals and compare with ===.",
         main_idea="JavaScript values have types (number, string, boolean, undefined, null, object). Use const by default, let when "
                   "the value must change, and === so no hidden type conversion surprises you.",
@@ -72,7 +72,7 @@ TOPICS = [
         ],
     ),
     dict(
-        id="js-b2", title="Functions, arrays and objects", stage="Beginner", requires=["js-b1"],
+        id="js-b2", title="Functions, arrays and objects", stage="Beginner", requires=["js-b1"], delivery_type="syntax",
         objective="Write functions and arrow functions, use map, filter and reduce on arrays, and read and destructure objects.",
         main_idea="Functions package steps you can reuse. Arrays hold lists; objects hold named properties. map, filter and reduce "
                   "transform lists without changing the original.",
@@ -136,7 +136,7 @@ TOPICS = [
         ],
     ),
     dict(
-        id="js-i1", title="The DOM and events", stage="Intermediate", requires=["js-b2"],
+        id="js-i1", title="The DOM and events", stage="Intermediate", requires=["js-b2"], delivery_type="syntax",
         objective="Select elements, change their text and classes, and respond to clicks and form submits with addEventListener and preventDefault.",
         main_idea="The browser turns HTML into the DOM, a tree of objects. JavaScript finds elements, changes them, and runs "
                   "functions (listeners) when events such as click or submit happen.",
@@ -207,7 +207,7 @@ TOPICS = [
         ],
     ),
     dict(
-        id="js-i2", title="Async JavaScript: promises, async/await and fetch", stage="Intermediate", requires=["js-i1"],
+        id="js-i2", title="Async JavaScript: promises, async/await and fetch", stage="Intermediate", requires=["js-i1"], delivery_type="concept",
         objective="Explain the order in which async code runs, use async/await with try/catch, and call fetch and check response.ok.",
         main_idea="Slow work (network, timers) does not block JavaScript; it finishes later and gives back a promise. async/await "
                   "lets you write that code step by step, and try/catch handles its errors.",
@@ -274,7 +274,7 @@ TOPICS = [
         ],
     ),
     dict(
-        id="js-a1", title="Scope, closures and modules", stage="Advanced", requires=["js-i2"],
+        id="js-a1", title="Scope, closures and modules", stage="Advanced", requires=["js-i2"], delivery_type="concept",
         objective="Explain block scope and closures, split code into ES modules with named and default exports, and throw and catch custom errors.",
         main_idea="Each variable lives in a scope. A function remembers the scope where it was created (a closure). Modules give "
                   "each file its own scope and share only what it exports.",

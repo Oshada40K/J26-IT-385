@@ -3,7 +3,7 @@ SKILL_ID = "SK010"
 
 TOPICS = [
     dict(
-        id="sql-b1", title="SELECT, WHERE and ORDER BY", stage="Beginner", requires=[],
+        id="sql-b1", title="SELECT, WHERE and ORDER BY", stage="Beginner", requires=[], delivery_type="syntax",
         objective="Read data from one table, filter rows with WHERE and sort the result with ORDER BY.",
         main_idea="SQL asks a database a question: which columns (SELECT), from which table (FROM), for which rows (WHERE), in what order (ORDER BY).",
         explanation="A basic query is SELECT name, city FROM customers WHERE city = 'Kandy' ORDER BY name;. Text values go in single "
@@ -53,7 +53,7 @@ TOPICS = [
         ],
     ),
     dict(
-        id="sql-b2", title="Aggregation with GROUP BY and HAVING", stage="Beginner", requires=["sql-b1"],
+        id="sql-b2", title="Aggregation with GROUP BY and HAVING", stage="Beginner", requires=["sql-b1"], delivery_type="syntax",
         objective="Summarise rows with COUNT, SUM, AVG, MIN and MAX, grouped by a column, and filter groups with HAVING.",
         main_idea="GROUP BY puts rows into buckets; an aggregate function turns each bucket into one summary row.",
         explanation="SELECT city, COUNT(*) FROM customers GROUP BY city; returns one row per city with its customer count. Every "
@@ -103,7 +103,7 @@ TOPICS = [
         ],
     ),
     dict(
-        id="sql-i1", title="JOINs across tables", stage="Intermediate", requires=["sql-b2"],
+        id="sql-i1", title="JOINs across tables", stage="Intermediate", requires=["sql-b2"], delivery_type="syntax",
         objective="Combine related tables with INNER JOIN and LEFT JOIN and choose the right join for the question.",
         main_idea="Data is split across tables to avoid repetition; a JOIN brings it back together using a matching key.",
         explanation="INNER JOIN returns only rows that match in both tables. LEFT JOIN returns every row from the left table, with "
@@ -159,7 +159,7 @@ TOPICS = [
         ],
     ),
     dict(
-        id="sql-i2", title="Subqueries and CTEs", stage="Intermediate", requires=["sql-i1"],
+        id="sql-i2", title="Subqueries and CTEs", stage="Intermediate", requires=["sql-i1"], delivery_type="syntax",
         objective="Solve multi-step questions with subqueries and WITH (common table expressions).",
         main_idea="Break a hard question into smaller named steps, then combine them.",
         explanation="A subquery is a query inside another, for example WHERE amount > (SELECT AVG(amount) FROM orders). A CTE names a "
@@ -208,7 +208,7 @@ TOPICS = [
         ],
     ),
     dict(
-        id="sql-a1", title="Window functions", stage="Advanced", requires=["sql-i2"],
+        id="sql-a1", title="Window functions", stage="Advanced", requires=["sql-i2"], delivery_type="syntax",
         objective="Rank, number and compare rows within groups using OVER (PARTITION BY ... ORDER BY ...).",
         main_idea="A window function calculates across related rows but, unlike GROUP BY, keeps every row in the result.",
         explanation="ROW_NUMBER() OVER (PARTITION BY customer_id ORDER BY order_date) numbers each customer's orders in order. "

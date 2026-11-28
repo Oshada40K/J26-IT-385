@@ -4,7 +4,7 @@ SKILL_ID = "SK001"
 
 TOPICS = [
     dict(
-        id="pf-b1", title="Algorithms, variables and control flow", stage="Beginner", requires=[],
+        id="pf-b1", title="Algorithms, variables and control flow", stage="Beginner", requires=[], delivery_type="syntax",
         objective="Describe a solution as clear steps (an algorithm) and express it with variables, if/else and loops.",
         main_idea="Every program is a set of exact steps. Variables remember values, decisions choose a path, and loops repeat steps.",
         explanation="Before coding, write the steps in plain words (pseudocode): read input, process, output. Variables store the "
@@ -50,7 +50,7 @@ TOPICS = [
         ],
     ),
     dict(
-        id="pf-b2", title="Functions and decomposition", stage="Beginner", requires=["pf-b1"],
+        id="pf-b2", title="Functions and decomposition", stage="Beginner", requires=["pf-b1"], delivery_type="syntax",
         objective="Split a problem into small functions with clear inputs and outputs.",
         main_idea="Big problems become easy when you break them into small named pieces that each do one job.",
         explanation="Decomposition means splitting a task into sub-tasks, each solved by a function: read_marks(), calculate_average(), "
@@ -96,7 +96,7 @@ TOPICS = [
         ],
     ),
     dict(
-        id="pf-i1", title="Debugging systematically", stage="Intermediate", requires=["pf-b2"],
+        id="pf-i1", title="Debugging systematically", stage="Intermediate", requires=["pf-b2"], delivery_type="procedure",
         objective="Find and fix bugs with a repeatable method: reproduce, read the error, isolate, test a hypothesis, fix, retest.",
         main_idea="Debugging is a scientific process, not guessing: make the bug happen, narrow down where it is, and prove the fix.",
         explanation="First reproduce the bug with the smallest input that causes it. Read the traceback from the bottom: the last line "
@@ -144,7 +144,7 @@ TOPICS = [
         ],
     ),
     dict(
-        id="pf-a1", title="Clean, maintainable code", stage="Advanced", requires=["pf-i1"],
+        id="pf-a1", title="Clean, maintainable code", stage="Advanced", requires=["pf-i1"], delivery_type="concept",
         objective="Write code that others can read, change and trust: clear names, small functions, no duplication, consistent style.",
         main_idea="Code is read far more often than it is written, so clarity is a feature.",
         explanation="Use names that explain intent (days_until_deadline, not d). Keep functions short and at one level of detail. "
