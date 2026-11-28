@@ -147,7 +147,7 @@ Rejected and pending links add nothing. Each skill has `evidence_status`, `evide
 | Method | Path | Purpose |
 |---|---|---|
 | GET | `/api/roadmap/learning/{assessment_id}` | Plan: per-skill placement, topic states, progress, next activity, events, rules |
-| GET | `/api/roadmap/learning/{assessment_id}/activity?skill_id=&kind=lesson\|diagnostic&topic_id=&mode=&scope=` | Lesson adapted to the learner, or diagnostic questions (never with answers) |
+| GET | `/api/roadmap/learning/{assessment_id}/activity?skill_id=&kind=lesson\|diagnostic&topic_id=&scope=` | Lesson (version and delivery decided by the system; a `mode` parameter is refused with 422), or diagnostic questions (never with answers) |
 | POST | `/api/roadmap/learning/{assessment_id}/attempts` | `{skill_id, kind: quiz\|diagnostic\|practical, topic_id, scope, answers}` → graded feedback, decision, roadmap update, new plan and analysis |
 | POST | `/api/roadmap/learning/{assessment_id}/exercises/check` | `{skill_id, topic_id, exercise_id, answer, reveal}` → practice exercise checked on the server: "Correct!" with explanation and answer, or "Not quite" only; `reveal: true` shows the answer. Practice only |
 | GET | `/api/roadmap/learning/{assessment_id}/history` | Saved attempts (quizzes, diagnostics, self-checks), practice exercise attempts with a summary, and roadmap-change events |
@@ -163,9 +163,21 @@ Rejected and pending links add nothing. Each skill has `evidence_status`, `evide
 | Quiz 50–79 % | Targeted practice: lesson re-opens in *focused* mode with the missed ideas first |
 | Quiz < 50 % | Re-teach in *foundation* (step-by-step) mode |
 | Same idea missed in 2 attempts | Repeated mistake → foundation mode |
-| 2 low attempts on a topic with a prerequisite | Go back: prerequisite marked *needs revision* |
+| 2 low attempts on a topic with a prerequisite | Go back: prerequisite marked *needs revision*, opens in *foundation* mode |
+| Checkpoint or claim check failed | Its weak topics are marked *needs revision* and open in *foundation* mode |
 | "I know this – test me" passed | Topic skipped as mastered |
 | All topics of a stage mastered | Demonstrated level (Beginner 2, Intermediate 3, Advanced 4) capped at 3/5 → merged as provisional evidence "C4 lessons and quizzes" only when higher than the CV/proof level → roadmap and readiness regenerate (existing analysis, weights unchanged) |
+
+Each decision's lesson version (`next_mode`) is stored with the topic's progress and applied when the topic opens next, so the stored decision is the single source of truth (`tutor.lesson_mode`; rows saved before this column existed fall back to the same rule recomputed from the saved score). Without a pending decision, the learner profile chooses: Novice on a Beginner topic → foundation, Experienced → challenge, otherwise standard. The student cannot request a version.
+
+What each version really changes (`tutor.compose_lesson`; no version deletes a section):
+
+| Version | Changes |
+|---|---|
+| foundation | The ideas you missed come first (when a quiz recorded any); "Common mistakes" moves to just before the first practice part; exercises are ordered predict_output, find_bug, order_steps, fill_blank (choosing an answer before writing one) |
+| focused | The ideas you missed come first |
+| challenge | "Explain from zero", the visual and the common mistakes are folded (the mistakes stay open when a quiz recorded missed ideas); a harder challenge task is added |
+| standard | The normal lecture-notes layout |
 
 **Lesson layout** (lecture-notes style): what you will learn, main idea, explain from zero (everyday analogy and steps), real-life career example, how it works, curated video, visual, worked example, practice: interactive exercises, key ideas, memory trick, interview and job hack, common mistakes, practice and practical task, mini summary, memory test (answers revealed on click, not graded), practice questions Q1-Q3 (graded), what comes next. The extra parts live in `curriculum/enrichment.py`. Curated lessons embed one short YouTube video chosen by the lesson author (privacy-enhanced `youtube-nocookie.com` player, with an "Open on YouTube" link); AI-generated lessons never show one. Each video link was verified with YouTube oEmbed (HTTP 200), its title and channel were copied exactly from that response, and `checked_on` records the date. `validate_enrichment` checks the ID format and the required text when the bank loads. oEmbed confirms only the link, title and channel, not the content, so the author must watch each video. Each lesson lists how it was *arranged for* the student: lesson version (profile and last result), video first (prefers video tutorials: the curated video moves right after "What you will learn", or, for a topic without one, a dataset video at that level is added there), further reading (prefers reading), interactive practice first (prefers interactive coding exercises: the exercises move right after "How it works", note "Interactive practice first: you prefer interactive coding exercises."), practical task first (prefers hands-on projects only), career examples.
 

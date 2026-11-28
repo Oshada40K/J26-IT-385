@@ -116,6 +116,20 @@ class LearningApiTests(unittest.TestCase):
         self.assertEqual(self.client.get(f"/api/roadmap/learning/{aid}/history", headers=other).status_code, 403)
         self.assertIn(self.client.get(f"/api/roadmap/learning/{aid}").status_code, (401, 403))
 
+    # The lesson version is the system's decision: a client "mode" is refused with 422 (any value, even a valid one),
+    # and the same request without it works
+    def test_lesson_mode_cannot_be_chosen_by_the_client(self):
+        aid, headers = self.student([])
+        url = f"/api/roadmap/learning/{aid}/activity"
+        lesson = {"skill_id": "SK001", "topic_id": "pf-b1"}
+        for mode in ("challenge", "foundation", "standard", ""):
+            response = self.client.get(url, headers=headers, params=dict(lesson, mode=mode))
+            self.assertEqual(response.status_code, 422, mode)
+            self.assertIn("decided by the system", response.json()["detail"])
+        opened = self.client.get(url, headers=headers, params=lesson)
+        self.assertEqual(opened.status_code, 200)
+        self.assertIn(opened.json()["mode"], ("foundation", "standard"))
+
     def test_invalid_requests(self):
         aid, headers = self.student([])
         self.assertEqual(self.client.post(f"/api/roadmap/learning/{aid}/attempts", headers=headers,

@@ -136,9 +136,22 @@ def lock_reasons(topics, states, place):
     return out
 
 
-def next_in_skill(topics, states, place):
+def revision_reason(topic, topics, states, row):
+    """Why a needs_revision topic comes next, from how it got there (the saved progress row's source)."""
+    source = (row or {}).get("source")
+    if source == "prerequisite":
+        later = next((t for t in topics if topic["id"] in t["requires"] and states.get(t["id"]) == "needs_revision"), None)
+        return (f"Revise '{topic['title']}': '{later['title']}' builds on it, so it comes first." if later else
+                f"Revise '{topic['title']}': a later topic builds on it, so it comes first.")
+    if source == "diagnostic":
+        return f"Revise '{topic['title']}': the quick check showed gaps in this topic."
+    return f"Revise '{topic['title']}': your last quiz showed gaps that later topics depend on."
+
+
+def next_in_skill(topics, states, place, progress=None):
     """The next activity inside one skill, or None when every topic in scope is done.
-    Order: pending checkpoint -> earliest topic needing revision -> first unfinished topic whose prerequisites are met."""
+    Order: pending checkpoint -> earliest topic needing revision -> first unfinished topic whose prerequisites are met.
+    progress ({topic_id: saved row}) only explains why a topic needs revision."""
     if place["checkpoint"]:
         return dict(kind="diagnostic", scope=place["checkpoint"], topic_id=None, reason=place["reason"])
     scope = topics_in_scope(topics, place["target_stage"])
@@ -147,7 +160,7 @@ def next_in_skill(topics, states, place):
     for t in scope:
         if states[t["id"]] == "needs_revision":
             return dict(kind="revision", topic_id=t["id"],
-                        reason=f"Revise '{t['title']}': your last quiz showed gaps that later topics depend on.")
+                        reason=revision_reason(t, topics, states, (progress or {}).get(t["id"])))
     for t in scope:
         if ok(t["id"]):
             continue
@@ -376,18 +389,19 @@ def decide_after_quiz(topic, topics, graded, prev, cfg):
             back = prereqs[-1]
             decision.update(case="prerequisite", next_mode="foundation", next_topic_id=back["id"], revisit_topic_id=back["id"],
                             message=f"{pct} correct again. '{topic['title']}' builds on '{back['title']}', so we go back to "
-                                    f"that topic first with a simpler explanation, then return here.")
+                                    f"that topic first in the step-by-step version, then return here.")
         else:
             decision.update(case="reteach", next_mode="foundation", next_topic_id=topic["id"],
-                            message=f"{pct} correct. Let's go through '{topic['title']}' again step by step, with a simpler "
-                                    "explanation and another worked example, before the next quiz.")
+                            message=f"{pct} correct. Let's go through '{topic['title']}' again in the step-by-step version, "
+                                    "starting with the ideas you missed, before the next quiz.")
     if repeated:
         decision["message"] += (f" You have missed {', '.join(repeated)} in {cfg['repeated_mistake_count']} or more attempts, "
-                                "so the next lesson explains it a different way and highlights the common mistakes.")
+                                "so the next lesson lists it first and shows the common mistakes before the practice.")
         if decision.get("next_mode") == "focused":
             decision["next_mode"] = "foundation"
+    # next_mode is stored with the progress row and applied by lesson_mode when the topic opens next (one source of truth)
     return dict(state=state, attempts=attempts, low_attempts=low_attempts, best_score=best, last_score=score,
-                missed=missed_counts), decision
+                missed=missed_counts, next_mode=decision["next_mode"]), decision
 
 
 def decide_after_diagnostic(scope_topics, graded, kind, cfg, rating=None):
@@ -427,12 +441,19 @@ def decide_after_diagnostic(scope_topics, graded, kind, cfg, rating=None):
 
 
 # ---------------------------------------------------------------------------------------------- lesson composition
-def lesson_mode(topic, prev, profile_level, requested=None, cfg=None):
-    """foundation (struggling / novice beginner), focused (partial understanding), challenge (experienced), or standard."""
+LESSON_MODES = ("foundation", "focused", "challenge", "standard")
+
+
+def lesson_mode(topic, prev, profile_level, cfg=None):
+    """The lesson version, always decided by the system (the student cannot request one):
+    1. the stored adaptive decision (prev["next_mode"], saved by decide_after_quiz or a failed check) wins;
+    2. older rows saved before next_mode existed: the same rule recomputed from the saved score;
+    3. otherwise the learner profile: Novice on a Beginner topic -> foundation, Experienced -> challenge, else standard."""
     cfg = cfg or DEFAULT_RULES
-    if requested in ("foundation", "focused", "challenge", "standard"):
-        return requested
+    if prev.get("next_mode") in LESSON_MODES:
+        return prev["next_mode"]
     last = prev.get("last_score")
+    # Every save of needs_revision now stores next_mode, so needs_revision without one is a row from before the column.
     if prev.get("state") == "needs_revision" and last is not None:
         repeated = any(n >= cfg["repeated_mistake_count"] for n in (prev.get("missed") or {}).values())
         return "focused" if last >= cfg["partial_threshold"] and not repeated else "foundation"
@@ -443,20 +464,43 @@ def lesson_mode(topic, prev, profile_level, requested=None, cfg=None):
     return "standard"
 
 
+# Each label says exactly what compose_lesson changes for that version.
 MODE_LABELS = {
-    "foundation": "Step-by-step version: extra support, simpler steps and more practice.",
-    "focused": "Focused revision: concentrates on the ideas you missed last time.",
-    "challenge": "Fast track: core ideas only, plus a harder challenge, because your profile shows experience.",
+    "foundation": "Step-by-step version: the ideas you missed come first (after a quiz), the common mistakes come just "
+                  "before the first practice, and the exercises go from choosing an answer to writing one.",
+    "focused": "Focused revision: the ideas you missed last time are listed first.",
+    "challenge": "Fast track: 'Explain from zero', the visual and the common mistakes are folded (open them if you need "
+                 "them), and a harder challenge is added, because your profile shows experience.",
     "standard": "Standard lesson at your level.",
 }
+# Foundation exercise order: choosing an answer (predict_output, find_bug), then arranging (order_steps), then writing (fill_blank).
+FOUNDATION_EXERCISE_ORDER = ("predict_output", "find_bug", "order_steps", "fill_blank")
+PRACTICE_KINDS = ("exercises", "practical", "practice")
+
+
+def mistakes_before_practice(sections):
+    """Foundation: move "Common mistakes" to just before the first practice part (exercises, practical task or
+    "Try it yourself"), so the pitfalls are read before practising. Idempotent; changes only the order."""
+    mistakes = next((s for s in sections if s["kind"] == "mistakes"), None)
+    if mistakes is None:
+        return sections
+    sections.remove(mistakes)
+    at = next((i for i, s in enumerate(sections) if s["kind"] in PRACTICE_KINDS), len(sections))
+    sections.insert(at, mistakes)
+    return sections
 
 
 def compose_lesson(topic, mode, family, prev=None, style_types=(), skill_name="", career_name=""):
     """The lesson the student sees, in a lecture-notes layout (main idea, explain from zero, real-life example, how it
     works, curated video, visual, worked example, interactive exercises, key ideas, memory trick, interview hack, common
     mistakes, practice, summary, memory test, next).
-    Content changes with the mode (not only the label): foundation opens the step-by-step part and all common mistakes;
-    focused puts the missed ideas first; challenge folds the beginner support away and adds a harder task.
+    What each version changes (no version ever deletes a section; challenge only folds them):
+      foundation  the ideas you missed come first (when a quiz recorded any); "Common mistakes" moves to just before the
+                  first practice part; the exercises are ordered predict_output, find_bug, order_steps, fill_blank
+      focused     the ideas you missed come first
+      challenge   "Explain from zero", the visual and the common mistakes are folded (the mistakes stay open when a quiz
+                  recorded missed ideas), and a harder challenge task is added
+      standard    the layout above
     Learning-style changes that need resources (video first, reading) are added by learning.open_activity."""
     prev = prev or {}
     missed = sorted((prev.get("missed") or {}).items(), key=lambda kv: -kv[1])
@@ -475,20 +519,23 @@ def compose_lesson(topic, mode, family, prev=None, style_types=(), skill_name=""
         video = topic["video"]
         sections.append(dict(kind="video", title=f"Watch: {video['title']}", video=dict(video),
                              note=f"Video from YouTube ({video['channel'].strip()}), chosen by the lesson author. Not produced by CareerNova."))
-    if topic.get("visual") and mode != "challenge":
-        sections.append(dict(kind="visual", title=topic["visual"]["caption"], visual=topic["visual"]))
+    if topic.get("visual"):
+        sections.append(dict(kind="visual", title=topic["visual"]["caption"], visual=topic["visual"], collapsed=mode == "challenge"))
     sections.append(dict(kind="worked_example", title=f"Worked example: {topic['example']['title']}", example=topic["example"]))
     if topic.get("exercises"):
+        exercises = list(topic["exercises"])
+        if mode == "foundation":                              # stable sort: same-type exercises keep the author's order
+            exercises.sort(key=lambda e: FOUNDATION_EXERCISE_ORDER.index(e["type"]))
         sections.append(dict(kind="exercises", title="Practice: interactive exercises",
-                             exercises=[public_exercise(e) for e in topic["exercises"]],
+                             exercises=[public_exercise(e) for e in exercises],
                              note="Practice only: checked instantly, but never graded and never counted as evidence of mastery."))
     sections.append(dict(kind="key_ideas", title="Key ideas to remember", items=list(topic["key_ideas"])))
     if topic.get("memory_trick"):
         sections.append(dict(kind="memory_trick", title="Memory trick", text=topic["memory_trick"]))
     if topic.get("career_hack"):
         sections.append(dict(kind="career_hack", title="Interview and job hack", text=topic["career_hack"]))
-    if mode != "challenge" or missed:
-        sections.append(dict(kind="mistakes", title="Common mistakes", items=list(topic["mistakes"])))
+    sections.append(dict(kind="mistakes", title="Common mistakes", items=list(topic["mistakes"]),
+                         collapsed=mode == "challenge" and not missed))
     hands_on = "project" in style_types                    # only "hands_on_projects" maps to "project" (analysis.METHOD_RESOURCE_TYPES)
     practice = [dict(kind="practice", title="Try it yourself", text=topic["practice"]),
                 dict(kind="practical", title="Practical task (self-check)", text=topic["practical"]["task"],
@@ -499,6 +546,8 @@ def compose_lesson(topic, mode, family, prev=None, style_types=(), skill_name=""
     if hands_on:
         practice.reverse()                                   # project-based learners see the practical task first
     sections.extend(practice)
+    if mode == "foundation":
+        mistakes_before_practice(sections)
     sections.append(dict(kind="summary", title="Mini summary", text=f"{topic['main_idea']} {topic['key_ideas'][0]}"))
     if topic.get("recall"):
         sections.append(dict(kind="recall", title="Memory test", recall=[dict(q=r["q"], a=r["a"]) for r in topic["recall"]],

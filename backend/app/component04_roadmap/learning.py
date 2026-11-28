@@ -75,7 +75,7 @@ def _skill_view(ctx, step, progress_all, learning_all):
     state = learning_all.get(sid, {})
     place = tutor.placement(topics, step, progress, state, ctx["ratings"].get(sid))
     states = tutor.topic_states(topics, progress, place)
-    nxt = tutor.next_in_skill(topics, states, place)
+    nxt = tutor.next_in_skill(topics, states, place, progress)
     in_scope = {t["id"] for t in tutor.topics_in_scope(topics, place["target_stage"])}
     done = sum(states[t] in ("mastered", "from_evidence") for t in in_scope)
     locks = tutor.lock_reasons(topics, states, place)
@@ -183,8 +183,9 @@ def _diagnostic_scope(topics, place, scope, topic_id, states=None):
 
 
 # ---------------------------------------------------------------------------------------------- activities
-def open_activity(record, owner, skill_id, topic_id=None, kind="lesson", mode=None, scope=None):
-    """A lesson (adapted to the learner) or a diagnostic. Questions never include answers before an attempt."""
+def open_activity(record, owner, skill_id, topic_id=None, kind="lesson", scope=None):
+    """A lesson (its version decided by the system, see tutor.lesson_mode) or a diagnostic. Questions never include
+    answers before an attempt."""
     ctx = _context(record, owner)
     step, view, topics, place, states = _skill_parts(ctx, skill_id)
     if kind == "diagnostic":
@@ -197,7 +198,7 @@ def open_activity(record, owner, skill_id, topic_id=None, kind="lesson", mode=No
                     questions=[tutor.public_question(q) for t in chosen for q in t["diagnostic"]])
     topic = _open_topic(topics, states, place, topic_id)
     prev = repository.topic_progress(owner, skill_id).get(topic["id"], {})
-    chosen_mode = tutor.lesson_mode(topic, prev, ctx["profile"]["level"], mode, ctx["cfg"])
+    chosen_mode = tutor.lesson_mode(topic, prev, ctx["profile"]["level"], ctx["cfg"])
     lesson = tutor.compose_lesson(topic, chosen_mode, tutor.career_family(ctx["career"]["career_name"]), prev,
                                   ctx["style"], step["skill_name"], ctx["career"]["career_name"])
     engine = service.engine()
@@ -213,11 +214,19 @@ def open_activity(record, owner, skill_id, topic_id=None, kind="lesson", mode=No
     return lesson
 
 
-def _mode_reason(mode, prev, level):
+def _mode_reason(mode, prev, level, cfg):
+    """Why the lesson has this version, from the stored decision and how the topic got there (never a promise the
+    lesson does not keep: see tutor.MODE_LABELS)."""
     if mode == "focused":
         return "Focused revision: your last quiz showed which ideas to work on, so they come first."
     if mode == "foundation" and prev.get("state") == "needs_revision":
-        return "Step-by-step again: your last score was low, so the lesson explains it more simply."
+        if prev.get("source") == "prerequisite":
+            return "Step-by-step version: you came back to this topic because a later topic in this skill builds on it."
+        if prev.get("source") == "diagnostic":
+            return "Step-by-step version: the quick check showed gaps in this topic."
+        if prev.get("last_score") is not None and prev["last_score"] >= cfg["partial_threshold"]:
+            return "Step-by-step again: you missed the same ideas in more than one quiz, so they come first."
+        return "Step-by-step again: your last score was low, so the ideas you missed come first."
     if mode == "foundation":
         return f"Step-by-step version: your learner profile is {level}."
     if mode == "challenge":
@@ -233,17 +242,18 @@ def _personalise(lesson, ctx, prev, topics, topic):
     methods = ctx["analysis"]["inputs"].get("learning_methods") or []
     resources = lesson.get("supplementary_resources") or []
     sections = lesson["sections"]
-    notes = [_mode_reason(lesson["mode"], prev, ctx["profile"]["level"])]
+    notes = [_mode_reason(lesson["mode"], prev, ctx["profile"]["level"], ctx["cfg"])]
     curated = next((x for x in sections if x["kind"] == "video"), None)
     video = next((r for r in resources if r.get("type") == "video"), None)
+    first = 2 if len(sections) > 1 and sections[1]["kind"] == "focus" else 1   # the ideas you missed stay first
     if "video_tutorials" in methods and curated:
         sections.remove(curated)
         curated["title"] = f"Watch first: {curated['video']['title']}"
-        sections.insert(1, curated)
+        sections.insert(first, curated)
         notes.append("Video first: you prefer video tutorials.")
     elif "video_tutorials" in methods and video:
-        sections.insert(1, dict(kind="watch_first", title="Watch first", resource=video,
-                                text="A short video at this level to watch before you read the lesson."))
+        sections.insert(first, dict(kind="watch_first", title="Watch first", resource=video,
+                                    text="A short video at this level to watch before you read the lesson."))
         notes.append("Video first: you prefer video tutorials.")
     docs = next((r for r in resources if r.get("type") == "documentation"), None)
     if "reading" in methods and docs:
@@ -261,6 +271,8 @@ def _personalise(lesson, ctx, prev, topics, topic):
         notes.append("Interactive practice first: you prefer interactive coding exercises.")
     if "project" in (ctx["style"] or []):                        # only hands_on_projects maps to "project"
         notes.append("Practical task first: you prefer hands-on learning.")
+    if lesson["mode"] == "foundation":                           # after every move, so the rule holds in the final order
+        tutor.mistakes_before_practice(sections)
     notes.append(f"Examples chosen for {ctx['career']['career_name']}.")
     lesson["personalised"] = notes
     lesson["topic_number"] = next(i for i, t in enumerate(topics, 1) if t["id"] == topic["id"])
@@ -284,11 +296,13 @@ def submit_attempt(record, owner, skill_id, kind, answers, topic_id=None, scope=
         fields, decision = tutor.decide_after_quiz(topic, topics, graded, progress.get(topic["id"], {}), cfg)
         repository.save_topic_progress(owner, skill_id, topic["id"], now, source="quiz", **fields)
         if decision.get("revisit_topic_id"):
+            # The revisited topic opens in the version the decision chose. Its old scores are kept as history only;
+            # lesson_mode reads the stored next_mode, never the old last_score.
             back = progress.get(decision["revisit_topic_id"], {})
             repository.save_topic_progress(owner, skill_id, decision["revisit_topic_id"], now, "needs_revision",
                                            attempts=back.get("attempts", 0), low_attempts=back.get("low_attempts", 0),
                                            best_score=back.get("best_score"), last_score=back.get("last_score"),
-                                           missed=back.get("missed"), source="prerequisite")
+                                           missed=back.get("missed"), source="prerequisite", next_mode=decision["next_mode"])
     elif kind == "diagnostic":
         scope = scope or place["checkpoint"]
         chosen = _diagnostic_scope(topics, place, scope, topic_id, states)
@@ -299,7 +313,8 @@ def submit_attempt(record, owner, skill_id, kind, answers, topic_id=None, scope=
             repository.save_topic_progress(owner, skill_id, tid, now, state, attempts=old.get("attempts", 0),
                                            low_attempts=old.get("low_attempts", 0),
                                            best_score=old.get("best_score"), last_score=old.get("last_score"),
-                                           missed=old.get("missed"), source="diagnostic")
+                                           missed=old.get("missed"), source="diagnostic",
+                                           next_mode="foundation" if state == "needs_revision" else None)
         if scope in ("checkpoint", "claim"):
             weak = [t for t in chosen if new_states.get(t["id"]) == "needs_revision"]
             lowest = min((tutor.STAGE_ORD[t["stage"]] for t in weak), default=None)

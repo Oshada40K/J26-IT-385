@@ -4,6 +4,7 @@
 Run from backend/:  .venv\\Scripts\\python -m unittest tests.component04_roadmap.test_tutor -v
 Uses a temporary database; Component 01 is replaced by a fake CV profile, and no AI provider is called.
 """
+import inspect
 import json
 import os
 import tempfile
@@ -184,6 +185,67 @@ class TutorScenarios(unittest.TestCase):
         self.assertEqual(repository.topic_progress("g", PF)["pf-b1"]["state"], "needs_revision")
         nxt = self.skill(out["plan"], PF)["next"]
         self.assertEqual((nxt["kind"], nxt["topic_id"]), ("revision", "pf-b1"))
+
+    # G2 - the revisited prerequisite opens in the version the decision chose (foundation), although its own saved
+    # last_score is 1.0, and every message about it is true
+    def test_prerequisite_revisit_opens_in_foundation(self):
+        rec = self.student("g2", [], {PF: 2})
+        self.quiz(rec, "g2", PF, "pf-b1")                                   # pf-b1 mastered with 3/3
+        all_wrong = [q["id"] for q in topic(PF, "pf-b2")["quiz"]]
+        self.quiz(rec, "g2", PF, "pf-b2", wrong=all_wrong)
+        out = self.quiz(rec, "g2", PF, "pf-b2", wrong=all_wrong)
+        self.assertEqual((out["decision"]["case"], out["decision"]["next_mode"]), ("prerequisite", "foundation"))
+        self.assertNotIn("simpler explanation", out["decision"]["message"])
+        row = repository.topic_progress("g2", PF)["pf-b1"]
+        self.assertEqual((row["state"], row["next_mode"], row["last_score"]), ("needs_revision", "foundation", 1.0))
+        nxt = self.skill(out["plan"], PF)["next"]
+        self.assertEqual(nxt["reason"], "Revise 'Algorithms, variables and control flow': 'Functions and decomposition' builds on it, so it comes first.")
+        lesson = learning.open_activity(rec, "g2", PF, "pf-b1")
+        self.assertEqual(lesson["mode"], "foundation")                       # recomputing from 1.0 would give "focused"
+        self.assertIn("Step-by-step version: you came back to this topic because a later topic in this skill builds on it.",
+                      lesson["personalised"])
+
+    # The stored decision is the single source of truth: it wins over recomputing from the saved score
+    def test_stored_next_mode_wins_over_recomputing(self):
+        rec = self.student("nm", [], {PF: 2})
+        save = lambda **kw: repository.save_topic_progress("nm", PF, "pf-b1", "2026-11-28T00:00:00+00:00", "needs_revision",
+                                                           attempts=1, source="quiz", **kw)
+        for last, stored, expected in ((0.9, "foundation", "foundation"), (0.1, "focused", "focused"),
+                                       (0.1, None, "foundation"), (0.6, None, "focused")):   # None: a row from before next_mode
+            save(last_score=last, missed={"loops": 1}, next_mode=stored)
+            self.assertEqual(learning.open_activity(rec, "nm", PF, "pf-b1")["mode"], expected, (last, stored))
+        self.assertNotIn("requested", inspect.signature(tutor.lesson_mode).parameters)   # no client override left
+        self.assertNotIn("mode", inspect.signature(learning.open_activity).parameters)
+
+    # Reopening after a failed quiz gets the new version from the server (the frontend re-fetches it the same way)
+    def test_reopening_after_a_failed_quiz_gets_the_new_version(self):
+        rec = self.student("ro", [], {PF: 2})
+        self.quiz(rec, "ro", PF, "pf-b1")
+        self.quiz(rec, "ro", PF, "pf-b2")
+        before = learning.open_activity(rec, "ro", PF, "pf-i1")              # Novice on an Intermediate topic: standard
+        self.assertEqual(before["mode"], "standard")
+        self.assertNotIn("focus", [s["kind"] for s in before["sections"]])
+        out = self.quiz(rec, "ro", PF, "pf-i1", wrong=[q["id"] for q in topic(PF, "pf-i1")["quiz"]])
+        self.assertEqual((out["decision"]["case"], out["decision"]["next_mode"]), ("reteach", "foundation"))
+        after = learning.open_activity(rec, "ro", PF, "pf-i1")
+        self.assertEqual(after["mode"], "foundation")
+        kinds = [s["kind"] for s in after["sections"]]
+        self.assertEqual(kinds[:3], ["objective", "focus", "video"])         # missed ideas first, even before "video first"
+        self.assertIn("Step-by-step again: your last score was low, so the ideas you missed come first.", after["personalised"])
+
+    # A failed checkpoint stores foundation for its weak topics, and the lesson says why
+    def test_failed_checkpoint_topics_open_in_foundation(self):
+        rec = self.student("ck", [{"name": "Programming Fundamentals", "level": 3}], {PF: 3})
+        diag = learning.open_activity(rec, "ck", PF, kind="diagnostic")
+        learning.submit_attempt(rec, "ck", PF, "diagnostic", answers(diag["questions"], PF, wrong=[q["id"] for q in diag["questions"]]),
+                                scope="checkpoint")
+        row = repository.topic_progress("ck", PF)["pf-b1"]
+        self.assertEqual((row["state"], row["next_mode"], row["source"]), ("needs_revision", "foundation", "diagnostic"))
+        lesson = learning.open_activity(rec, "ck", PF, "pf-b1")
+        self.assertEqual(lesson["mode"], "foundation")
+        self.assertIn("Step-by-step version: the quick check showed gaps in this topic.", lesson["personalised"])
+        self.assertEqual(self.skill(learning.plan(rec, "ck"), PF)["next"]["reason"],
+                         "Revise 'Algorithms, variables and control flow': the quick check showed gaps in this topic.")
 
     # H - mastering a stage becomes capped C4 evidence: the roadmap regenerates and readiness is recomputed
     def test_H_mastery_regenerates_roadmap_and_readiness(self):
@@ -414,7 +476,16 @@ class TutorScenarios(unittest.TestCase):
     def lesson_kinds(self, cid, methods, topic_id="pf-b1"):
         rec = self.student(cid, [], {PF: 1}, methods=methods)
         lesson = learning.open_activity(rec, cid, PF, topic_id)
-        return rec, lesson, [s["kind"] for s in lesson["sections"]]
+        kinds = [s["kind"] for s in lesson["sections"]]
+        return rec, lesson, self.without_foundation_mistakes(lesson, kinds)
+
+    def without_foundation_mistakes(self, lesson, kinds):
+        """These students are Novices, so the system gives the foundation version, which places "Common mistakes"
+        directly before the first practice part. That rule is checked here; the order tests compare the other parts."""
+        self.assertEqual(lesson["mode"], "foundation")
+        first_practice = min(kinds.index(k) for k in tutor.PRACTICE_KINDS if k in kinds)
+        self.assertEqual(kinds.index("mistakes"), first_practice - 1)
+        return [k for k in kinds if k != "mistakes"]
 
     # A student who chose interactive exercises gets them right after "How it works", with their own note
     def test_interactive_learner_gets_exercises_after_how_it_works(self):
@@ -424,9 +495,10 @@ class TutorScenarios(unittest.TestCase):
         self.assertIn(self.INTERACTIVE_NOTE, lesson["personalised"])
         self.assertFalse(any("hands-on" in n for n in lesson["personalised"]))     # no longer treated as hands-on
         self.assertLess(kinds.index("practice"), kinds.index("practical"))           # practical task not moved first
-        section = lesson["sections"][kinds.index("exercises")]
+        section = next(s for s in lesson["sections"] if s["kind"] == "exercises")
         self.assertEqual(section["title"], "Practice: interactive exercises")
-        self.assertEqual([e["id"] for e in section["exercises"]], [e["id"] for e in topic(PF, "pf-b1")["exercises"]])
+        foundation_order = sorted(topic(PF, "pf-b1")["exercises"], key=lambda e: tutor.FOUNDATION_EXERCISE_ORDER.index(e["type"]))
+        self.assertEqual([e["id"] for e in section["exercises"]], [e["id"] for e in foundation_order])
 
     # Without that preference the exercises follow the worked example and the note is absent
     def test_other_learners_get_exercises_after_the_worked_example(self):
@@ -455,7 +527,8 @@ class TutorScenarios(unittest.TestCase):
         docs = dict(title="Docs", type="documentation", level="Beginner", url="https://example.com/d")
         rec = self.student("irx", [], {PF: 1}, methods=("reading", "interactive_exercises"))
         with patch.object(service.engine(), "recommend_resources", return_value=[docs]):
-            kinds = [s["kind"] for s in learning.open_activity(rec, "irx", PF, "pf-b1")["sections"]]
+            lesson = learning.open_activity(rec, "irx", PF, "pf-b1")
+        kinds = self.without_foundation_mistakes(lesson, [s["kind"] for s in lesson["sections"]])
         at = kinds.index("explanation")
         self.assertEqual(kinds[at + 1], "exercises")
         self.assertIn("read_more", kinds)
@@ -606,6 +679,61 @@ class CurriculumAndRules(unittest.TestCase):
         video = dict(youtube_id="abcDEF12_-x", title="A title", channel="A channel", why="What it covers.")
         lesson = tutor.compose_lesson(dict(topic(PF, "pf-b1"), video=video, ai_generated=True), "standard", "software")
         self.assertNotIn("video", [s["kind"] for s in lesson["sections"]])
+
+    # ---------------------------------------------------------------- lesson versions (honest labels, nothing deleted)
+    # Every section of the standard lesson is also in the foundation and challenge versions (open or folded), for all topics
+    def test_no_version_deletes_a_section(self):
+        missed = {"missed": {"loops": 1}}
+        for skill_id, topics in BANK.items():
+            for t in topics:
+                for prev in ({}, missed):
+                    standard = [s["kind"] for s in tutor.compose_lesson(t, "standard", "software", prev)["sections"]]
+                    for mode in ("foundation", "challenge", "focused"):
+                        kinds = [s["kind"] for s in tutor.compose_lesson(t, mode, "software", prev)["sections"]]
+                        self.assertEqual(set(standard) - set(kinds), set(), (t["id"], mode))
+                        self.assertEqual(len(kinds), len(set(kinds)), (t["id"], mode))     # nothing doubled either
+
+    # Each MODE_LABELS claim is what compose_lesson really does
+    def test_mode_labels_describe_what_each_version_changes(self):
+        t = topic(PY, "py-b2")                         # has a visual; exercises authored predict, fill, find_bug
+        missed = {"missed": {"loops": 1}}
+        kinds = lambda lesson: [s["kind"] for s in lesson["sections"]]
+        part = lambda lesson, kind: next(s for s in lesson["sections"] if s["kind"] == kind)
+        f = tutor.compose_lesson(t, "foundation", "software", missed)
+        self.assertEqual(kinds(f)[:2], ["objective", "focus"])                             # missed ideas first
+        first_practice = min(kinds(f).index(k) for k in tutor.PRACTICE_KINDS)
+        self.assertEqual(kinds(f).index("mistakes"), first_practice - 1)                   # mistakes just before practice
+        types = [e["type"] for e in part(f, "exercises")["exercises"]]
+        self.assertEqual(types, ["predict_output", "find_bug", "fill_blank"])               # choosing -> writing
+        self.assertNotEqual(types, [e["type"] for e in t["exercises"]])                     # really reordered here
+        s = tutor.compose_lesson(t, "standard", "software", missed)
+        self.assertNotIn("focus", kinds(s))
+        self.assertEqual([e["id"] for e in part(s, "exercises")["exercises"]], [e["id"] for e in t["exercises"]])
+        self.assertEqual(kinds(tutor.compose_lesson(t, "focused", "software", missed))[:2], ["objective", "focus"])
+        c = tutor.compose_lesson(t, "challenge", "software", {})
+        for kind in ("from_zero", "visual", "mistakes"):                                    # folded, not deleted
+            self.assertTrue(part(c, kind)["collapsed"], kind)
+        self.assertIn("challenge", kinds(c))
+        self.assertFalse(part(tutor.compose_lesson(t, "challenge", "software", missed), "mistakes")["collapsed"])
+        self.assertIn("folded", tutor.MODE_LABELS["challenge"])
+        self.assertNotIn("left out", tutor.MODE_LABELS["challenge"])
+        for kind in ("visual", "mistakes"):
+            self.assertFalse(part(s, kind)["collapsed"], kind)
+
+    # No decision message promises something the lesson does not do
+    def test_decision_messages_make_no_false_promises(self):
+        cfg, t, topics = tutor.rules(), topic(PF, "pf-b2"), BANK[PF]
+        graded = lambda score, missed: dict(score=score, correct=round(score * 3), total=3, missed_concepts=missed)
+        cases = [({}, graded(0.0, ["functions"])),                                         # reteach
+                 ({"low_attempts": 1, "missed": {"functions": 1}}, graded(0.0, ["functions"])),   # prerequisite + repeated
+                 ({"missed": {"functions": 1}}, graded(2 / 3, ["functions"]))]              # repeated -> foundation
+        for prev, g in cases:
+            fields, decision = tutor.decide_after_quiz(t, topics, g, prev, cfg)
+            for phrase in ("another worked example", "simpler explanation", "different way", "explains it more simply"):
+                self.assertNotIn(phrase, decision["message"], decision["case"])
+            self.assertEqual(fields["next_mode"], decision["next_mode"])                   # the decision is stored as made
+        self.assertEqual([tutor.decide_after_quiz(t, topics, g, p, cfg)[1]["case"] for p, g in cases],
+                         ["reteach", "prerequisite", "targeted_practice"])
 
     # ---------------------------------------------------------------- interactive exercises
     def all_exercises(self):

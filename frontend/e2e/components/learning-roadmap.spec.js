@@ -202,8 +202,12 @@ test.describe('Component 04 - Learning roadmap', () => {
     // Order and the personalisation note.
     await expect(page.getByText('Interactive practice first: you prefer interactive coding exercises.')).toBeVisible()
     await expect(page.getByText('Practical task first: you prefer hands-on learning.')).toHaveCount(0)
-    const kinds = await page.locator('.c4l-lesson > .c4l-part').evaluateAll(parts =>   // parts without a kind (extra resources) are skipped
+    const shown = await page.locator('.c4l-lesson > .c4l-part').evaluateAll(parts =>   // parts without a kind (extra resources) are skipped
       parts.map(p => [...p.classList].find(c => c.startsWith('c4l-part-'))?.replace('c4l-part-', '')).filter(Boolean))
+    // The foundation version places "Common mistakes" directly before the first practice part; check that rule, then
+    // compare the other parts' order.
+    if (lesson.mode === 'foundation') expect(shown.indexOf('mistakes')).toBe(shown.indexOf('exercises') - 1)
+    const kinds = lesson.mode === 'foundation' ? shown.filter(k => k !== 'mistakes') : shown
     expect(kinds.indexOf('exercises')).toBe(kinds.indexOf('explanation') + 1)
     const section = page.locator('.c4l-part-exercises')
     await expect(section.getByRole('heading', { name: /Practice: interactive exercises/ })).toBeVisible()
@@ -252,5 +256,46 @@ test.describe('Component 04 - Learning roadmap', () => {
       backgrounds.push(await first.evaluate(el => getComputedStyle(el).backgroundColor))
     }
     expect(backgrounds[0]).not.toBe(backgrounds[1])
+  })
+
+  // After a failed quiz, "Open this lesson again" asks the server for the lesson again, so the student gets the
+  // version the system decided (step-by-step, with the ideas they missed first), not a redraw of the old lesson.
+  test('"Open this lesson again" after a failed quiz loads the new version from the server', async ({ page }) => {
+    await uploadCv(page)
+    const career = await openForm(page)
+    await fillForm(page, ['Reading documentation and books'])
+    await submitAndExpectRoadmap(page, career.name)
+    await page.getByRole('tab', { name: 'Adaptive Roadmap', exact: true }).click()
+    await expect(page.getByText('Loading your lessons…')).toHaveCount(0, { timeout: ANALYSIS_TIMEOUT })
+    await page.locator('details.c4r-step').evaluateAll(steps => steps.forEach(step => { step.open = true }))
+    const openLesson = page.getByRole('button', { name: 'Open lesson' })
+    if (await openLesson.count() === 0) {
+      const reason = `No curated lesson is open in the roadmap Component 03 decided for this CV (${career.name}); ` +
+        'the reopen flow could not be reached, so this test was skipped (not passed).'
+      console.log(`SKIPPED: ${reason}`)
+      test.skip(true, reason)
+    }
+    const first = page.waitForResponse(r => r.url().includes('/activity?') && r.request().method() === 'GET')
+    await openLesson.first().click()
+    const before = await (await first).json()
+    expect(before.sections.map(s => s.kind)).not.toContain('focus')
+
+    // Submit the quiz with nothing answered: 0% -> re-teach.
+    const attempt = page.waitForResponse(r => r.url().includes('/attempts') && r.request().method() === 'POST')
+    await page.getByRole('button', { name: 'Submit quiz' }).click()
+    const result = await (await attempt).json()
+    expect(result.decision.case).toBe('reteach')
+    expect(result.decision.next_mode).toBe('foundation')
+    await expect(page.getByRole('heading', { name: 'Let’s learn this again, step by step' })).toBeVisible()
+
+    const again = page.waitForResponse(r => r.url().includes('/activity?') && r.request().method() === 'GET')
+    await page.getByRole('button', { name: 'Open this lesson again' }).click()
+    const after = await (await again).json()                       // a new request: the lesson is not redrawn
+    expect(new URL((await again).url()).searchParams.has('mode')).toBe(false)
+    expect(after.topic_id).toBe(before.topic_id)
+    expect(after.mode).toBe('foundation')
+    expect(after.sections.map(s => s.kind).slice(0, 2)).toEqual(['objective', 'focus'])
+    await expect(page.locator('.c4l-part-focus')).toBeVisible()
+    await expect(page.locator('.c4r-tag').filter({ hasText: /^Step-by-step version/ })).toBeVisible()
   })
 })

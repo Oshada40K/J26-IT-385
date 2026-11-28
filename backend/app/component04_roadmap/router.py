@@ -305,19 +305,20 @@ async def learning_plan(assessment_id: str, owner: Annotated[str | None, Depends
 
 
 @router.get("/learning/{assessment_id}/activity",
-            summary="Open a personalised lesson or a diagnostic (questions are sent without answers)")
-async def learning_activity(assessment_id: str, skill_id: str, owner: Annotated[str | None, Depends(_candidate)],
-                            kind: str = "lesson", topic_id: str | None = None, mode: str | None = None,
-                            scope: str | None = None):
+            summary="Open a lesson (its version and delivery are decided by the system) or a diagnostic (questions are sent without answers)")
+async def learning_activity(request: Request, assessment_id: str, skill_id: str, owner: Annotated[str | None, Depends(_candidate)],
+                            kind: str = "lesson", topic_id: str | None = None, scope: str | None = None):
+    # The lesson version is the system's decision (tutor.lesson_mode). A client that still sends "mode" gets a clear
+    # 422 instead of silently getting a different lesson from the one it asked for.
+    if "mode" in request.query_params:
+        raise HTTPException(422, "The lesson version is decided by the system; the 'mode' parameter is not accepted.")
     if kind not in ("lesson", "diagnostic"):
         raise HTTPException(400, "kind must be 'lesson' or 'diagnostic'.")
-    if mode not in (None, "standard", "foundation", "focused", "challenge"):
-        raise HTTPException(400, "Unknown lesson mode.")
     if scope not in (None, "checkpoint", "claim", "test_out"):
         raise HTTPException(400, "Unknown diagnostic scope.")
     if kind == "lesson" and not topic_id:
         raise HTTPException(400, "topic_id is required for a lesson.")
-    return await _learning("open_activity", assessment_id, owner, skill_id, topic_id, kind, mode, scope)
+    return await _learning("open_activity", assessment_id, owner, skill_id, topic_id, kind, scope)
 
 
 @router.post("/learning/{assessment_id}/attempts",

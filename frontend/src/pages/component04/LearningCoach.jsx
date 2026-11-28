@@ -219,8 +219,10 @@ function Section({ section, rubric, onRubric, onExercise }) {
     {section.text && <p>{section.text}</p>}
     {section.items?.length > 0 && <><p className="c4l-sub">Step by step</p><ol>{section.items.map(item => <li key={item}>{item}</li>)}</ol></>}
   </details>
-  return <section className={`c4l-part c4l-part-${section.kind}`}>
-    {title}
+  // Folded parts (fast-track version) stay in the lesson: the student opens them when needed. Nothing is deleted.
+  const Part = section.collapsed ? 'details' : 'section'
+  return <Part className={`c4l-part c4l-part-${section.kind}`}>
+    {section.collapsed ? <summary>{title}<small className="muted"> (folded in the fast-track version)</small></summary> : title}
     {section.text && !['watch_first', 'read_more'].includes(section.kind) && <p>{section.text}</p>}
     {['watch_first', 'read_more'].includes(section.kind) && <ResourceCard resource={section.resource} text={section.text} />}
     {section.kind === 'video' && <VideoPlayer video={section.video} note={section.note} />}
@@ -242,7 +244,7 @@ function Section({ section, rubric, onRubric, onExercise }) {
       </fieldset>
       <p className="muted">{section.note}</p>
     </>}
-  </section>
+  </Part>
 }
 
 // ------------------------------------------------------------------ questions
@@ -322,6 +324,7 @@ export function Activity({ assessmentId, request, onDone, onClose }) {
   const [state, setState] = useState({ loading: true, error: '', activity: null, result: null, busy: false })
   const [rubric, setRubric] = useState([])
   const [practicalNote, setPracticalNote] = useState('')
+  const [reload, setReload] = useState(0)        // "Open this lesson again" asks the server for a fresh lesson
 
   useEffect(() => {
     let active = true
@@ -332,7 +335,7 @@ export function Activity({ assessmentId, request, onDone, onClose }) {
       .then(activity => { if (active) setState(s => ({ ...s, loading: false, activity })) })
       .catch(error => { if (active) setState(s => ({ ...s, loading: false, error: error.message })) })
     return () => { active = false }
-  }, [assessmentId, request])
+  }, [assessmentId, request, reload])
 
   async function submit(kind, answers) {
     const { activity } = state
@@ -382,7 +385,7 @@ export function Activity({ assessmentId, request, onDone, onClose }) {
     </div>}
 
     {result ? <Feedback result={result} onContinue={onClose}
-      onRetry={isLesson && result.decision.case !== 'advance' ? () => setState(s => ({ ...s, result: null })) : null} />
+      onRetry={isLesson && result.decision.case !== 'advance' ? () => setReload(n => n + 1) : null} />
       : <>
         {isLesson && <div className="c4l-lesson">
           {activity.sections.filter(x => x.kind !== 'next').map(section => <Section key={section.kind + section.title} section={section} rubric={rubric}
