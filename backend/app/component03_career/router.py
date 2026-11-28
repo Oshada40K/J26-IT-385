@@ -5,14 +5,17 @@ different part of it, so the results are always consistent with each other:
   GET /api/career/best-job     -> the best job title
   GET /api/career/top-jobs     -> exactly 5 ranked jobs with 0-100 match scores
   GET /api/career/explanation  -> why the best job was chosen (SHAP + plain language)
+  GET /api/career/contrast   -> "Why not X?": the best job compared with any chosen occupation
+  GET /api/career/occupations -> every eligible occupation (code + title) for the job picker
   GET /api/career/insights     -> what-if actions, confidence-aware score ranges, explanation stability
 Pass ?candidate_id=... with the user's login token to use their real CV profile.
 """
 from fastapi import APIRouter, Query, Request
 
-from . import service
+from . import contrast, service
 from .explanation_text import explanation_details
-from .schemas import BestJobResponse, ErrorResponse, ExplanationResponse, InsightsResponse, TopJobsResponse
+from .schemas import (BestJobResponse, ContrastResponse, ErrorResponse, ExplanationResponse, InsightsResponse,
+                      OccupationsResponse, TopJobsResponse)
 
 router = APIRouter(prefix="/api/career", tags=["Explainable Career Recommendation"])
 ERRORS = {502: {"model": ErrorResponse, "description": "Invalid or unavailable upstream profile"},
@@ -64,3 +67,23 @@ async def insights(request: Request, candidate_id: str | None = Query(default=No
             "explanation_stability": result["explanation_stability"],
             "insight_meaning": ("Derived by re-scoring the unchanged prototype matcher; all numbers describe the "
                                 "model's behaviour, not validated career outcomes.")}
+
+
+@router.get("/occupations", response_model=OccupationsResponse,
+            summary="List every eligible occupation (O*NET-SOC code and title) for the job picker")
+def occupations():
+    items = contrast.occupations()
+    return {"count": len(items), "occupations": items}
+
+@router.get("/contrast", response_model=ContrastResponse,
+            responses={**ERRORS, 404: {"model": ErrorResponse, "description": "Unknown occupation code"},
+                       409: {"model": ErrorResponse, "description": "The chosen job is already the best match"}},
+            summary='"Why not X?": why the best job outranks a chosen occupation, and what would flip it',
+            description=("Exact SHAP difference between the best job and the chosen job on the same saved model (the "
+                         "per-factor differences add up to the score gap), the skills each job uses, and the single "
+                         "skill changes / short path that would make the chosen job rank above the best match."))
+async def contrast_job(request: Request, job: str = Query(min_length=1, description="O*NET-SOC code, e.g. 15-2051.00"),
+                       candidate_id: str | None = Query(default=None, min_length=1)):
+    result = await service.recommend_with_contrast(request, candidate_id, job)
+    fields = ["candidate_id", "onet_version", "model_type", "score_meaning", "eligible_occupations"]
+    return {**{key: result[key] for key in fields}, **result["contrast"]}

@@ -19,7 +19,7 @@ from fastapi import HTTPException, Request
 from pydantic import ValidationError
 from starlette.concurrency import run_in_threadpool
 
-from . import insights
+from . import contrast, insights
 from .job_matching_training_output import inference
 from .schemas import SoftProfile
 from .profile_adapter import adapt_technical_profile, assessment_confidence
@@ -87,6 +87,16 @@ def _predict_with_insights(soft_input, technical_input, confidence_by_name):
     return {**result, **extra}
 
 
+def _predict_with_contrast(soft_input, technical_input, target_code):
+    # Same recommendation as the core APIs, plus the "Why not X?" comparison with one chosen job.
+    result = _predict(soft_input, technical_input)
+    if result["best_job"]["onet_soc_code"] == target_code:
+        raise HTTPException(409, f"{result['best_job']['job_title']} is already your best match")
+    with _inference_lock:
+        extra = contrast.compute_contrast(soft_input, technical_input, result, target_code)
+    return {**result, "contrast": extra}
+
+
 # Main entry point used by all three career APIs:
 # 1. Pick the profile URLs (real candidate if candidate_id is given, else sample data).
 # 2. Fetch Component 1 and Component 2 profiles IN PARALLEL, forwarding the user's login token.
@@ -99,6 +109,13 @@ async def recommend(request: Request, candidate_id: str | None = None):
 # The insights API: identical inputs and recommendation, plus what-if, uncertainty and stability.
 async def recommend_with_insights(request: Request, candidate_id: str | None = None):
     return await _run(request, candidate_id, _predict_with_insights)
+
+
+# "Why not X?": the best match compared with any occupation (by O*NET-SOC code).
+async def recommend_with_contrast(request: Request, candidate_id: str | None, target_code: str):
+    if contrast.job_index(target_code) is None:
+        raise HTTPException(404, f"Unknown occupation code: {target_code}")
+    return await _run(request, candidate_id, lambda soft, tech, _conf: _predict_with_contrast(soft, tech, target_code))
 
 
 async def _run(request: Request, candidate_id, predictor):
@@ -134,6 +151,8 @@ async def _run(request: Request, candidate_id, predictor):
             else:
                 raise ValueError("Upstream profiles must have matching candidate IDs")
         return await run_in_threadpool(predictor, soft_input, technical_input, confidence_by_name)
+    except HTTPException:
+        raise
     except ValidationError as exc:
         raise HTTPException(502, "Invalid upstream profile: expected a completed cv_evidence_rubric_v1 assessment (levels 1 to 5) or schema_version 1.0 profiles (levels 0 to 5), with nonempty candidate IDs and skill names") from exc
     except ValueError as exc:

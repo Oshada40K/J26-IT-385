@@ -199,5 +199,74 @@ class InsightsResponse(BaseModel):
     insight_meaning: str
 
 
+class ContrastFactor(BaseModel):
+    label: str
+    feature: str
+    best_points: float = Field(description="SHAP points this feature adds to the best job's score.")
+    target_points: float = Field(description="SHAP points this feature adds to the chosen job's score.")
+    difference: float = Field(description="best_points minus target_points; positive favours the best job.")
+    favours: Literal["best", "target"]
+    best_value: float
+    target_value: float
+
+
+class ContrastMove(BaseModel):
+    action: Literal["learn", "improve"]
+    technology: str
+    from_level: float
+    to_level: float
+    new_score: float = Field(description="Chosen job's re-scored 0-100 match after this single change.")
+    score_gain: float
+    new_rank: int = Field(ge=1)
+    rank_change: int
+    new_gap: float = Field(description="Best job's new score minus the chosen job's new score.")
+    overtakes_best: bool = Field(description="True if the chosen job now ranks above the current best match.")
+    becomes_best: bool
+
+
+class ContrastPath(BaseModel):
+    steps: list[ContrastMove]
+    overtakes_best: bool
+
+
+class ContrastSkills(BaseModel):
+    used_by_both: list[str]
+    used_only_by_target: list[str]
+    missing_in_demand_for_target: list[str]
+
+
+class ContrastResponse(BaseModel):
+    candidate_id: str
+    onet_version: str
+    model_type: str
+    score_meaning: str
+    eligible_occupations: int
+    best_job: str
+    best_code: str
+    target_job: str
+    target_code: str
+    best_score: float
+    target_score: float
+    target_rank: int = Field(ge=1)
+    score_gap: float
+    raw_gap: float
+    scores_clipped: bool
+    factors: list[ContrastFactor] = Field(description="Largest differences first; they add up to raw_gap.")
+    skills: ContrastSkills
+    moves: list[ContrastMove]
+    path: ContrastPath
+    meaning: str
+
+
+class Occupation(BaseModel):
+    code: str
+    title: str
+
+
+class OccupationsResponse(BaseModel):
+    count: int
+    occupations: list[Occupation]
+
+
 class ErrorResponse(BaseModel):
     detail: str

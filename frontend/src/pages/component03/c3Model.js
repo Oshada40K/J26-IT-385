@@ -59,3 +59,34 @@ export function gainsByTechnology(actions = []) {
   for (const action of actions) if (action.action === 'learn' && action.score_gain > 0) map[action.technology] = action
   return map
 }
+
+// ---------- "Why not X?" ----------
+const fmt = value => Math.abs(value).toFixed(2)
+
+// Plain-language summary of a contrast response, built only from its numbers.
+export function contrastSummary(c) {
+  const lead = c.factors.filter(f => f.favours === 'best')
+  const back = c.factors.filter(f => f.favours === 'target')
+  const lines = []
+  lines.push(c.score_gap === 0
+    ? `${c.best_job} and ${c.target_job} have the same displayed score; ${c.best_job} is ahead on the model's unrounded score.`
+    : `${c.best_job} scores ${fmt(c.score_gap)} pts higher than ${c.target_job} (rank #${c.target_rank}).`)
+  if (lead[0]) lines.push(`The biggest reason: ${lead[0].label} gives ${c.best_job} ${fmt(lead[0].difference)} pts more.`)
+  if (back[0]) lines.push(`${c.target_job} is ahead on ${back[0].label} (+${fmt(back[0].difference)} pts), but not by enough.`)
+  return lines
+}
+
+// Bar width (0–1) of each factor relative to the largest difference.
+export function contrastWidths(factors) {
+  const max = Math.max(...factors.map(f => Math.abs(f.difference)), 0.01)
+  return factors.map(f => Math.abs(f.difference) / max)
+}
+
+// Occupation search: titles that start with the query first, then ones that contain it.
+export function searchOccupations(list, query, exclude = [], limit = 8) {
+  const q = query.trim().toLowerCase()
+  if (q.length < 2) return []
+  const skip = new Set(exclude)
+  const hits = list.filter(o => !skip.has(o.code) && o.title.toLowerCase().includes(q))
+  return hits.sort((a, b) => Number(!a.title.toLowerCase().startsWith(q)) - Number(!b.title.toLowerCase().startsWith(q)) || a.title.localeCompare(b.title)).slice(0, limit)
+}

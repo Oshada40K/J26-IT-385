@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { confidenceShares, gainsByTechnology, gapToTop, isNarrow, isTechnicalFactor, rangeLabel, reasonMatches, zoomAxis } from './c3Model.js'
+import { confidenceShares, contrastSummary, contrastWidths, searchOccupations, gainsByTechnology, gapToTop, isNarrow, isTechnicalFactor, rangeLabel, reasonMatches, zoomAxis } from './c3Model.js'
 
 const REASONS = [
   'The main reason for this match: how many of your technical skills this job actually uses.',
@@ -41,4 +41,21 @@ test('confidence shares and what-if gains', () => {
   assert.deepEqual(confidenceShares({}), [])
   const gains = gainsByTechnology([{ action: 'learn', technology: 'Jenkins CI', score_gain: 1.16 }, { action: 'improve', technology: 'Python', score_gain: 0.4 }, { action: 'learn', technology: 'C#', score_gain: 0 }])
   assert.deepEqual(Object.keys(gains), ['Jenkins CI'])
+})
+
+test('why-not summary and widths come from the contrast numbers', () => {
+  const c = { best_job: 'Software Developers', target_job: 'Data Scientists', target_rank: 7, score_gap: 3.1,
+    factors: [{ label: 'Tool category coverage', difference: 2.5, favours: 'best' }, { label: 'Mathematics', difference: -0.8, favours: 'target' }] }
+  const lines = contrastSummary(c)
+  assert.match(lines[0], /3\.10 pts higher than Data Scientists \(rank #7\)/)
+  assert.match(lines[1], /Tool category coverage gives Software Developers 2\.50 pts more/)
+  assert.match(lines[2], /Data Scientists is ahead on Mathematics \(\+0\.80 pts\)/)
+  assert.deepEqual(contrastWidths(c.factors), [1, 0.32])
+})
+
+test('occupation search ranks prefix matches first and skips excluded codes', () => {
+  const list = [{ code: '1', title: 'Web Developers' }, { code: '2', title: 'Data Scientists' }, { code: '3', title: 'Database Architects' }, { code: '4', title: 'Big Data Engineers' }]
+  assert.deepEqual(searchOccupations(list, 'data').map(o => o.code), ['2', '3', '4'])
+  assert.deepEqual(searchOccupations(list, 'data', ['3']).map(o => o.code), ['2', '4'])
+  assert.deepEqual(searchOccupations(list, 'd'), [])
 })

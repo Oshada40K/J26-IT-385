@@ -29,14 +29,27 @@ export function getCareerResult(key, baseUrl, session) {
   return fetchCareer(ENDPOINTS[key], baseUrl, session)
 }
 
-async function fetchCareer(path, baseUrl, session) {
-  const query = session?.candidate_id && session?.access_token
-    ? `?${new URLSearchParams({ candidate_id: session.candidate_id })}` : ''
-  const headers = query ? { Authorization: `Bearer ${session.access_token}` } : {}
+// "Why not X?": the best match compared with any occupation (O*NET-SOC code).
+export function getCareerContrast(baseUrl, session, code) {
+  return fetchCareer('/api/career/contrast', baseUrl, session, { job: code })
+}
+
+// Every eligible occupation ({ code, title }) for the "Why not X?" picker. Not candidate-specific.
+export async function getOccupations(baseUrl) {
+  const response = await fetch(`${baseUrl}/api/career/occupations`)
+  if (!response.ok) throw new Error(`API error ${response.status}: ${await response.text()}`)
+  return (await response.json()).occupations
+}
+
+async function fetchCareer(path, baseUrl, session, extra = {}) {
+  const live = Boolean(session?.candidate_id && session?.access_token)
+  const params = new URLSearchParams({ ...extra, ...(live ? { candidate_id: session.candidate_id } : {}) }).toString()
+  const query = params ? `?${params}` : ''
+  const headers = live ? { Authorization: `Bearer ${session.access_token}` } : {}
   const response = await fetch(`${baseUrl}${path}${query}`, { headers })
   if (!response.ok) throw new Error(`API error ${response.status}: ${await response.text()}`)
   const data = await response.json()
-  if (query && data.candidate_id !== session.candidate_id) {
+  if (live && data.candidate_id !== session.candidate_id) {
     if (data.candidate_id === 'sample_candidate_001') {
       throw new Error(`The backend at ${baseUrl} returned a sample recommendation instead of your CV result. Deploy the updated Component 3 backend with candidate_id support, then reload recommendations.`)
     }
