@@ -130,7 +130,7 @@ export default function HeroUpload() {
     <div ref={card} className="upload-inner">
       <div className="upload-head">
         <span className="upload-head-icon" aria-hidden="true"><Icon name="document" size={20} /></span>
-        <div><h2 id="cv-title">Your journey, in one document.</h2><p>We read the skill evidence in your CV, then match it to careers.</p></div>
+        <div><h2 id="cv-title">Start with your CV</h2><p>We read the skills, job titles and knowledge in your CV, then match them to about 900 careers. It takes under a minute.</p></div>
       </div>
       <AnimatePresence mode="wait" initial={false}>
         {phase === 'idle' && <m.div key="drop" variants={swapVariants} initial="initial" animate="enter" exit="exit">

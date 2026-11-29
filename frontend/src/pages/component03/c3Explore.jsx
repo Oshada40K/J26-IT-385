@@ -63,7 +63,7 @@ export function NarrativeSection() {
 // ---------- Explore tabs ----------
 const TABS = [['sandbox', 'Skill sandbox'], ['map', 'Career map'], ['effort', 'Effort plan'], ['interests', 'Interest fit'], ['knowledge', 'Knowledge fit']]
 
-export function ExploreSection({ bestTitle, skillsToLearn, experienceMode = false, detectedAreas = [] }) {
+export function ExploreSection({ bestTitle, skillsToLearn, experienceMode = false, detectedAreas = [], ownPersonality = false }) {
   // Sandbox and effort need software tools from the CV; hidden when the CV was matched from experience.
   const tabs = experienceMode ? TABS.filter(([key]) => key !== 'sandbox' && key !== 'effort') : TABS
   const [saved, setTab] = useState(() => recall('careernova-c3-explore', experienceMode ? 'knowledge' : 'sandbox'))
@@ -81,7 +81,7 @@ export function ExploreSection({ bestTitle, skillsToLearn, experienceMode = fals
       {tab === 'sandbox' && <Sandbox skillsToLearn={skillsToLearn} />}
       {tab === 'map' && <CareerMap bestTitle={bestTitle} />}
       {tab === 'effort' && <Effort />}
-      {tab === 'interests' && <Interests />}
+      {tab === 'interests' && <Interests ownPersonality={ownPersonality} />}
       {tab === 'knowledge' && <Knowledge detected={detectedAreas} />}
     </div>
   </Section>
@@ -189,36 +189,46 @@ function Effort() {
 
 const TRAIT_NAMES = { OPN: 'Openness', CON: 'Conscientiousness', EXT: 'Extraversion', AGR: 'Agreeableness', NEU: 'Neuroticism' }
 
-function Interests() {
+const NEUTRAL = { OPN: 0.5, CON: 0.5, EXT: 0.5, AGR: 0.5, NEU: 0.5 }
+const isNeutral = traits => Boolean(traits) && Object.keys(NEUTRAL).every(code => Math.abs(traits[code] - 0.5) < 1e-9)
+
+function Interests({ ownPersonality }) {
+  // Where the traits come from: the saved Personality analysis (server), answers in this browser, or sliders.
+  const [source, setSource] = useState(ownPersonality ? 'saved' : 'loading')
   const [traits, setTraits] = useState(null)
-  const [source, setSource] = useState('loading')
   useEffect(() => {
+    if (ownPersonality) { setSource('saved'); return }
     personalityTraits(API_BASE_URL).then(found => {
-      if (found) { setTraits(found); setSource('component02') }
-      else { setTraits(recall('careernova-c3-traits', { OPN: 0.5, CON: 0.5, EXT: 0.5, AGR: 0.5, NEU: 0.5 })); setSource('manual') }
-    }).catch(() => { setTraits({ OPN: 0.5, CON: 0.5, EXT: 0.5, AGR: 0.5, NEU: 0.5 }); setSource('manual') })
-  }, [])
+      if (found) { setTraits(found); setSource('browser') }
+      else { setTraits(recall('careernova-c3-traits', NEUTRAL)); setSource('manual') }
+    }).catch(() => { setTraits(recall('careernova-c3-traits', NEUTRAL)); setSource('manual') })
+  }, [ownPersonality])
   const [debounced, setDebounced] = useState(null)
   useEffect(() => { const t = setTimeout(() => setDebounced(traits), 400); return () => clearTimeout(t) }, [traits])
-  const state = useLoad(() => getInterestFit(API_BASE_URL, session(), debounced), [JSON.stringify(debounced)], Boolean(debounced))
+  // Neutral sliders carry no information, so nothing is requested until one is moved.
+  const request = source === 'saved' ? 'saved' : debounced && !isNeutral(debounced) ? JSON.stringify(debounced) : null
+  const state = useLoad(() => getInterestFit(API_BASE_URL, session(), source === 'saved' ? null : debounced), [request], Boolean(request))
   const d = state.data
   return <div className="c3-interests">
-    {source === 'component02'
-      ? <p className="c3-note">Using your Big Five results from Personality analysis (Component 02).</p>
-      : source === 'manual' && <p className="c3-note">No Personality analysis results in this browser tab, so set your traits yourself (a self-estimate), or complete Personality analysis first.</p>}
+    <p className="c3-note">Interest fit shows which kinds of work you may enjoy, using your personality. It is a separate measure from the skills score above.</p>
+    {source === 'saved' && <p className="c3-note"><strong>Using your Personality analysis results.</strong></p>}
+    {source === 'browser' && <p className="c3-note"><strong>Using your Personality analysis answers from this browser.</strong></p>}
+    {source === 'manual' && <p className="c3-note">You have not completed Personality analysis for this CV. Move the sliders to describe yourself (a quick self-estimate), or complete Personality analysis for a measured result.</p>}
     {traits && source === 'manual' && <ul className="c3-sliders">{Object.keys(TRAIT_NAMES).map(code => <li key={code}>
       <label htmlFor={`tr-${code}`}>{TRAIT_NAMES[code]}</label>
       <input id={`tr-${code}`} type="range" min="0" max="1" step="0.05" value={traits[code]}
         onChange={e => { const next = { ...traits, [code]: Number(e.target.value) }; setTraits(next); remember('careernova-c3-traits', next) }} />
       <output>{Math.round(traits[code] * 100)}%</output></li>)}</ul>}
+    {source === 'manual' && isNeutral(traits) && <p className="c3-note">Move at least one slider to see your interest fit.</p>}
     <Status state={state} label="Matching interests…" />
     {d && <>
-      <div className="c3-holland"><span className="c3-versus-tag">Estimated interest code</span><strong>{d.holland_code}</strong>
+      <div className="c3-holland"><span className="c3-versus-tag">Your interest type (estimated)</span><strong>{d.holland_code}</strong>
         <span className="c3-riasec">{d.riasec.map((name, i) => <Tip key={name} text={`${name}: ${d.estimated_profile[i].toFixed(2)}`}>
           <i style={{ '--h': Math.max(0.06, (d.estimated_profile[i] + 0.5)) }} /><small>{name[0]}</small></Tip>)}</span></div>
+      <p className="c3-note">The three letters are your strongest interest types: R Realistic (hands-on), I Investigative (analysing), A Artistic (creating), S Social (helping), E Enterprising (leading), C Conventional (organising).</p>
       <FitTable title="Your recommended careers" rows={d.recommended} fitLabel="Interest fit" />
-      <FitTable title="Careers that best match your estimated interests" rows={d.best_interest_fit} fitLabel="Interest fit" />
-      <p className="c3-note">{d.meaning} {d.source} Check the correlation values against the paper before citing them.</p>
+      <FitTable title="Careers that best match your interests" rows={d.best_interest_fit} fitLabel="Interest fit" />
+      <p className="c3-note">{d.meaning} {d.source}</p>
     </>}
   </div>
 }

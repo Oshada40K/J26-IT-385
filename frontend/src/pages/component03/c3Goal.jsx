@@ -6,8 +6,8 @@ import { Spinner } from '../../components/loading/index.js'
 import { API_BASE_URL } from '../../api/client.js'
 import { savedSession } from '../component01/skillApi.js'
 import { describeCareerError, getCareerGoal, getExplanationQuality } from './careerApi.js'
-import { goalSummary, linePath } from './c3Model.js'
-import { Count, Section, Tip, useSeen } from './c3Ui.jsx'
+import { goalSeries, goalSummary, linePath } from './c3Model.js'
+import { Count, Section, Tip, useSeen, useWidth } from './c3Ui.jsx'
 import { OccupationSearch, useOccupations } from './c3WhyNot.jsx'
 
 const goalCache = new Map()
@@ -96,6 +96,7 @@ function GoalPlan({ g, total, dim }) {
       </div>
     </div>
     <p className="c3-goal-summary">{g.note || goalSummary(g)}</p>
+    {g.steps.length > 0 && <GoalChart g={g} seen={seen} />}
     {g.steps.length > 0 && <ol className="c3-goal-steps">
       {g.steps.map((step, index) => <li key={`${step.technology}-${index}`} style={{ '--i': index }} className={step.reaches_rank_1 ? 'is-top' : ''}>
         <span className="c3-goal-dot">{step.reaches_rank_1 ? <Icon name="check" size={14} /> : index + 1}</span>
@@ -114,6 +115,34 @@ function GoalPlan({ g, total, dim }) {
   </div>
 }
 
+// Closing the gap: the dream career's score (solid) and the score of the career ranked #1
+// (dashed) today and after each step. The dream career reaches #1 where the lines meet.
+function GoalChart({ g, seen }) {
+  const points = goalSeries(g)
+  const [box, W] = useWidth()
+  const H = 230, L = 44, R = 26, T = 24, B = 40, pw = W - L - R, ph = H - T - B
+  const values = points.flatMap(p => [p.score, p.leader])
+  const lo = Math.max(0, Math.floor(Math.min(...values) - 2)), hi = Math.ceil(Math.max(...values) + 2)
+  const x = i => L + (i / (points.length - 1)) * pw
+  const y = v => T + (1 - (v - lo) / Math.max(hi - lo, 1)) * ph
+  const line = key => points.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p[key]).toFixed(1)}`).join(' ')
+  return <figure className={`c3-gc ${seen ? 'is-in' : ''}`}>
+    <figcaption><strong>Closing the gap</strong><span>Your dream career's score after each step, against the career ranked #1</span></figcaption>
+    <div ref={box} className="c3-chart-box"><svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={points.map((p, i) => `${i ? `Step ${i}` : 'Today'}: ${p.score.toFixed(1)} points, rank ${p.rank}`).join('; ')}>
+      {[lo, (lo + hi) / 2, hi].map(v => <g key={v}><line x1={L} x2={L + pw} y1={y(v)} y2={y(v)} className="c3-gc-grid" />
+        <text x={L - 8} y={y(v) + 4} textAnchor="end" className="c3-fd-tick">{Math.round(v)}</text></g>)}
+      <path d={line('leader')} className="c3-gc-line leader" pathLength="1" />
+      <path d={line('score')} className="c3-gc-line goal" pathLength="1" />
+      {points.map((p, i) => <g key={i} className="c3-gc-dot" style={{ '--i': i }}>
+        <circle cx={x(i)} cy={y(p.score)} r={p.rank === 1 ? 7 : 5} className={p.rank === 1 ? 'top' : ''} />
+        <text x={x(i)} y={p.score < p.leader ? y(p.score) + 20 : y(p.score) - 12} textAnchor="middle" className="c3-gc-rank">#{p.rank}</text>
+        <text x={x(i)} y={T + ph + 22} textAnchor={i === 0 ? 'start' : i === points.length - 1 ? 'end' : 'middle'} className="c3-fd-tick">{i ? `Step ${i}` : 'Today'}</text>
+      </g>)}
+    </svg></div>
+    <p className="c3-fd-key" aria-hidden="true"><span><i className="c3-gc-key goal" />{g.target_job}</span><span><i className="c3-gc-key leader" />Career ranked #1</span><span>#number = rank among all careers</span></p>
+  </figure>
+}
+
 // ---------- Explanation quality ----------
 let qualityCache = null
 export function QualitySection({ candidateId }) {
@@ -130,7 +159,7 @@ export function QualitySection({ candidateId }) {
   return <Section id="c3-quality" className="c3-card c3-full c3-quality">
     <div ref={ref}>
       <h3>How trustworthy is this explanation?</h3>
-      <p className="c3-card-sub">Four checks run on the SHAP explanation of {q ? q.job : 'your best match'} with the same model</p>
+      <p className="c3-card-sub">Four automatic checks that the reasons shown for {q ? q.job : 'your best match'} really match how the score was calculated. Hover a tile for details.</p>
       {state.loading && <p className="c3-whynot-loading"><Spinner /> Testing the explanation…</p>}
       {state.error && <p className="c3-note" role="alert">Quality checks unavailable: {state.error}</p>}
       {q && <QualityBody q={q} d={state.data} />}
@@ -141,13 +170,13 @@ export function QualitySection({ candidateId }) {
 function QualityBody({ q, d }) {
   const [ref, seen] = useSeen(0.25)
   const tiles = [
-    { label: 'Exact', value: q.additivity_error < 0.001 ? 'Yes' : q.additivity_error.toFixed(3), sub: `error ${q.additivity_error.toExponential(1)} pts`,
+    { label: 'Adds up exactly', value: q.additivity_error < 0.001 ? 'Yes' : q.additivity_error.toFixed(3), sub: 'the points add up to the score',
       tip: 'Baseline plus all SHAP points equals the model score. Measured, not assumed.' },
-    { label: 'Compact', value: `${q.features_for_80} of ${q.features}`, sub: 'factors explain 80%',
+    { label: 'Short and clear', value: `${q.features_for_80} of ${q.features}`, sub: 'reasons explain 80% of the score',
       tip: `The top 3 factors carry ${Math.round(q.top3_share * 100)}% of the explanation, so a short list is enough.` },
-    { label: 'Faithful', value: `${(q.deletion_drop_shap / Math.max(q.deletion_drop_random, 0.01)).toFixed(1)}×`, sub: 'faster drop than random',
+    { label: 'Shows the real reasons', value: `${(q.deletion_drop_shap / Math.max(q.deletion_drop_random, 0.01)).toFixed(1)}×`, sub: 'bigger effect than random reasons',
       tip: `Removing the factors SHAP ranks highest drops the score by ${q.deletion_drop_shap.toFixed(1)} pts on average over ${d.deletion_k} removals; random removals drop it ${q.deletion_drop_random.toFixed(1)} pts. Beats ${Math.round(q.deletion_win_rate * 100)}% of ${d.random_orders} random orders.` },
-    { label: 'Agrees with ablation', value: q.ablation_spearman.toFixed(2), sub: 'Spearman ρ (1 = perfect)',
+    { label: 'Passes the removal test', value: q.ablation_spearman.toFixed(2), sub: 'agreement, 1 = perfect',
       tip: 'Rank agreement between SHAP points and the score change when one factor alone is removed.' },
   ]
   const all = [...q.deletion_curve_shap, ...q.deletion_curve_random]

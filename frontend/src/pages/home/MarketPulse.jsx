@@ -76,6 +76,7 @@ export default function MarketPulse() {
         <div>
           <p className="mp-eyebrow"><Icon name="pulse" size={14} />CAREER MARKET PULSE</p>
           <h2 id="market-pulse-title">The job market, as it stands today.</h2>
+          <p className="mp-intro">Live numbers from public job boards: which tech careers are hiring, what they pay and which skills employers ask for. Use it to check demand for the careers you are considering. Choose a market on the right.</p>
         </div>
         <Segmented dark label="Market" value={market} onChange={setMarket} className="mp-markets"
           options={MARKETS.map(item => ({ value: item.key, label: item.label, extra: counts[item.key] != null ? formatCompact(counts[item.key]) : null }))} />
