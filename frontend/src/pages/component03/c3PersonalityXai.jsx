@@ -34,6 +34,11 @@ export function PersonalityXaiSection({ ownPersonality, skipped }) {
           <p className="c3-card-sub">How many points your five personality traits added to each career score. Two explanation methods (SHAP and LIME) are shown side by side; when they agree, you can trust the result more.</p></div>
         <span className="c3-whynot-badge"><Icon name="personality" size={14} /> SHAP + LIME</span>
       </div>
+      {!ownPersonality && <div className="c3-pxai-teaser" aria-hidden="true">
+        {Object.entries({ OPN: 'Openness', CON: 'Conscientiousness', EXT: 'Extraversion', AGR: 'Agreeableness', NEU: 'Neuroticism' }).map(([code, name]) =>
+          <div key={code}><span><i style={{ background: COLORS[code] }} />{name}</span><span className="c3-pxai-teaser-track"><em>?</em></span></div>)}
+        <p>Your five traits and the points they add will appear here</p>
+      </div>}
       {!ownPersonality && <div className="c3-goal-empty"><span className="c3-goal-flag"><Icon name="personality" size={22} /></span>
         <p>{skipped ? 'You skipped Personality analysis, so your matches use your CV only.' : 'These matches use a sample personality profile.'}{' '}
           <Link to="/component02" state={{ fromCv: true }} className="c3-market-link">Complete Personality analysis <Icon name="arrow" size={13} /></Link> to see how your own traits shape each career.</p></div>}

@@ -1,9 +1,7 @@
-// Plain-language help for the Career prediction page: a "How to read this page" guide with a
-// short glossary, and numbered chapter headings that group the sections into five simple steps.
-import { useState } from 'react'
+// Page structure for Career prediction: numbered chapter headings that group the sections into
+// five simple steps, and the screen shown before a CV is uploaded.
+import { Link } from 'react-router-dom'
 import Icon from '../../components/Icon.jsx'
-
-const GUIDE_KEY = 'careernova-c3-guide'
 
 // The five chapters of the page (ids are used by the chapter menu).
 export const CHAPTERS = [
@@ -19,46 +17,30 @@ export const CHAPTERS = [
     text: 'How stable your ranking is, automatic checks on the explanation, and how everything is calculated.' },
 ]
 
-const STEPS = [
-  { icon: 'career', title: 'See your best match', text: 'At the top: the career that fits your CV best, with a match score out of 100.' },
-  { icon: 'spark', title: 'Read why', text: 'Green bars raised your score, red bars lowered it. Hover or tap anything with a dotted underline for help.' },
-  { icon: 'grid', title: 'Compare and explore', text: 'Check your top 5, compare any career with your #1, and see real job demand and salaries.' },
-  { icon: 'roadmap', title: 'Plan', text: 'Pick a dream career or a skill to learn and see how your score and rank would change.' },
+// Shown on Career prediction before a CV is uploaded: no results are shown as if they were yours.
+const PREVIEW = [
+  { icon: 'career', title: 'Your best career', text: 'A match score out of 100' },
+  { icon: 'grid', title: 'Your top 5', text: 'Compared side by side' },
+  { icon: 'spark', title: 'Why, in charts', text: 'What raised or lowered each score' },
+  { icon: 'roadmap', title: 'What to learn next', text: 'Skills that raise your score most' },
 ]
 
-const TERMS = [
-  ['Match score', 'How well your skills fit a career, from 0 to 100. It compares you with about 900 careers; it is not a chance of getting hired.'],
-  ['Factor points (SHAP)', 'SHAP is a standard method that splits a score into points per reason, so you can see exactly what raised or lowered it.'],
-  ['LIME', 'A second explanation method. When SHAP and LIME agree, you can trust the explanation more.'],
-  ['O*NET', 'The official U.S. occupation database (version 30.0). It lists the tools, skills and knowledge each career needs.'],
-  ['Confidence range', 'The score range you could get if your CV skill levels were slightly different. A narrow range means a stable result.'],
-  ['What-if', 'A re-calculation with one change, for example "learn Docker", to show how your score and rank would move.'],
-]
-
-export function ReadingGuide() {
-  const [open, setOpen] = useState(() => { try { return localStorage.getItem(GUIDE_KEY) !== 'closed' } catch { return true } })
-  function toggle() {
-    setOpen(value => {
-      try { localStorage.setItem(GUIDE_KEY, value ? 'closed' : 'open') } catch { /* not remembered */ }
-      return !value
-    })
-  }
-  return <section className={`c3-card c3-full c3-guide ${open ? 'is-open' : ''}`} aria-labelledby="c3-guide-title">
-    <div className="c3-card-head">
-      <div><h2 id="c3-guide-title" className="c3-guide-title"><Icon name="spark" size={18} /> How to read this page</h2>
-        <p className="c3-card-sub">A two-minute guide to your results and the words used on this page.</p></div>
-      <button type="button" className="c3-whynot-more" aria-expanded={open} aria-controls="c3-guide-body" onClick={toggle}>{open ? 'Hide guide' : 'Show guide'}</button>
+export function NoCvState({ onExample }) {
+  return <section className="c3-card c3-full c3-nocv" aria-labelledby="c3-nocv-title">
+    <div className="c3-nocv-flow" aria-hidden="true">
+      <span className="c3-nocv-step"><Icon name="document" size={24} /></span><i />
+      <span className="c3-nocv-step"><Icon name="skill" size={24} /></span><i />
+      <span className="c3-nocv-step is-goal"><Icon name="career" size={24} /></span>
     </div>
-    {open && <div id="c3-guide-body" className="c3-guide-body">
-      <ol className="c3-guide-steps">{STEPS.map((step, index) => <li key={step.title} style={{ '--i': index }}>
-        <strong><span className="c3-guide-num" aria-hidden="true">{index + 1}</span>{step.title}</strong>
-        <p>{step.text}</p>
-      </li>)}</ol>
-      <details className="c3-guide-terms"><summary>Words you will see on this page</summary>
-        <dl>{TERMS.map(([term, meaning]) => <div key={term}><dt>{term}</dt><dd>{meaning}</dd></div>)}</dl>
-      </details>
-      <p className="c3-note">These results are estimates from your CV (and your personality, if you added it). Use them to explore options, not as a final decision.</p>
-    </div>}
+    <h2 id="c3-nocv-title">Upload your CV to see your career matches</h2>
+    <p>We compare the skills in your CV with about 900 careers. You get your best match, your top 5 and the reasons, shown as simple charts.</p>
+    <ul className="c3-nocv-preview">{PREVIEW.map((item, index) => <li key={item.title} style={{ '--i': index }}>
+      <span aria-hidden="true"><Icon name={item.icon} size={18} /></span><strong>{item.title}</strong><small>{item.text}</small>
+    </li>)}</ul>
+    <div className="c3-nocv-actions">
+      <Link to="/" className="button">Upload your CV <Icon name="upload" size={16} /></Link>
+      <button type="button" className="button button-secondary" onClick={onExample}>See an example first</button>
+    </div>
   </section>
 }
 

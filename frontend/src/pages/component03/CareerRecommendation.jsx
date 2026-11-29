@@ -18,7 +18,7 @@ import { PersonalityXaiSection } from './c3PersonalityXai.jsx'
 import { ExperienceBanner, ManualSkills } from './c3Manual.jsx'
 import { setPersonalityChoice } from '../home/personalityChoice.js'
 import { FeedbackButtons, FeedbackNote, FeedbackProvider, StudySection } from './c3Research.jsx'
-import { CHAPTERS, Chapter, ReadingGuide } from './c3Guide.jsx'
+import { CHAPTERS, Chapter, NoCvState } from './c3Guide.jsx'
 import { API_BASE_URL } from '../../api/client.js'
 import { savedSession } from '../component01/skillApi.js'
 import { ENDPOINTS, NO_SKILLS_CODE, describeCareerError, getCareerInsights, getCareerResult } from './careerApi.js'
@@ -40,6 +40,10 @@ export default function CareerRecommendation() {
   // Results passed from the CV upload, else the last results seen on this page, else nothing yet.
   const [results, setResults] = useState(() => prediction || Object.fromEntries(Object.keys(ENDPOINTS).map((key) =>
     [key, hasCached(cacheKey(key)) ? { ...emptyState, data: peek(cacheKey(key)) } : emptyState])))
+  // Before a CV is uploaded nothing is shown as if it were the student's result; an example
+  // (the sample profile) is shown only when they ask for it.
+  const noCv = !savedSession()?.candidate_id
+  const [example, setExample] = useState(false)
   const [insights, setInsights] = useState(() =>
     hasCached(cacheKey(INSIGHTS_KEY)) ? { ...emptyState, data: peek(cacheKey(INSIGHTS_KEY)) } : emptyState)
 
@@ -86,7 +90,7 @@ export default function CareerRecommendation() {
     if (prediction) {
       Object.entries(prediction).forEach(([key, r]) => { if (r.data) prime(cacheKey(key), r.data) })
       if (!Object.values(prediction).some(r => r.data?.mode === 'experience')) loadInsights()
-    } else loadAll()
+    } else if (!noCv) loadAll()
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   const best = results.bestJob.data
@@ -119,6 +123,19 @@ export default function CareerRecommendation() {
   }
   const busy = anyLoading || insights.loading
 
+  if (noCv && !example) return (
+    <div className="page accent-career c3-page">
+      <div className="c3-header">
+        <div>
+          <p className="eyebrow">CAREER PREDICTION</p>
+          <h1 className="c3-title">Find your direction. Understand why.</h1>
+          <p className="page-description">Your best career match, your top 5 careers and clear reasons for each, with ideas for what to learn next.</p>
+        </div>
+      </div>
+      <NoCvState onExample={() => { setExample(true); loadAll() }} />
+    </div>
+  )
+
   return (
     <div className={`page accent-career c3-page ${busy && metadata ? 'is-refreshing' : ''}`} aria-busy={busy}>
       <div className="c3-header">
@@ -137,14 +154,15 @@ export default function CareerRecommendation() {
         <ReloadButton className="c3-refresh" onClick={loadAll} loading={busy} loadingLabel="Analysing…" />
       </div>
 
-      <ReadingGuide />
-
       {experienceMode && <ExperienceBanner evidence={best?.evidence} sentences={why?.evidence_sentences} />}
 
       {isSample && <div className="c3-sample" role="note">
         <span className="c3-sample-icon"><Icon name="alert" size={18} /></span>
         <div><strong>You are looking at an example result.</strong><p>Upload your CV on the Home page to see careers that fit you.</p></div>
-        <Link to="/" className="c3-sample-button">Upload your CV <Icon name="arrow" size={15} /></Link>
+        <div className="c3-sample-actions">
+          <Link to="/" className="c3-sample-button">Upload your CV <Icon name="arrow" size={15} /></Link>
+          <button type="button" className="c3-sample-hide" onClick={() => setExample(false)}>Hide example</button>
+        </div>
       </div>}
 
       {noSkills && <ManualSkills candidateId={savedSession()?.candidate_id} required />}
@@ -179,7 +197,7 @@ export default function CareerRecommendation() {
         )}
         {why && (
           <>
-            <WhySection reasons={why.key_reasons} factors={why.factors} shapText={why.explanation.split(/(?<=\.)\s+/).filter(Boolean)} focus={focus} onFocus={setFocus} />
+            <WhySection reasons={why.key_reasons} factors={why.factors} score={why.match_score} shapText={why.explanation.split(/(?<=\.)\s+/).filter(Boolean)} focus={focus} onFocus={setFocus} />
             {!experienceMode && <NarrativeSection />}
             <SkillsSection matched={why.matched_technologies} toLearn={why.skills_to_learn} gains={gainsByTechnology(extra?.counterfactuals?.actions)}
               target={extra?.counterfactuals?.target || best?.best_job} highlightMatched={Boolean(focus && isTechnicalFactor(focus))} onLearn={showSkill} />

@@ -7,8 +7,8 @@ import { Spinner } from '../../components/loading/index.js'
 import { API_BASE_URL } from '../../api/client.js'
 import { savedSession } from '../component01/skillApi.js'
 import { describeCareerError, getMarketFit } from './careerApi.js'
-import { DEMAND_TEXT, money, rupees, salaryAxis } from './c3Model.js'
-import { Section, Tip, useSeen } from './c3Ui.jsx'
+import { DEMAND_TEXT, fitDemandChart, money, rupees, salaryAxis } from './c3Model.js'
+import { Section, Tip, useSeen, useWidth } from './c3Ui.jsx'
 
 const MARKET_KEY = 'careernova-c3-market'
 let cache = null
@@ -69,6 +69,7 @@ function MarketTable({ d, market, info }) {
   const maxListings = Math.max(...rows.map(r => r.m?.active_listings || 0), 1)
   const tracked = rows.filter(r => r.m).length
   return <div ref={ref} className={`c3-market-body ${seen ? 'is-in' : ''}`}>
+    <FitDemandChart d={d} market={market} label={info.label} />
     <div className="c3-market-head" aria-hidden="true">
       <span>Career</span><span>Fit (model)</span><span>Open listings</span><span>Salary range (p25–p75, median)</span>
     </div>
@@ -109,6 +110,51 @@ function MarketTable({ d, market, info }) {
       {' '}{d.meaning} <Link to="/" className="c3-market-link">Open Market Pulse <Icon name="arrow" size={13} /></Link>
     </p>
   </div>
+}
+
+const LEVEL_COLORS = { high: '#10B981', medium: '#F59E0B', low: '#94A3B8', none: '#94A3B8' }
+
+// Where each recommended career sits: how well it fits you (left to right) and how many jobs are
+// open for it (bottom to top). Numbers in the bubbles match the ranks in the list below.
+function FitDemandChart({ d, market, label }) {
+  const [ref, seen] = useSeen(0.3)
+  const [box, W] = useWidth()
+  const chart = fitDemandChart(d.jobs, market)
+  if (!chart || chart.points.length < 2) return null
+  const H = 260, L = 56, R = 18, T = 16, B = 44, pw = W - L - R, ph = H - T - B
+  const px = x => L + x * pw, py = y => T + (1 - y) * ph
+  // Careers on the same spot (same job-board family and almost the same fit) are drawn side by side.
+  const placed = []
+  for (const point of [...chart.points].sort((a, b) => a.x - b.x)) {
+    let cx = px(point.x)
+    const cy = py(point.y)
+    while (placed.some(other => Math.abs(other.cx - cx) < 30 && Math.abs(other.cy - cy) < 30)) cx += 30
+    placed.push({ ...point, cx: Math.min(cx, W - R - 14), cy })
+  }
+  const yTicks = [0, Math.round(chart.maxListings / 4), chart.maxListings].filter((v, i, all) => all.indexOf(v) === i)
+  const xTicks = [chart.axis.lo, (chart.axis.lo + chart.axis.hi) / 2, chart.axis.hi]
+  return <figure ref={ref} className={`c3-fd ${seen ? 'is-in' : ''}`}>
+    <figcaption><strong>Your top careers on one map</strong><span>Right = better fit for you · Up = more open jobs ({label}) · Best spot: top right</span></figcaption>
+    <div ref={box} className="c3-chart-box"><svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={placed.map(p => `#${p.ranking} ${p.job}: fit ${p.fit.toFixed(1)}, ${p.listings} open jobs`).join('; ')}>
+      <rect x={px(0.5)} y={T} width={pw / 2} height={ph / 2} className="c3-fd-best" rx="8" />
+      <text x={px(1) - 8} y={T + 16} textAnchor="end" className="c3-fd-zone">Good fit, many jobs</text>
+      <line x1={px(0.5)} y1={T} x2={px(0.5)} y2={T + ph} className="c3-fd-mid" />
+      <line x1={L} y1={py(0.5)} x2={L + pw} y2={py(0.5)} className="c3-fd-mid" />
+      <line x1={L} y1={T + ph} x2={L + pw} y2={T + ph} className="c3-fd-axis" />
+      <line x1={L} y1={T} x2={L} y2={T + ph} className="c3-fd-axis" />
+      {yTicks.map(v => <text key={`y${v}`} x={L - 8} y={py(Math.sqrt(v) / Math.sqrt(chart.maxListings)) + 4} textAnchor="end" className="c3-fd-tick">{v}</text>)}
+      {xTicks.map((v, i) => <text key={`x${i}`} x={px(chart.axis.position(v) / 100)} y={T + ph + 16} textAnchor="middle" className="c3-fd-tick">{v.toFixed(1)}</text>)}
+      <text x={L + pw / 2} y={H - 4} textAnchor="middle" className="c3-fd-title">Fit score (zoomed to your top careers) →</text>
+      <text x={14} y={T + ph / 2} textAnchor="middle" transform={`rotate(-90 14 ${T + ph / 2})`} className="c3-fd-title">Open jobs →</text>
+      {placed.map((p, i) => <g key={p.ranking} className="c3-fd-point" style={{ '--i': i }}>
+        <title>{`#${p.ranking} ${p.job}: fit ${p.fit.toFixed(2)}, ${p.listings} open jobs`}</title>
+        <circle cx={p.cx} cy={p.cy} r="14" fill={LEVEL_COLORS[p.level] || LEVEL_COLORS.none} />
+        <text x={p.cx} y={p.cy + 4} textAnchor="middle" className="c3-fd-num">{p.ranking}</text>
+      </g>)}
+    </svg></div>
+    <p className="c3-fd-key" aria-hidden="true"><span><i style={{ background: LEVEL_COLORS.high }} />High demand</span>
+      <span><i style={{ background: LEVEL_COLORS.medium }} />Medium demand</span><span><i style={{ background: LEVEL_COLORS.low }} />Low demand</span></p>
+  </figure>
 }
 
 function Salary({ s, axis, min, tracked, fx }) {

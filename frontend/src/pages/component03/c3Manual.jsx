@@ -77,16 +77,20 @@ export function ExperienceBanner({ evidence, sentences = [] }) {
   return <section className="c3-card c3-full c3-experience" aria-labelledby="c3-exp-title">
     <div className="c3-card-head">
       <div><h3 id="c3-exp-title">Matched from your work experience</h3>
-        <p className="c3-card-sub">Your CV names no software tools, so instead of the tools model your careers were matched from the job titles and knowledge areas found in it (O*NET 30.0). Every match below shows the CV text it came from.</p></div>
+        <p className="c3-card-sub">Your CV names no software tools, so your careers were matched from the job titles and the subjects your CV talks about (O*NET 30.0).</p></div>
       <span className="c3-whynot-badge"><Icon name="document" size={14} /> Evidence match</span>
     </div>
     <div className="c3-experience-grid">
       {titles.length > 0 && <div><h5>Job titles found</h5>
         <ul className="c3-chips">{titles.slice(0, 6).map((t, i) => <li key={t.code} className="c3-chip have" style={{ '--i': i }}>{t.title}</li>)}</ul></div>}
-      {areas.length > 0 && <div><h5>Knowledge areas found</h5>
-        <ul className="c3-chips">{areas.slice(0, 6).map((a, i) => <li key={a.area} className="c3-chip want" style={{ '--i': i }}>{a.area}</li>)}</ul></div>}
+      {areas.length > 0 && <div><h5>What your CV talks about most</h5>
+        <ul className="c3-exp-bars">{areas.slice(0, 5).map((a, i) => <li key={a.area} style={{ '--i': i }}>
+          <span className="c3-exp-area">{a.area}</span>
+          <span className="c3-exp-track" aria-hidden="true"><i style={{ '--w': a.weight / Math.max(areas[0].weight, 0.01) }} /></span>
+          <span className="sr-only">{Math.round((a.weight / Math.max(areas[0].weight, 0.01)) * 100)}% of the top area</span>
+        </li>)}</ul></div>}
     </div>
     {sentences.length > 0 && <blockquote className="c3-experience-quote">“{sentences[0]}”<small> from your CV</small></blockquote>}
-    <p className="c3-note">The what-if, skill sandbox, effort plan, confidence ranges and trust checks need software tools, so they are hidden for this CV.</p>
+    <p className="c3-note">Some tools on this page (what-if, skill sandbox, effort plan, confidence ranges, trust checks) need software tools from a CV, so they are hidden for this CV.</p>
   </section>
 }
