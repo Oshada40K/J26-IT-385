@@ -129,9 +129,10 @@ PROJECT_LEVELS = {
     "Advanced": ("Realistic capstone", "Make it realistic: add error handling, automated tests and deployment or monitoring, "
                                        "and document your design trade-offs."),
 }
-# Courses and certifications in learning_resources.csv that the C4 author reviewed as unsuitable for this skill catalogue. They are
-# removed when the analyzer loads the resources, so no part of C4 (lesson courses, "More resources", the roadmap's
-# resources) ever recommends them. Drafted with an AI assistant and reviewed by the C4 author.
+# Resources in learning_resources.csv (mostly courses and certifications) that the C4 author reviewed as unsuitable for
+# this skill catalogue. They are removed when the analyzer loads the resources, so no part of C4 (lesson courses, extra
+# reading and videos, "More resources", the roadmap's resources) ever recommends them. Drafted with an AI assistant and
+# reviewed by the C4 author.
 EXCLUDED_RESOURCES = {
     "RS00511": "not in English (Portuguese)", "RS00512": "not in English (Portuguese)", "RS00513": "not in English (Portuguese)",
     "RS00520": "not in English (Portuguese)", "RS00565": "not in English (Portuguese)", "RS00521": "not in English (French)",
@@ -146,6 +147,16 @@ EXCLUDED_RESOURCES = {
     "RS00561": "not in English (Indonesian)", "RS00562": "not in English (Indonesian)",
     "RS00563": "not in English (Indonesian)",
     "RS00564": "not in English (Spanish), and a cybersecurity certificate, not SQL",
+    # Linux (SK015), reviewed for lesson batch 2
+    "RS00602": "not in English (Spanish)", "RS00603": "not in English (Spanish)", "RS00606": "not in English (Spanish)",
+    "RS00608": "not in English (Spanish)", "RS00613": "not in English (Spanish)",
+    "RS00604": "not in English (Portuguese)", "RS00605": "not in English (Portuguese)", "RS00609": "not in English (Portuguese)",
+    "RS00610": "not in English (Indonesian)", "RS00611": "not in English (Indonesian)", "RS00612": "not in English (Ukrainian)",
+    "RS00607": "a cybersecurity certificate where Linux is only one part, not a Linux course",
+    # Networking Fundamentals (SK026): career descriptions, not lessons
+    "RS00206": "a career page about the network engineer role, not a networking lesson",
+    "RS00207": "a career article about the network engineer role, not a networking lesson",
+    "RS00208": "a career video about the network engineer role, not a networking lesson",
 }
 
 # Learner profile (see learner_profile): the system's resource-type order for each profile level. In
@@ -682,11 +693,13 @@ class C4Analyzer(C4Engine):
                                  + f"; claimed but unverified skills x {UNVERIFIED_PRIORITY_FACTOR}",
                 priority_factors=[dict(key=FACTORS[f][0], label=FACTORS[f][1], definition=FACTORS[f][2], weight=weights[f]) for f in FIVE],
                 priority_weights_source="Weights learned in the C4 training notebook (c4_config.json 'B') and used as a transparent weighted sum.",
-                resource_ranking="Resources below your starting stage for a skill are never shown. Resources at your starting stage "
-                                 "come first, then the next stage up; within a level they are ranked by your learning methods, "
-                                 "then by your learner profile, free access and rating (when available). At most two resources "
-                                 "of the same type are shown. If the dataset has nothing at or above your starting stage, the "
-                                 "practical project is recommended instead.",
+                resource_ranking="Resources below your starting stage for a skill are never shown. For a claimed but unverified "
+                                 "skill, projects and certificates that can verify it come first. Then resources at your starting "
+                                 "stage come first, then the next stage up. Within a level, each resource type gets points from "
+                                 "your learner profile (2 for its first type, 1 for its second) plus 1 if it matches one of your "
+                                 "learning methods; ties go to the profile's type order, then free access and rating (when "
+                                 "available). At most two resources of the same type are shown. If the dataset has nothing at or "
+                                 "above your starting stage, the practical project is recommended instead.",
                 roadmap_ordering="Skills are ordered so that prerequisites come first, then by your starting stage (Beginner, "
                                  "Intermediate, Advanced) and by priority. Missing prerequisites with CV proficiency below 0.5 "
                                  "are added automatically.",
@@ -700,8 +713,9 @@ class C4Analyzer(C4Engine):
                                "repeated low scores go back to the prerequisite. Fully mastered stages count as C4 evidence up to "
                                "level 3/5 (source 'C4 lessons and quizzes'), only when higher than your CV or proof, and the "
                                "roadmap and readiness are recalculated with the same method and weights.",
-                learner_profile=PROFILE_RULE + " The profile orders resource types after your own learning methods, sets "
-                                               "project difficulty and gives a pace note.",
+                learner_profile=PROFILE_RULE + " The profile sets the resource-type order (its first two types count most; "
+                                               "each of your learning methods adds one point to its type, and ties go to the "
+                                               "profile order), sets project difficulty and gives a pace note.",
                 data_sources=["O*NET 31.0 occupation requirements, Hot Technology and In Demand flags (occupation_skill_requirements.csv)",
                               "C4 skills catalogue and prerequisite graph (skills_catalog.csv, skill_prerequisites.csv)",
                               "Learning resources from roadmap.sh and the Coursera dataset on Kaggle (learning_resources.csv)",

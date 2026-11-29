@@ -707,7 +707,8 @@ class ModelLoading(unittest.TestCase):
 
 class CurriculumAndRules(unittest.TestCase):
     def test_bank_is_valid(self):
-        self.assertEqual(set(BANK), {"SK001", "SK002", "SK008", "SK009", "SK010", "SK014", "SK017", "SK004", "SK003"})
+        self.assertEqual(set(BANK), {"SK001", "SK002", "SK008", "SK009", "SK010", "SK014", "SK017", "SK004", "SK003",
+                                     "SK015", "SK026", "SK027"})
         for skill_id, topics in BANK.items():
             curriculum.validate_skill(skill_id, topics)
 
@@ -803,7 +804,7 @@ class CurriculumAndRules(unittest.TestCase):
 
     def test_every_topic_has_three_valid_exercises(self):
         topics = [t for ts in BANK.values() for t in ts]
-        self.assertEqual(len(topics), 43)
+        self.assertEqual(len(topics), 60)
         for t in topics:
             self.assertEqual(len(t["exercises"]), 3, t["id"])
             self.assertGreaterEqual(len({e["type"] for e in t["exercises"]}), 2, t["id"])
@@ -811,8 +812,8 @@ class CurriculumAndRules(unittest.TestCase):
         for skill_id, topics in BANK.items():                  # every skill practises all four types
             self.assertEqual({e["type"] for t in topics for e in t["exercises"]}, set(curriculum.EXERCISE_TYPES), skill_id)
         ids = [e["id"] for _, e in self.all_exercises()]
-        self.assertEqual(len(ids), 129)
-        self.assertEqual(len(set(ids)), 129)
+        self.assertEqual(len(ids), 180)
+        self.assertEqual(len(set(ids)), 180)
         for t, e in self.all_exercises():                       # code exercises use the topic's language
             if e["language"] in curriculum.RUNNABLE_LANGUAGES:
                 self.assertEqual(e["language"], t["example"]["language"], e["id"])
@@ -851,7 +852,7 @@ class CurriculumAndRules(unittest.TestCase):
     def test_exercise_answers_are_checked_by_running_the_code(self):
         from .exercise_runner import is_runnable, missing_tool, verify
         runnable = [e for _, e in self.all_exercises() if is_runnable(e)]
-        self.assertEqual(len(runnable), 101)
+        self.assertEqual(len(runnable), 115)                      # + 14 Linux shell exercises (batch 2)
         self.assertEqual(len([e for e in runnable if e["language"] in ("javascript", "java")]), 33)
         for e in runnable:
             with self.subTest(exercise=e["id"]):
@@ -860,7 +861,9 @@ class CurriculumAndRules(unittest.TestCase):
                     self.skipTest(f"not verified: {tool} not installed")
                 self.assertEqual(verify(e), [])
         structure_only = sorted(e["id"] for _, e in self.all_exercises() if not is_runnable(e))
-        self.assertEqual(structure_only, sorted(["pf-i1-e3"] + [f"git-{t}-e{i}" for t in ("b1", "b2", "i1", "a1") for i in (1, 2, 3)]
+        from .test_batch2_proofs import CALCULATION, STRUCTURE_ONLY   # batch 2: proven there by calculation, or structure only
+        self.assertEqual(structure_only, sorted(["pf-i1-e3"] + sorted(CALCULATION | STRUCTURE_ONLY)
+                                                + [f"git-{t}-e{i}" for t in ("b1", "b2", "i1", "a1") for i in (1, 2, 3)]
                                                 + [f"html-{t}-e{i}" for t in ("b1", "b2", "i1", "i2", "a1") for i in (1, 2, 3)]))
 
     # The runner really catches wrong answers (so a passing run means something)
@@ -912,6 +915,35 @@ class CurriculumAndRules(unittest.TestCase):
                 for e in t["exercises"]:
                     if e["language"] == "css":
                         self.assertTrue(e.get("setup", "").lstrip().startswith("<"), e["id"])
+
+    # Batch 2 (Linux, Networking, Cloud) meets the same standard; its videos are marked "author must watch" (no length
+    # until the author has watched them), and Linux exercises are run in GNU bash (shell) or proven by calculation
+    def test_batch_two_skills_meet_the_curated_standard(self):
+        for skill_id, prefix, count in (("SK015", "linux", 6), ("SK026", "net", 6), ("SK027", "cloud", 5)):
+            topics = BANK[skill_id]
+            self.assertEqual(len(topics), count, skill_id)
+            self.assertEqual({t["stage"] for t in topics}, set(tutor.STAGES), skill_id)
+            for t in topics:
+                self.assertTrue(t["id"].startswith(f"{prefix}-"), t["id"])
+                for key in curriculum.ENRICHMENT_KEYS:
+                    self.assertIn(key, t, (t["id"], key))
+                self.assertEqual(len(t["recall"]), 2, t["id"])
+                self.assertIs(t["video"]["author_must_watch"], True, t["id"])
+                self.assertEqual((len(t["quiz"]), len(t["diagnostic"]), len(t["exercises"])), (3, 2, 3), t["id"])
+                for r in t["requires"]:                           # prerequisites stay inside the skill
+                    self.assertTrue(r.startswith(f"{prefix}-"), (t["id"], r))
+        self.assertIn("net-b2", topic("SK027", "cloud-i1")["explanation"])   # the CIDR minimum is repeated, naming net-b2
+
+    # The shell runner really catches wrong Linux answers too
+    def test_exercise_runner_detects_wrong_shell_answers(self):
+        from .exercise_runner import missing_tool, verify
+        if missing_tool("shell"):
+            self.skipTest("not verified: GNU bash not installed")
+        good = {e["id"]: e for _, e in self.all_exercises()}
+        for bad in (dict(good["linux-b1-e1"], answer=1), dict(good["linux-b2-e2"], answers=["3"]),
+                    dict(good["linux-b2-e3"], fix='grep "Error" report.txt'), dict(good["linux-i1-e3"], expected_output="5"),
+                    dict(good["linux-a1-e2"], answers=["||"]), dict(good["linux-a2-e3"], fix='export PATH="$PWD/tools:"')):
+            self.assertNotEqual(verify(bad), [], bad["id"])
 
     # Every short answer in the bank is accepted in its sample form and rejected for "no idea" (what answers() sends as wrong)
     def test_every_short_answer_accepts_its_sample(self):
@@ -966,7 +998,7 @@ class DeliveryPolicy(unittest.TestCase):
     def test_every_curated_topic_has_an_author_assigned_type(self):
         topics = [t for ts in BANK.values() for t in ts]
         counts = {k: sum(t["delivery_type"] == k for t in topics) for k in delivery.DELIVERY_TYPES}
-        self.assertEqual(counts, dict(syntax=24, procedure=5, layout=3, concept=11))
+        self.assertEqual(counts, dict(syntax=26, procedure=10, layout=3, concept=21))
         self.assertEqual(topic(PF, "pf-i1")["delivery_type"], "procedure")
         self.assertEqual({t["delivery_type"] for t in BANK[GIT]}, {"procedure"})
         with self.assertRaises(curriculum.CurriculumError):
@@ -1009,7 +1041,7 @@ class DeliveryPolicy(unittest.TestCase):
                     if fit[baseline["lead"]] - fit[d["lead"]] >= 2:
                         self.fail(f"preference beat the topic: {t['id']} {prefs} {progress}")
                     checked += 1
-        self.assertEqual(checked, 43 * 2 * (2 + len(delivery.FORMATS)) * 5 * 256)
+        self.assertEqual(checked, 60 * 2 * (2 + len(delivery.FORMATS)) * 5 * 256)
 
     # The guard is what keeps the rule above true when a quiz result closes the topic gap
     def test_preference_guard(self):

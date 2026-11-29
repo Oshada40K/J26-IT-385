@@ -15,12 +15,15 @@ without "static void main" is a snippet: it runs inside Main.main, after java.ut
 java.util.stream imports, with the exercise's setup (helper classes, records, interfaces) placed before class Main.
 Uncaught exceptions are shown by their simple name (ArithmeticException); code that does not compile by "compile error".
 Drafted with an AI assistant, checked by the curriculum validator and tests, and reviewed by the C4 author (JavaScript/Java).
-bash / text / html / css exercises are not run (see curriculum.RUNNABLE_LANGUAGES); they are reported as checked by structure
-only. node and java must be installed for the JavaScript and Java checks; missing_tool() names a missing one so tests can skip.
+Shell (Linux lessons): every program runs in GNU bash in its own new temporary folder after the exercise's setup (see
+run_shell); the observed output is stdout (stripped).
+bash (Git lessons) / text / html / css exercises are not run (see curriculum.RUNNABLE_LANGUAGES); they are reported as checked
+by structure only (batch-2 text exercises with a computable answer are proven in test_batch2_proofs). node and java must be installed for the JavaScript and Java checks; missing_tool() names a missing one so tests can skip.
 """
 import base64
 import itertools
 import json
+import os
 import re
 import shutil
 import sqlite3
@@ -102,7 +105,74 @@ else { try { require(program); } catch (e) { fail(e); } }
 
 def missing_tool(language):
     """The name of a program the language's checks need but that is not installed, or None."""
+    if language == "shell":
+        return None if bash_path() else "bash (GNU bash, for example Git for Windows or Linux)"
     return next((tool for tool in TOOLS.get(language, ()) if shutil.which(tool) is None), None)
+
+
+# ---------------------------------------------------------------------------------------------- shell (Linux lessons)
+# Shell exercises run in GNU bash: Git for Windows (bash + GNU coreutils) on the C4 author's PC, real bash on Linux.
+# Git Bash is NOT a Linux machine: LC_ALL=C and LANG=C make sort, uniq and grep behave the same as on Linux, and the
+# exercises avoid output that depends on the system (full ls -l lines, dates, user names, sizes, colour). chmod has no
+# effect on NTFS under Git Bash, so permission exercises are proven by calculation (test_batch2_proofs), not here.
+# Safety: every program runs in its own new temporary folder, two levels deep (base/sandbox/work), with HOME inside it,
+# no stdin, a time limit and a minimal environment; shell_safety_problems() rejects code that could reach outside it.
+WSL_LAUNCHER = re.compile(r"[\\/]windows[\\/]system32[\\/]bash\.exe$", re.IGNORECASE)
+SHELL_FORBIDDEN = (
+    (re.compile(r"(?<![\w.$}\"'])/(?!dev/null\b)(?!bin/sh\b)[A-Za-z]"), "an absolute path (only /dev/null and #!/bin/sh allowed)"),
+    (re.compile(r"~|\$HOME|\$\{HOME"), "the home folder"),
+    (re.compile(r"\bsudo\b|\bsu\b|\bchown\b|\bdd\b|\bmkfs\b|\bshutdown\b|\breboot\b|\bkill\b"), "an admin or system command"),
+    (re.compile(r"\brm\b"), "rm (exercises never delete files)"),
+    (re.compile(r"\bcurl\b|\bwget\b|\bping\b|\bssh\b|\bnc\b|\bgit\b"), "a network or repository command"),
+)
+
+
+def bash_path():
+    """GNU bash for the shell exercises, or None. The Windows WSL launcher (System32\\bash.exe) is refused: it is not
+    the bash these exercises were verified with."""
+    found = shutil.which("bash")
+    return None if not found or WSL_LAUNCHER.search(found) else found
+
+
+PRINTF_DATA = re.compile(r"printf '[^']*'")
+
+
+def shell_safety_problems(text):
+    """Reasons a shell program or setup is not safe to run in the sandbox ([] = safe). The text inside printf '...' is
+    file content written into the sandbox (such as a log line 'GET /login'), not a path that is used, so it is not scanned."""
+    text = PRINTF_DATA.sub("printf ''", text)
+    problems = [why for pattern, why in SHELL_FORBIDDEN if pattern.search(text)]
+    if text.count("..") > 1:                          # the working folder is two levels deep: one "cd .." stays inside
+        problems.append("more than one '..'")
+    return problems
+
+
+def _run_shell_one(script):
+    with tempfile.TemporaryDirectory() as folder:
+        work = Path(folder) / "sandbox" / "work"
+        work.mkdir(parents=True)
+        env = {"PATH": os.environ.get("PATH", ""), "HOME": str(work.parent), "LC_ALL": "C", "LANG": "C",
+               "TERM": "dumb"}
+        for key in ("SYSTEMROOT", "WINDIR", "TEMP", "TMP"):        # Windows needs these to start programs
+            value = os.environ.get(key)
+            if value:
+                env[key] = value
+        done = subprocess.run([bash_path(), "--noprofile", "--norc", "-c", script], cwd=work, env=env,
+                              stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=TIME_LIMIT)
+    return _clean(done.stdout)
+
+
+def run_shell(setup, programs):
+    """[observed output (stdout, stripped)] for each shell program, each run after `setup` in its own sandbox."""
+    if not bash_path():
+        raise RuntimeError("not verified: GNU bash not installed")
+    scripts = [f"{setup}\n{body}" if setup else body for body in programs]
+    for script in scripts:
+        problems = shell_safety_problems(script)
+        if problems:
+            raise RuntimeError(f"unsafe shell exercise not run: {problems}")
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        return list(pool.map(_run_shell_one, scripts))
 
 
 def _clean(text):
@@ -199,6 +269,8 @@ def verify(ex):
         run_many = lambda bodies: run_javascript([js_program(ex, b) for b in bodies])
     elif language == "java":
         run_many = lambda bodies: run_java([java_source(ex, b) for b in bodies])
+    elif language == "shell":
+        run_many = lambda bodies: run_shell(ex.get("setup"), bodies)
     else:
         run_many = lambda bodies: run_python([_python_source(ex, b) for b in bodies])
     run = lambda body: run_many([body])[0]

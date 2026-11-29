@@ -49,6 +49,7 @@ FOCUSED_BONUS = 2
 LEVEL_BONUS = 1
 # Fallback for AI-generated topics, which have no author-assigned delivery_type: the worked example's language.
 LANGUAGE_FALLBACK = {"python": "syntax", "javascript": "syntax", "java": "syntax", "sql": "syntax", "bash": "procedure",
+                     "shell": "procedure",
                      "html": "layout", "css": "layout"}
 # Every form learning method names a lesson format, except "other", whose text is only recorded and shown (never
 # parsed, so it cannot change the delivery).

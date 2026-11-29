@@ -485,6 +485,217 @@ ENRICHMENT = {
         video=dict(youtube_id="tj5sLSFjVj4", title="Lambda Expressions in Java - Full Simple Tutorial",
                    channel="Coding with John", minutes=13, checked_on="2026-11-28",
                    why="A full tutorial on lambda expressions in Java, which the Stream API is built on.")),
+
+    # ------------------------------------------------------------------ Linux (SK015), batch 2
+    # Videos: title and channel copied exactly from YouTube oEmbed on checked_on; author_must_watch = not watched yet by
+    # the C4 author, so no length (minutes) is given until it has been watched.
+    "linux-b1": dict(
+        from_zero="The file system is a building: / is the front door, folders are rooms, and pwd is the sign telling you "
+                  "which room you are standing in. An absolute path is the full address from the front door; a relative path "
+                  "is 'two doors down from here'.",
+        memory_trick="Where am I? pwd. What is here? ls. Go there: cd. Up one: cd ..",
+        career_hack="In interviews and on the job, say the path out loud before you delete or move anything ('I am in "
+                    "/var/www/app, deleting old-build'). Careful habits around rm are noticed.",
+        recall=[dict(q="What is the difference between an absolute and a relative path?",
+                     a="An absolute path starts at / and works from anywhere; a relative path starts from the current folder."),
+                dict(q="Why use mkdir -p?", a="It also creates any missing parent folders, and does not fail if the folder exists.")],
+        video=dict(youtube_id="P0KeDt-GuEI", title="Navigating The Linux Terminal (pwd, ls & cd) - The Basics!",
+                   channel="NCSU BIT", checked_on="2026-11-29", author_must_watch=True,
+                   why="A basic walkthrough of pwd, ls and cd for moving around the Linux file tree.")),
+    "linux-b2": dict(
+        from_zero="A log file is a very long diary. head reads the first pages, tail the last pages, and grep is a highlighter "
+                  "that shows only the lines with the word you are looking for. find is the librarian who knows where every "
+                  "book (file) is shelved.",
+        memory_trick="grep = lines inside files; find = files inside folders. -i for 'I don't know the case'.",
+        career_hack="When asked how you would investigate a production error, say: tail the log, grep for the error and the "
+                    "request ID, then count with grep -c. It shows you work from evidence.",
+        recall=[dict(q="Which grep option ignores upper and lower case?", a="-i"),
+                dict(q="Why quote the pattern in find . -name \"*.log\"?", a="So the shell does not expand *.log before find sees it.")],
+        video=dict(youtube_id="3DFtM3rmxmk", title="Linux Intro (pt 4) - Working with Text Files (sort, cut, grep, find)",
+                   channel="Logic Lambda", checked_on="2026-11-29", author_must_watch=True,
+                   why="Part of a Linux introduction series that works with text files using sort, cut, grep and find.")),
+    "linux-i1": dict(
+        from_zero="Pipes are a factory line: the first machine cuts the parts (cut), the next one lines them up (sort), the next "
+                  "one groups identical parts and counts them (uniq -c). > is the box at the end of the line; >> adds to a box "
+                  "that already has things in it.",
+        memory_trick="One > wipes, two >> add. 2> is for the errors. Sort, then uniq.",
+        career_hack="A classic interview task is 'find the top 10 IP addresses in this log'. Answer with cut | sort | uniq -c | "
+                    "sort -rn | head and explain each step.",
+        recall=[dict(q="What is the difference between > and >>?", a="> replaces the file's contents; >> adds to the end."),
+                dict(q="Why does uniq need sorted input?", a="It only removes duplicates that are next to each other.")],
+        video=dict(youtube_id="YR5N1mcT3Wk", title="Linux Intro (pt 3) - Redirection, Pipes, & Shell Expansion",
+                   channel="Logic Lambda", checked_on="2026-11-29", author_must_watch=True,
+                   why="Covers redirection, pipes and shell expansion in the Linux shell.")),
+    "linux-i2": dict(
+        from_zero="Think of a shared flat: the owner has a key to every room, housemates (the group) may enter the kitchen, and "
+                  "visitors (others) may only knock. r, w and x are the rights to look in, change things and use a room.",
+        memory_trick="4 read, 2 write, 1 run. Owner, group, others: 7 5 0 = rwx r-x ---.",
+        career_hack="If asked to fix 'Permission denied', never answer 'chmod 777'. Say you would check ls -l, then give the "
+                    "smallest permission that works. Security awareness is valued in every role.",
+        recall=[dict(q="What is 640 in letters?", a="rw-r----- (owner read and write, group read, others nothing)."),
+                dict(q="When should you use sudo?", a="Only for admin tasks such as installing packages or editing system files.")],
+        video=dict(youtube_id="cBeHlHlIf5c", title="Linux file permissions and chmod explained | RHEL Field Guide",
+                   channel="Red Hat", checked_on="2026-11-29", author_must_watch=True,
+                   why="Red Hat explains Linux file permissions and how chmod changes them.")),
+    "linux-a1": dict(
+        from_zero="Processes are workers in an office, each with an ID badge (PID). kill is asking a worker to finish and go "
+                  "home; kill -9 is security carrying them out mid-sentence. systemd is the office manager who starts the "
+                  "workers each morning and keeps a diary (the journal) of what went wrong.",
+        memory_trick="0 = OK. && = and then, || = or else. Status, logs, fix, restart, check.",
+        career_hack="On-call and DevOps interviews often ask 'a service is down, what do you do?'. Walk through systemctl "
+                    "status, journalctl -u, fix, restart and verify, in that order.",
+        recall=[dict(q="What is the difference between kill and kill -9?",
+                     a="kill sends SIGTERM (asks to stop cleanly); kill -9 sends SIGKILL (forces it, no clean-up)."),
+                dict(q="What does $? contain?", a="The exit code of the last command; 0 means success.")],
+        video=dict(youtube_id="3kl62YSU9XA", title="How To Manage Linux Services with systemctl and journalctl | Sysadmin Basics",
+                   channel="Akamai Developers", checked_on="2026-11-29", author_must_watch=True,
+                   why="Shows how to manage Linux services with systemctl and read their logs with journalctl.")),
+    "linux-a2": dict(
+        from_zero="PATH is the list of drawers the shell opens, in order, when you ask for a tool by name. export is writing a "
+                  "note on the shared notice board instead of in your own notebook, so the programs you start can read it too.",
+        memory_trick="New folder first, then :$PATH. Export it or the child cannot see it.",
+        career_hack="'It works on my machine' problems are often PATH or environment problems. Saying you would check "
+                    "command -v and env first shows practical debugging skill.",
+        recall=[dict(q="How do you add ~/bin to PATH without losing the other folders?", a="export PATH=\"$HOME/bin:$PATH\""),
+                dict(q="Why does a child program not see a variable you set?", a="It was not exported; only exported variables are passed on.")],
+        video=dict(youtube_id="mgthps5tWl0", title="Linux for Beginners: Understanding the PATH variable",
+                   channel="Sanjeev Thiyagarajan", checked_on="2026-11-29", author_must_watch=True,
+                   why="Explains what the PATH variable is and how the shell uses it to find commands.")),
+
+    # ------------------------------------------------------------------ Networking Fundamentals (SK026), batch 2
+    "net-b1": dict(
+        from_zero="Sending data is like posting a letter inside envelopes: your message goes in an envelope with the flat number "
+                  "(port), then one with the street address (IP address), then the postman's bag label for the next sorting "
+                  "office (MAC address). Each office opens only its own envelope.",
+        memory_trick="Down the stack: Data, Ports, IP, MAC (D-P-I-M). Switch = MAC, router = IP.",
+        career_hack="'Explain the OSI model' is a standard interview question. Name the layers, then give one concrete example "
+                    "per layer from a real web request; examples score more than a memorised list.",
+        recall=[dict(q="What does encapsulation mean?", a="Each layer adds its own header to the data on the way down."),
+                dict(q="Which device uses MAC addresses and which uses IP addresses?", a="A switch uses MAC addresses; a router uses IP addresses.")],
+        video=dict(youtube_id="3up1FsVRUfE", title="The OSI Model and TCP/IP: Explained",
+                   channel="CBT Nuggets", checked_on="2026-11-29", author_must_watch=True,
+                   why="Explains the OSI model and how it relates to TCP/IP.")),
+    "net-b2": dict(
+        from_zero="An IP address is like a phone number: the first part (the network) is the area code shared by everyone in "
+                  "the area, the rest is the individual line. The prefix /24 says how many digits are the area code.",
+        memory_trick="Hosts = 2 to the power of the host bits, minus 2. Block = 256 minus the mask.",
+        career_hack="Subnetting questions are common in network, cloud and DevOps interviews. Show the steps (mask, block, "
+                    "network, broadcast) aloud, and check with Python's ipaddress module in practice.",
+        recall=[dict(q="How many usable hosts does a /26 have?", a="62 (64 addresses minus the network and broadcast addresses)."),
+                dict(q="Name the three private IPv4 ranges.", a="10.0.0.0/8, 172.16.0.0/12 and 192.168.0.0/16.")],
+        video=dict(youtube_id="zmqHpx6gcc0", title="Subnetting Fundamentals: Step-by-Step Demo",
+                   channel="Boson Software", checked_on="2026-11-29", author_must_watch=True,
+                   why="A step-by-step demonstration of IPv4 subnetting fundamentals.")),
+    "net-i1": dict(
+        from_zero="TCP is a phone call: you dial, the other side says hello, you say hello back, and if you miss a word you ask "
+                  "'pardon?'. UDP is shouting across a busy street: fast, no call set-up, and a lost word is simply gone. The "
+                  "port is the extension number inside the building.",
+        memory_trick="TCP: Talk, Confirm, Proceed (SYN, SYN-ACK, ACK). 22 SSH, 53 DNS, 80 HTTP, 443 HTTPS.",
+        career_hack="'TCP or UDP for this app?' is a favourite system-design question. Answer with the trade-off: reliability "
+                    "and order versus delay.",
+        recall=[dict(q="What are the three steps of the TCP handshake?", a="SYN, SYN-ACK, ACK."),
+                dict(q="Why does DNS usually use UDP?", a="Queries are small and fast; a lost query is simply sent again.")],
+        video=dict(youtube_id="fQC4v07gs5k", title="Establishing Connections With TCP's Three Way Handshake | Network Fundamentals Part 8",
+                   channel="Network Direction", checked_on="2026-11-29", author_must_watch=True,
+                   why="Explains how TCP opens a connection with the three-way handshake.")),
+    "net-i2": dict(
+        from_zero="DHCP is the hotel reception giving you a room number when you arrive. DNS is the phone book that turns a "
+                  "name into a number. HTTP is the conversation you have once you are connected: you ask for a page and get "
+                  "an answer with a status code.",
+        memory_trick="DHCP = DORA. DNS = name to number, kept for the TTL. 2 OK, 3 moved, 4 your fault, 5 their fault.",
+        career_hack="'What happens when you type a URL into a browser?' is one of the most asked interview questions. Practise "
+                    "telling it in order: DHCP (already done), DNS, TCP, TLS, HTTP, rendering.",
+        recall=[dict(q="What is a CNAME record?", a="An alias: it points one name to another name."),
+                dict(q="What does the TTL of a DNS record control?", a="How many seconds resolvers may cache the answer.")],
+        video=dict(youtube_id="oTT_0t9qGDY", title="DHCP & DNS Server Explained | Cloud Academy",
+                   channel="QA North America", checked_on="2026-11-29", author_must_watch=True,
+                   why="Explains what DHCP and DNS servers do on a network.")),
+    "net-a1": dict(
+        from_zero="A routing table is a set of road signs at a junction: 'this exact street, turn left', 'this district, go "
+                  "straight', 'everything else, motorway'. The most precise sign wins. NAT is a company's front desk: every "
+                  "letter leaves with the company's address and the desk remembers who inside it belongs to.",
+        memory_trick="Longest prefix wins. 0.0.0.0/0 = everywhere else. Borrow n bits, get 2^n subnets.",
+        career_hack="When explaining routing in an interview, work through one destination address against a small table out "
+                    "loud. It proves you understand longest prefix match, not just the words.",
+        recall=[dict(q="Which route does a router choose when several match?", a="The one with the longest prefix (the most specific)."),
+                dict(q="What does PAT add to NAT?", a="It also changes the source port, so many devices share one public IP address.")],
+        video=dict(youtube_id="CGmTvukObOw", title="Routing Tables | CCNA - Explained",
+                   channel="PowerCert Animated Videos", checked_on="2026-11-29", author_must_watch=True,
+                   why="An animated explanation of routing tables and how routers use them.")),
+    "net-a2": dict(
+        from_zero="Troubleshooting a network is like finding why a letter did not arrive: first check you wrote your own "
+                  "address, then that the local post office works, then the motorway, then that the recipient's name is in "
+                  "the address book, and finally that someone is home to open it.",
+        memory_trick="Me, gateway, outside, name, service (M-G-O-N-S).",
+        career_hack="Support and DevOps interviews often give a 'site is down' scenario. Answering with a bottom-up order and "
+                    "the command for each step is what interviewers look for.",
+        recall=[dict(q="ping by IP works but by name fails. What is the likely cause?", a="DNS."),
+                dict(q="Why is no ping reply not always proof a server is down?", a="Some servers and firewalls block ICMP.")],
+        video=dict(youtube_id="J5191lLPd3I", title="The ping command | The traceroute command | Options and Usages Explained",
+                   channel="ComputerNetworkingNotes", checked_on="2026-11-29", author_must_watch=True,
+                   why="Explains the ping and traceroute commands, their options and how to read their output.")),
+
+    # ------------------------------------------------------------------ Cloud Computing Fundamentals (SK027), batch 2
+    "cloud-b1": dict(
+        from_zero="Pizza as a service: making pizza at home is on-premises; buying a frozen pizza and baking it is IaaS; having "
+                  "one delivered is PaaS; eating at a restaurant is SaaS. The further you go, the less you do yourself.",
+        memory_trick="IaaS = I manage the OS. PaaS = Platform runs my code. SaaS = Software, just use it.",
+        career_hack="Cloud interviews often start with 'IaaS, PaaS or SaaS: which would you choose and why?'. Answer with what "
+                    "you would have to manage in each case.",
+        recall=[dict(q="Name the five essential characteristics of cloud computing.",
+                     a="On-demand self-service, broad network access, resource pooling, rapid elasticity, measured service."),
+                dict(q="What is a hybrid cloud?", a="Private (or on-premises) and public cloud resources used together and connected.")],
+        video=dict(youtube_id="M--5UlkNAl0", title="IaaS, PaaS, SaaS, CaaS, FaaS Explained in 7 minutes",
+                   channel="Connected Cookie", checked_on="2026-11-29", author_must_watch=True,
+                   why="A short comparison of the IaaS, PaaS and SaaS service models (and two newer ones, CaaS and FaaS).")),
+    "cloud-b2": dict(
+        from_zero="A region is a city and availability zones are separate power stations around it. If one station fails, the "
+                  "city still has light. The cloud bill is a taxi meter: it runs while your resources run.",
+        memory_trick="Two zones or it is not highly available. Price x quantity x time.",
+        career_hack="Mentioning cost when you propose a design (for example 'two small VMs in two zones, about $X a month') "
+                    "stands out in cloud interviews and on the job.",
+        recall=[dict(q="What is an availability zone?", a="A separate data centre (or group of them) inside a region."),
+                dict(q="How do you estimate a monthly VM cost?", a="Price per hour x number of VMs x hours in the month (about 720).")],
+        video=dict(youtube_id="C02nBgJ1qrk",
+                   title="How the cloud actually works: regions & availability zones | Lecture 7 | Cloud Computing Course",
+                   channel="Tech by ARK", checked_on="2026-11-29", author_must_watch=True,
+                   why="A lecture on cloud regions and availability zones and how to choose where an application runs.")),
+    "cloud-i1": dict(
+        from_zero="Building a cloud app is furnishing a flat: compute is the people doing the work, storage is the cupboards "
+                  "(a filing cabinet for objects, a desk drawer for one person's disk, a shared shelf for files), and the VPC "
+                  "is the flat's walls and doors, with a front door (public subnet) and private rooms behind it.",
+        memory_trick="Objects for files, blocks for disks, files for sharing. Public in front, private behind.",
+        career_hack="When describing an architecture, say which subnet each part is in and which port it opens to whom. It "
+                    "shows you think about security from the start.",
+        recall=[dict(q="Where should a database run in a VPC?", a="In a private subnet, reachable only from the app servers."),
+                dict(q="How many addresses does a /16 VPC have?", a="65,536 (2 to the power of 16).")],
+        video=dict(youtube_id="4Rr8FljgHxA", title="Types of Cloud Storage Explained in 5 minutes - Block, File, Object",
+                   channel="Connected Cookie", checked_on="2026-11-29", author_must_watch=True,
+                   why="A short explanation of block, file and object storage in the cloud (storage only, not compute).")),
+    "cloud-i2": dict(
+        from_zero="IAM is a hotel key-card system: each guest's card opens only their room and the gym, staff cards open more, "
+                  "and a 'do not enter' sign overrides every card. Shared responsibility: the hotel guards the building; you "
+                  "lock your own room and look after your valuables.",
+        memory_trick="Default deny, Allow grants, Deny wins. The provider secures the cloud; you secure what is in it.",
+        career_hack="Security questions come up in every cloud interview. Mention least privilege, roles instead of stored keys, "
+                    "and MFA, with one concrete example.",
+        recall=[dict(q="Why use a role instead of an access key for an app?", a="The role gives short-lived credentials, so no secret is stored in the code."),
+                dict(q="With IaaS, name two things the customer must secure.", a="For example the guest operating system and its patches, the data, or the network rules.")],
+        video=dict(youtube_id="3mgnZdM34wQ", title="Shared Responsibility Model: Cloud Security Roles Explained for Beginners",
+                   channel="CodeLucky", checked_on="2026-11-29", author_must_watch=True,
+                   why="A beginner explanation of how cloud security responsibilities are split between provider and customer.")),
+    "cloud-a1": dict(
+        from_zero="A busy restaurant: a host at the door (the load balancer) seats guests at free tables, the manager calls in "
+                  "more waiters when it gets busy (autoscaling) and sends them home when it is quiet, and a second kitchen in "
+                  "another building (another zone) keeps serving if the first one has a fire.",
+        memory_trick="Out, not up. Two zones. RPO = data you lose, RTO = time you are down. Plan before apply.",
+        career_hack="System-design interviews reward naming the failure you design for ('if a zone fails...') and the recovery "
+                    "targets (RTO, RPO). Mention that infrastructure is changed through reviewed IaC, not by hand.",
+        recall=[dict(q="What is the difference between RTO and RPO?", a="RTO is how long you may be down; RPO is how much data you may lose."),
+                dict(q="What happens before terraform apply in a good IaC workflow?", a="terraform plan shows the changes and someone reviews them.")],
+        video=dict(youtube_id="AvcTpQri-5M", title="how elastic load balancers and auto scaling keep your app running smoothly",
+                   channel="ByteMonk", checked_on="2026-11-29", author_must_watch=True,
+                   why="Explains how load balancers and auto scaling keep an application available under changing load.")),
 }
 
 # ---------------------------------------------------------------------------------------------- interactive exercises
@@ -1584,6 +1795,362 @@ EXERCISES = {
              hint="Each line uses the variable made by the line before it.",
              explanation="Create the list, find the maximum (an Optional, because an empty list has no maximum), take the value with "
                          "orElse(0), then print it."),
+    ],
+
+    # ------------------------------------------------------------------ Linux (SK015), batch 2
+    # language "shell": run in GNU bash (Git for Windows: bash and GNU coreutils, not a Linux machine) in a new temporary
+    # folder with LC_ALL=C and LANG=C, by exercise_runner.run_shell. No exercise depends on system-specific output (full
+    # ls -l lines, dates, user names, file sizes, colour). linux-i2 (permissions) is language "text": proven by calculation
+    # with Python's stat.filemode in test_batch2_proofs, not by running on Linux, because chmod has no effect on NTFS under
+    # Git Bash. linux-i2-e3 and linux-a1-e3 are checked by structure only.
+    "linux-b1": [
+        dict(id="linux-b1-e1", type="predict_output", language="shell", prompt="What does the last command print?",
+             code="mkdir -p shop/data\ncd shop/data\ncd ..\nbasename \"$(pwd)\"",
+             options=["shop", "data", "..", "shop/data"], answer=0,
+             hint="cd .. moves up one level from shop/data.",
+             explanation="After cd shop/data and cd .., you are in shop, so the last part of pwd's path is shop."),
+        dict(id="linux-b1-e2", type="fill_blank", language="shell",
+             prompt="Complete the cp command so the last line lists notes.txt inside the backup folder.",
+             setup="printf 'draft\\n' > notes.txt",
+             code="mkdir backup\ncp notes.txt ____\nls backup", expected_output="notes.txt",
+             answers=["backup", "backup/", "backup/notes.txt"],
+             hint="cp needs the source and then the destination folder (or the new file path).",
+             explanation="cp notes.txt backup copies the file into the backup folder, so ls backup shows notes.txt."),
+        dict(id="linux-b1-e3", type="find_bug", language="shell",
+             prompt="The last command should list the renamed file. Which line is wrong?",
+             lines=["mkdir reports", "touch reports/jan.txt", "mv reports/jan.txt reports/feb.txt", "ls report"], answer=3,
+             fix="ls reports", expected_output="feb.txt",
+             hint="Compare the folder name in each line.",
+             explanation="The folder is called reports. ls report fails because names must match exactly; ls reports shows feb.txt."),
+    ],
+    "linux-b2": [
+        dict(id="linux-b2-e1", type="predict_output", language="shell", prompt="What does this command print?",
+             setup="printf 'INFO start\\nERROR disk full\\nINFO retry\\nERROR timeout\\nINFO done\\n' > app.log",
+             code="grep -c ERROR app.log", options=["2", "1", "5", "ERROR"], answer=0,
+             hint="-c prints how many lines match, not the lines themselves.",
+             explanation="Two lines contain ERROR, so grep -c prints 2."),
+        dict(id="linux-b2-e2", type="fill_blank", language="shell",
+             prompt="Complete the command so it prints only the first two lines of app.log.",
+             setup="printf 'INFO start\\nERROR disk full\\nINFO retry\\nERROR timeout\\nINFO done\\n' > app.log",
+             code="head -n ____ app.log", expected_output="INFO start\nERROR disk full", answers=["2"],
+             hint="head -n takes the number of lines.",
+             explanation="head -n 2 prints the first two lines of the file."),
+        dict(id="linux-b2-e3", type="find_bug", language="shell",
+             prompt="The script should list every error line, whatever the upper or lower case. Which line is wrong?",
+             setup="printf 'Error: disk\\nerror: network\\nok\\n' > report.txt",
+             lines=["echo \"Errors found:\"", "grep \"error\" report.txt", "echo \"end of list\""], answer=1,
+             fix="grep -i \"error\" report.txt", expected_output="Errors found:\nError: disk\nerror: network\nend of list",
+             hint="grep is case-sensitive unless you tell it not to be.",
+             explanation="Without -i, grep misses 'Error: disk'. grep -i matches both spellings."),
+    ],
+    "linux-i1": [
+        dict(id="linux-i1-e1", type="predict_output", language="shell", prompt="What does this pipeline print?",
+             code="printf 'b\\na\\nb\\nc\\nb\\n' | sort | uniq -c | sort -rn | head -n 1",
+             options=["3 b", "1 a", "b", "3"], answer=0,
+             hint="uniq -c puts the count before each line; sort -rn puts the biggest count first.",
+             explanation="b appears 3 times. uniq -c gives '3 b' (with spaces before the number), and it is the top line after sort -rn."),
+        dict(id="linux-i1-e2", type="fill_blank", language="shell",
+             prompt="Complete the second line so log.txt keeps 'first' and gets 'second' added below it.",
+             code="echo first > log.txt\necho second ____ log.txt\ncat log.txt", expected_output="first\nsecond", answers=[">>"],
+             hint="One > replaces the file; you want to add to it.",
+             explanation=">> appends to the end of the file, so cat shows both lines. > would have replaced 'first'."),
+        dict(id="linux-i1-e3", type="order_steps", language="shell",
+             prompt="Put the pipeline in order so it prints how many different IP addresses are in access.log (3).",
+             setup="printf '10.0.0.5 GET /\\n10.0.0.7 GET /login\\n10.0.0.5 GET /cart\\n10.0.0.9 GET /\\n10.0.0.7 GET /pay\\n' > access.log",
+             lines=["cut -d' ' -f1 access.log |", "sort |", "uniq |", "wc -l"], expected_output="3",
+             hint="Take the addresses, put equal ones next to each other, keep one of each, then count.",
+             explanation="cut takes the IP addresses, sort puts duplicates together, uniq keeps one of each and wc -l counts them: 3."),
+    ],
+    "linux-i2": [
+        dict(id="linux-i2-e1", type="predict_output", language="text",
+             prompt="ls -l shows this line. What is the file's permission number?",
+             code="-rwxr-x--- 1 ama devs 220 deploy.sh", options=["750", "755", "740", "705"], answer=0,
+             hint="Split rwxr-x--- into three groups and add r=4, w=2, x=1 in each.",
+             explanation="Owner rwx = 7, group r-x = 5, others --- = 0, so 750. (Proven by calculation with Python's "
+                         "stat.filemode, not by running chmod: chmod has no effect on NTFS under Git Bash.)"),
+        dict(id="linux-i2-e2", type="fill_blank", language="text",
+             prompt="Complete the command so the owner can read and write report.txt, the group can only read it, and others "
+                    "get nothing.",
+             code="chmod ____ report.txt", answers=["640", "0640"],
+             hint="Owner rw- = 6, group r-- = 4, others --- = 0.",
+             explanation="640 is rw-r-----. (Proven by calculation with Python's stat.filemode, not by running on Linux.)"),
+        dict(id="linux-i2-e3", type="find_bug", language="text",
+             prompt="These commands set up a web app's files. Which line gives far too much access?",
+             lines=["chmod 755 deploy.sh", "chmod 644 index.html", "chmod 777 secrets.env", "chmod 750 logs"], answer=2,
+             fix="chmod 600 secrets.env",
+             hint="Which file holds secrets, and who should be able to read it?",
+             explanation="777 lets every user read, change and run the secrets file. Secrets should be 600: only the owner may read and write."),
+    ],
+    "linux-a1": [
+        dict(id="linux-a1-e1", type="predict_output", language="shell", prompt="What does the second line print?",
+             setup="printf 'host=localhost\\n' > app.conf",
+             code="grep -q \"port=\" app.conf\necho $?", options=["1", "0", "host=localhost", "2"], answer=0,
+             hint="grep -q prints nothing; its exit code says whether it found a match.",
+             explanation="app.conf has no 'port=' line, so grep finds nothing and exits with 1. echo $? prints that exit code."),
+        dict(id="linux-a1-e2", type="fill_blank", language="shell",
+             prompt="Complete the line so 'created' is printed only if mkdir succeeded.",
+             code="mkdir out ____ echo created", expected_output="created", answers=["&&"],
+             hint="Which operator runs the next command only after a success?",
+             explanation="&& runs echo only when mkdir exits with 0. || would run it only after a failure."),
+        dict(id="linux-a1-e3", type="order_steps", language="text",
+             prompt="The web service has stopped. Put the troubleshooting steps in order.",
+             lines=["systemctl status web", "journalctl -u web -n 50", "Fix the error the logs show in the service's config file",
+                    "systemctl restart web", "systemctl is-active web"],
+             hint="Look first, then read the logs, then change something, then check.",
+             explanation="Check the status, read the logs to find the cause, fix it, restart the service and confirm it is "
+                         "active. (Structure only: there is no systemd in the test environment.)"),
+    ],
+    "linux-a2": [
+        dict(id="linux-a2-e1", type="predict_output", language="shell", prompt="What does the second line print?",
+             code="GREETING=hi\nbash -c 'echo \"${GREETING:-unset}\"'", options=["unset", "hi", "GREETING", "${GREETING:-unset}"],
+             answer=0,
+             hint="A child process only sees variables that were exported.",
+             explanation="GREETING was not exported, so the child bash does not have it and the default 'unset' is printed."),
+        dict(id="linux-a2-e2", type="fill_blank", language="shell",
+             prompt="Complete the first line so the child bash prints hi.",
+             code="____ GREETING=hi\nbash -c 'echo \"$GREETING\"'", expected_output="hi", answers=["export"],
+             hint="Which keyword passes a variable on to child processes?",
+             explanation="export makes GREETING an environment variable, so the child bash sees it."),
+        dict(id="linux-a2-e3", type="find_bug", language="shell",
+             prompt="These lines should run mytool by name and then list the tools folder. Which line is wrong?",
+             setup="mkdir -p tools\nprintf '#!/bin/sh\\necho tool ran\\n' > tools/mytool\nchmod +x tools/mytool",
+             lines=["export PATH=\"$PWD/tools\"", "mytool", "ls tools"], answer=0, fix="export PATH=\"$PWD/tools:$PATH\"",
+             expected_output="tool ran\nmytool",
+             hint="What happens to all the other folders that were in PATH?",
+             explanation="Setting PATH to only the tools folder hides every other command, so ls is no longer found. Adding "
+                         ":$PATH keeps the old folders."),
+    ],
+
+    # ------------------------------------------------------------------ Networking Fundamentals (SK026), batch 2
+    # language "text". Computable answers (addresses, routes, packet loss, ports, hops) are proven in test_batch2_proofs with
+    # Python's ipaddress module or by parsing the fixed text shown, never on a live network; the rest are structure only.
+    "net-b1": [
+        dict(id="net-b1-e1", type="order_steps", language="text",
+             prompt="Put the steps in the order a web request is wrapped before it leaves your laptop.",
+             lines=["The browser creates the HTTP request", "TCP adds the source and destination ports",
+                    "IP adds the source and destination IP addresses", "Ethernet adds the MAC addresses for the next device"],
+             hint="Start at the application and go down the layers.",
+             explanation="Application data first, then transport (ports), internet (IP addresses) and link (MAC addresses)."),
+        dict(id="net-b1-e2", type="predict_output", language="text",
+             prompt="This is part of the output of ip addr on a Linux server. What is the IPv4 address of eth0?",
+             code="2: eth0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 state UP\n"
+                  "    link/ether 52:54:00:12:34:56 brd ff:ff:ff:ff:ff:ff\n"
+                  "    inet 10.20.30.40/24 brd 10.20.30.255 scope global eth0\n"
+                  "    inet6 fe80::5054:ff:fe12:3456/64 scope link",
+             options=["10.20.30.40", "52:54:00:12:34:56", "10.20.30.255", "fe80::5054:ff:fe12:3456"], answer=0,
+             hint="IPv4 addresses are on the line that starts with inet (not inet6).",
+             explanation="inet 10.20.30.40/24 is the IPv4 address with its prefix; link/ether is the MAC address and brd the broadcast."),
+        dict(id="net-b1-e3", type="find_bug", language="text",
+             prompt="Each line pairs a TCP/IP layer with something that belongs to it. Which line is wrong?",
+             lines=["Application layer: HTTP and DNS", "Transport layer: TCP, UDP and port numbers", "Internet layer: MAC addresses",
+                    "Link layer: Ethernet frames"], answer=2, fix="Internet layer: IP addresses and routers",
+             hint="Which layer do routers work on, and which address do they use?",
+             explanation="MAC addresses belong to the link layer. The internet layer uses IP addresses."),
+    ],
+    "net-b2": [
+        dict(id="net-b2-e1", type="predict_output", language="text",
+             prompt="How many usable host addresses does this network have?", code="192.168.10.0/26",
+             options=["62", "64", "26", "126"], answer=0,
+             hint="2^(32 - 26) addresses, minus the network and broadcast addresses.",
+             explanation="A /26 has 64 addresses; 2 are reserved, so 62 hosts."),
+        dict(id="net-b2-e2", type="fill_blank", language="text", prompt="Write the network address of this host's subnet.",
+             code="Host:    10.0.5.77/24\nNetwork: ____", answers=["10.0.5.0", "10.0.5.0/24"],
+             hint="A /24 keeps the first three numbers; the host part becomes 0.",
+             explanation="With /24 the first three octets are the network, so the network address is 10.0.5.0."),
+        dict(id="net-b2-e3", type="find_bug", language="text",
+             prompt="These lines describe the network 172.16.4.0/22. Which line is wrong?",
+             lines=["Network address: 172.16.4.0", "Subnet mask: 255.255.252.0", "First usable host: 172.16.4.1",
+                    "Broadcast address: 172.16.8.255", "Usable hosts: 1022"], answer=3, fix="Broadcast address: 172.16.7.255",
+             hint="A /22 is 4 blocks of 256 addresses starting at 172.16.4.0.",
+             explanation="172.16.4.0/22 covers 172.16.4.0 to 172.16.7.255, so the broadcast address is 172.16.7.255."),
+    ],
+    "net-i1": [
+        dict(id="net-i1-e1", type="predict_output", language="text",
+             prompt="Which service in this ss -tln output can be reached from other machines?",
+             code="State   Recv-Q  Send-Q  Local Address:Port\nLISTEN  0       128     0.0.0.0:22\n"
+                  "LISTEN  0       511     127.0.0.1:5432\nLISTEN  0       128     127.0.0.1:6379",
+             options=["SSH on port 22", "PostgreSQL on port 5432", "Redis on port 6379", "None of them"], answer=0,
+             hint="127.0.0.1 accepts connections only from the same machine.",
+             explanation="Only port 22 listens on 0.0.0.0 (every interface). 5432 and 6379 listen on 127.0.0.1, the machine itself."),
+        dict(id="net-i1-e2", type="fill_blank", language="text",
+             prompt="Complete the URL with the default HTTPS port written out.",
+             code="https://shop.example.com:____/cart", answers=["443"],
+             hint="HTTP uses 80; HTTPS uses another well-known port.",
+             explanation="HTTPS uses TCP port 443 by default, so the browser normally leaves it out."),
+        dict(id="net-i1-e3", type="order_steps", language="text", prompt="Put the start of a TCP connection in order.",
+             lines=["The client sends SYN", "The server replies SYN-ACK", "The client sends ACK", "The client sends the HTTP request"],
+             hint="Data is sent only after the three-way handshake.",
+             explanation="SYN, SYN-ACK and ACK open the connection; only then does the HTTP request travel over it."),
+    ],
+    "net-i2": [
+        dict(id="net-i2-e1", type="order_steps", language="text",
+             prompt="Put the DNS lookup for www.shop.example in order (nothing is cached yet).",
+             lines=["The laptop asks its DNS resolver", "The resolver asks a root server",
+                    "The resolver asks the server for the .example top-level domain",
+                    "The resolver asks the authoritative server for shop.example",
+                    "The resolver returns the IP address and caches it"],
+             hint="From the root of the name tree down to the server that holds the answer.",
+             explanation="Resolver, root, top-level domain, authoritative server; then the answer is returned and cached for its TTL."),
+        dict(id="net-i2-e2", type="predict_output", language="text",
+             prompt="Using these DNS records, which IP address does the browser connect to for www.shop.example?",
+             code="www.shop.example.   300  IN  CNAME  shop-lb.example.\n"
+                  "shop-lb.example.     60  IN  A      198.51.100.24\n"
+                  "api.shop.example.   300  IN  A      198.51.100.80",
+             options=["198.51.100.24", "198.51.100.80", "shop-lb.example.", "300"], answer=0,
+             hint="A CNAME is an alias: follow it to the name that has an A record.",
+             explanation="www.shop.example points to shop-lb.example, whose A record is 198.51.100.24. 300 is a TTL, not an address."),
+        dict(id="net-i2-e3", type="find_bug", language="text",
+             prompt="This HTTP/1.1 request should fetch /cart from www.shop.example. Which line is wrong?",
+             lines=["GET /cart HTTP/1.1", "Host www.shop.example", "Accept: text/html", "User-Agent: demo/1.0"], answer=1,
+             fix="Host: www.shop.example",
+             hint="Look at how every other header is written.",
+             explanation="A header is a name, a colon and a value. 'Host www.shop.example' has no colon, and Host is required in HTTP/1.1."),
+    ],
+    "net-a1": [
+        dict(id="net-a1-e1", type="predict_output", language="text",
+             prompt="Which gateway does this router use for a packet to 172.16.5.20?",
+             code="Destination      Gateway\n172.16.0.0/16    10.0.0.2\n172.16.5.0/24    10.0.0.3\n0.0.0.0/0        10.0.0.1",
+             options=["10.0.0.3", "10.0.0.2", "10.0.0.1", "172.16.5.1"], answer=0,
+             hint="Several routes match; the most specific (longest prefix) wins.",
+             explanation="172.16.5.20 matches /16, /24 and /0. /24 is the longest prefix, so the packet goes via 10.0.0.3."),
+        dict(id="net-a1-e2", type="fill_blank", language="text",
+             prompt="192.168.1.0/24 is split into 4 equal subnets. Complete the new prefix.",
+             code="192.168.1.0/24  ->  4 subnets of /____", answers=["26"],
+             hint="4 subnets need 2 extra network bits.",
+             explanation="2 borrowed bits make 2^2 = 4 subnets, so the prefix grows from 24 to 26."),
+        dict(id="net-a1-e3", type="find_bug", language="text",
+             prompt="The plan should give each of four teams one /26 inside 10.20.0.0/24, with no overlapping ranges. Which line is wrong?",
+             lines=["Team A: 10.20.0.0/26", "Team B: 10.20.0.64/26", "Team C: 10.20.0.128/25", "Team D: 10.20.0.192/26"], answer=2,
+             fix="Team C: 10.20.0.128/26",
+             hint="Check each prefix, then check whether any range covers another one.",
+             explanation="10.20.0.128/25 covers .128 to .255, which overlaps Team D. Each team needs a /26: Team C is 10.20.0.128/26."),
+    ],
+    "net-a2": [
+        dict(id="net-a2-e1", type="order_steps", language="text",
+             prompt="A user cannot open a website. Put the checks in the order you would run them.",
+             lines=["Check the laptop's IP address and default gateway (ip addr, ip route)", "Ping the default gateway",
+                    "Ping an outside IP address", "Resolve the website's name (nslookup)", "Test the service itself (curl -v)"],
+             hint="Start with your own machine and work outwards and upwards.",
+             explanation="Bottom up: own settings, local network, routing to the internet, DNS, then the service."),
+        dict(id="net-a2-e2", type="predict_output", language="text", prompt="What is the packet loss in this ping summary?",
+             code="--- 198.51.100.24 ping statistics ---\n4 packets transmitted, 3 received, ?% packet loss",
+             options=["25%", "75%", "3%", "0%"], answer=0,
+             hint="Loss = packets lost / packets sent.",
+             explanation="1 of 4 packets was lost: 1 / 4 = 25%."),
+        dict(id="net-a2-e3", type="predict_output", language="text",
+             prompt="How many hops does this traceroute show to reach the destination, counting the destination itself?",
+             code="traceroute to 198.51.100.24, 30 hops max\n 1  10.0.0.1        1.2 ms\n 2  100.64.0.1      8.5 ms\n"
+                  " 3  * * *\n 4  203.0.113.9    12.1 ms\n 5  198.51.100.24  14.0 ms",
+             options=["5", "4", "3", "30"], answer=0,
+             hint="Each numbered line is one hop, even the one that did not answer.",
+             explanation="The destination 198.51.100.24 is hop 5. Hop 3 did not reply (* * *), but the path continued after it. "
+                         "30 is only the maximum traceroute would try."),
+    ],
+
+    # ------------------------------------------------------------------ Cloud Computing Fundamentals (SK027), batch 2
+    # language "text". Costs, CIDR ranges, the deny-wins rule, scaling and availability are proven in test_batch2_proofs on the
+    # fixed text (no cloud account is used); the rest are structure only.
+    "cloud-b1": [
+        dict(id="cloud-b1-e1", type="predict_output", language="text", prompt="Which service model fits this description?",
+             code="The provider manages the servers, the operating system and the runtime.\n"
+                  "The team only deploys its application code and manages its data.",
+             options=["PaaS", "IaaS", "SaaS", "On-premises"], answer=0,
+             hint="Who manages the operating system here?",
+             explanation="The provider runs everything below the application, so this is Platform as a Service."),
+        dict(id="cloud-b1-e2", type="find_bug", language="text",
+             prompt="These lines say who manages what with IaaS. Which line is wrong?",
+             lines=["The provider manages the physical data centre", "The provider manages the hardware and the virtualisation",
+                    "The provider installs security updates on your VM's operating system", "You manage your application and its data"],
+             answer=2, fix="You install security updates on your VM's operating system",
+             hint="With IaaS, where does the provider's job stop?",
+             explanation="With IaaS the customer manages the guest operating system, including its updates."),
+        dict(id="cloud-b1-e3", type="fill_blank", language="text", prompt="Complete the sentence.",
+             code="Renting virtual machines, disks and networks that you manage yourself is ____.",
+             answers=["IaaS", "Infrastructure as a Service"], ignore_case=True,
+             hint="The model that gives you the infrastructure.",
+             explanation="Infrastructure as a Service gives you the machines; everything above them is yours to manage."),
+    ],
+    "cloud-b2": [
+        dict(id="cloud-b2-e1", type="predict_output", language="text", prompt="What is the monthly compute cost?",
+             code="3 VMs, $0.04 per hour each, running 24 hours a day for 30 days",
+             options=["$86.40", "$28.80", "$2.88", "$864.00"], answer=0,
+             hint="price x number of VMs x hours (24 x 30).",
+             explanation="3 x $0.04 x 720 hours = $86.40."),
+        dict(id="cloud-b2-e2", type="fill_blank", language="text", prompt="Complete the sentence.",
+             code="To keep running when one data centre fails, run the app in at least two ____.",
+             answers=["availability zones", "zones", "AZs"], ignore_case=True,
+             hint="Separate data centres inside one region.",
+             explanation="Availability zones fail independently, so two of them keep the app available."),
+        dict(id="cloud-b2-e3", type="find_bug", language="text",
+             prompt="Which line of this monthly estimate is calculated wrongly?",
+             lines=["2 VMs x $0.05/hour x 720 hours = $72.00", "200 GB storage x $0.02/GB-month = $4.00",
+                    "50 GB egress x $0.09/GB = $45.00", "1 load balancer x $0.025/hour x 720 hours = $18.00"], answer=2,
+             fix="50 GB egress x $0.09/GB = $4.50",
+             hint="Multiply each line yourself.",
+             explanation="50 x $0.09 = $4.50, not $45.00. The other lines are correct."),
+    ],
+    "cloud-i1": [
+        dict(id="cloud-i1-e1", type="predict_output", language="text",
+             prompt="Which subnet does the server with the address 10.0.2.15 belong to?",
+             code="VPC      10.0.0.0/16\npublic   10.0.1.0/24\nprivate  10.0.2.0/24\ndata     10.0.3.0/24",
+             options=["private", "public", "data", "none of them"], answer=0,
+             hint="A /24 subnet keeps the first three numbers the same.",
+             explanation="10.0.2.15 is inside 10.0.2.0/24 (10.0.2.0 to 10.0.2.255), the private subnet."),
+        dict(id="cloud-i1-e2", type="find_bug", language="text",
+             prompt="One subnet in this network plan does not fit inside the VPC. Which line?",
+             lines=["VPC: 10.0.0.0/16", "Public subnet: 10.0.1.0/24", "App subnet: 10.0.2.0/24", "Database subnet: 10.1.3.0/24"],
+             answer=3, fix="Database subnet: 10.0.3.0/24",
+             hint="A /16 VPC fixes the first two numbers of every address inside it.",
+             explanation="10.0.0.0/16 covers 10.0.0.0 to 10.0.255.255. 10.1.3.0/24 is outside it; 10.0.3.0/24 fits."),
+        dict(id="cloud-i1-e3", type="order_steps", language="text", prompt="Put the steps to run a web server in the cloud in order.",
+             lines=["Create the VPC (10.0.0.0/16)", "Create a public subnet inside it",
+                    "Create a security group that allows HTTPS (443)", "Launch the VM in the subnet with that security group",
+                    "Open the server's public address in a browser"],
+             hint="The network comes first, then the firewall rule, then the machine.",
+             explanation="The VM needs a subnet (inside a VPC) and a security group before it is launched; then you test it."),
+    ],
+    "cloud-i2": [
+        dict(id="cloud-i2-e1", type="find_bug", language="text",
+             prompt="This policy is for a job that only reads reports from the shop-data bucket. Which line breaks least privilege?",
+             lines=["{\"Version\": \"2012-10-17\", \"Statement\": [{", "  \"Effect\": \"Allow\",", "  \"Action\": \"s3:*\",",
+                    "  \"Resource\": \"arn:aws:s3:::shop-data/reports/*\"", "}]}"], answer=2,
+             fix="  \"Action\": \"s3:GetObject\",",
+             hint="The job only reads. What does * allow?",
+             explanation="s3:* allows every action, including deleting and overwriting reports. Reading needs only s3:GetObject."),
+        dict(id="cloud-i2-e2", type="predict_output", language="text",
+             prompt="Using this policy, is reading reports/secret/pay.csv in shop-data allowed?",
+             code="Allow  s3:GetObject  on  shop-data/reports/*\nDeny   s3:GetObject  on  shop-data/reports/secret/*",
+             options=["Denied: an explicit Deny wins", "Allowed: the Allow matches reports/*", "Allowed: the newest statement wins",
+                      "Denied: nothing allows it"], answer=0,
+             hint="Both statements match this file. Which one always wins?",
+             explanation="The file matches the Allow and the Deny; an explicit Deny overrides any Allow, so the read is denied."),
+        dict(id="cloud-i2-e3", type="fill_blank", language="text", prompt="Complete the sentence about IaaS.",
+             code="Patching the virtual machine's operating system is the ____'s responsibility.", answers=["customer"],
+             ignore_case=True,
+             hint="Security of the cloud or security in the cloud?",
+             explanation="The guest operating system is part of security in the cloud, which is the customer's job with IaaS."),
+    ],
+    "cloud-a1": [
+        dict(id="cloud-a1-e1", type="predict_output", language="text",
+             prompt="Using the simplified rule desired = ceil(current instances x current CPU / target CPU), how many instances "
+                    "does the group want?",
+             code="Current instances: 4\nAverage CPU: 80%\nTarget CPU: 50%", options=["7", "6", "8", "4"], answer=0,
+             hint="4 x 80 / 50, then round up.",
+             explanation="4 x 80 / 50 = 6.4, rounded up to 7 instances."),
+        dict(id="cloud-a1-e2", type="order_steps", language="text",
+             prompt="Put the infrastructure-as-code workflow in order.",
+             lines=["Edit the infrastructure file (for example main.tf)", "Run terraform plan to preview the changes",
+                    "Review the plan before anything changes", "Run terraform apply"],
+             hint="Nothing is changed until the plan has been reviewed.",
+             explanation="Write the desired state, preview the plan, review it, then apply it."),
+        dict(id="cloud-a1-e3", type="find_bug", language="text",
+             prompt="These lines estimate availability, assuming zones fail independently. Which line is calculated wrongly?",
+             lines=["One zone: down 1% of the time (99% available)", "Two zones both down: 1% x 1% = 0.01% of the time",
+                    "So two zones together are available 99.99% of the time",
+                    "Three zones all down: 1% x 1% x 1% = 0.001% of the time"], answer=3,
+             fix="Three zones all down: 1% x 1% x 1% = 0.0001% of the time",
+             hint="0.01 x 0.01 x 0.01 as a percentage.",
+             explanation="0.01 x 0.01 x 0.01 = 0.000001, which is 0.0001%, not 0.001%."),
     ],
 }
 
