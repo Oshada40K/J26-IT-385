@@ -20,6 +20,13 @@ router = APIRouter(prefix="/api/personality", tags=["Personality Profile"])
 _bearer = HTTPBearer(auto_error=False)
 
 
+def _current_cv(candidate_id):
+    """Assessment ID of the candidate's latest CV (Component 1), or None."""
+    from ..component01_skill import repository as skill_repository
+    latest = skill_repository.latest_assessment(candidate_id)
+    return latest.get("assessment_id") if latest else None
+
+
 def _candidate(credentials):
     """Component 1 candidate ID for a CV session token, or None (the assessment still works without one)."""
     if not credentials:
@@ -111,7 +118,8 @@ def assess(body: AssessRequest, credentials: Annotated[HTTPAuthorizationCredenti
     # Signed-in students (Component 1 CV session token): save the result for Component 03.
     candidate = _candidate(credentials)
     if candidate and all(response.traits.get(t) is not None for t in ("OPN", "CON", "EXT", "AGR", "NEU")):
-        profile_store.save(candidate, {"traits": response.traits, "confidence": response.confidence,
+        profile_store.save(candidate, {"assessment_id": _current_cv(candidate),
+                                       "traits": response.traits, "confidence": response.confidence,
                                        "sources": sorted(sources), "generated_at": response.generated_at,
                                        "soft_skills": soft_skill_mapping.soft_skills(response.traits),
                                        "mapping_version": soft_skill_mapping.MAPPING_VERSION})
@@ -131,6 +139,9 @@ def candidate_profile(candidate_id: str, credentials: Annotated[HTTPAuthorizatio
     saved = profile_store.load(candidate_id)
     if not saved:
         raise HTTPException(404, "No personality assessment saved for this candidate yet.")
+    # A personality result belongs to the CV it was completed with; a newer CV needs a new one.
+    if saved.get("assessment_id") != _current_cv(candidate_id):
+        raise HTTPException(404, "The saved personality assessment belongs to a previous CV.")
     return {"schema_version": "1.0", "candidate_id": candidate_id, "soft_skills": saved["soft_skills"],
             "source": "component02_assessment", "traits": saved["traits"], "assessment_sources": saved["sources"],
             "generated_at": saved["generated_at"], "mapping_version": saved["mapping_version"],

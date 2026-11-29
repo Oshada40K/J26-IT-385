@@ -75,6 +75,8 @@ export default function HeroUpload() {
         },
       })
       invalidate() // a new CV changes skills, career matches and roadmap data
+      // Personality answers belong to one CV: a new CV starts Personality analysis from empty.
+      try { sessionStorage.removeItem('careernova-personality-draft') } catch { /* storage unavailable */ }
       markCvAssessed(prediction.candidateId)
       setPhase('success')
       // Ask whether to add the personality analysis before showing career matches.

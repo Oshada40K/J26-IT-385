@@ -81,3 +81,20 @@ class PersonalityStoreTests(career_tests.CareerIntegrationTests):
             self.assertEqual(len(own.json()['soft_skills']), 18)
             self.assertEqual(client.get('/api/personality/profile/cand-x').status_code, 401)
             self.assertEqual(client.get('/api/personality/profile/other', headers={'Authorization': 'Bearer good'}).status_code, 403)
+
+
+class PersonalityPerCvTests(career_tests.CareerIntegrationTests):
+    def test_a_new_cv_needs_a_new_personality_assessment(self):
+        current = {'id': 'assessment-cv-1'}
+        with tempfile.TemporaryDirectory() as temp, patch.dict(os.environ, {'PERSONALITY_DATABASE_PATH': str(Path(temp) / 'p.sqlite3')}), \
+                patch('app.component01_skill.repository.candidate_for_token', lambda token: 'cand-y' if token == 'good' else None), \
+                patch('app.component01_skill.repository.latest_assessment', lambda cid: {'assessment_id': current['id']}):
+            client = TestClient(app)
+            answers = {item['id']: 4 for item in client.get('/api/personality/questionnaire').json()['items']}
+            client.post('/api/personality/assess', json={'questionnaire': answers}, headers={'Authorization': 'Bearer good'})
+            auth = {'Authorization': 'Bearer good'}
+            self.assertEqual(client.get('/api/personality/profile/cand-y', headers=auth).status_code, 200)
+            current['id'] = 'assessment-cv-2'                     # the student uploads another CV
+            response = client.get('/api/personality/profile/cand-y', headers=auth)
+            self.assertEqual(response.status_code, 404)
+            self.assertIn('previous CV', response.json()['detail'])
