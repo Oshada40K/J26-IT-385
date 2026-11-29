@@ -1,4 +1,9 @@
-"""Fetch component profiles over HTTP and run the unchanged exported matcher."""
+"""Fetch component profiles over HTTP and run the unchanged exported matcher.
+
+Flow for every career API request:
+  Component 1 (CV technical skills) + Component 2 (soft skills)
+      -> validate & adapt -> XGBoost matcher (inference.py) -> ranked jobs + SHAP.
+"""
 import asyncio
 import logging
 import math
@@ -14,9 +19,10 @@ from fastapi import HTTPException, Request
 from pydantic import ValidationError
 from starlette.concurrency import run_in_threadpool
 
+from . import contrast, effort, explanation_quality, goal, insights, narrative, onet_fit, sandbox, skill_resolver, transition
 from .job_matching_training_output import inference
 from .schemas import SoftProfile
-from .profile_adapter import adapt_technical_profile
+from .profile_adapter import adapt_technical_profile, assessment_confidence
 
 logger = logging.getLogger(__name__)
 _inference_lock = Lock()
@@ -27,6 +33,9 @@ def _load_matcher():
     model.set_params(device="cpu", n_jobs=1)
 
 
+# Runs once when the server starts: load the model (so requests are fast) and
+# create one shared HTTP client for calling the Component 1 and 2 APIs.
+# If the model files are missing, startup fails instead of serving fake results.
 @asynccontextmanager
 async def career_lifespan(app):
     load_dotenv(Path(__file__).resolve().parents[2] / ".env", override=False)
@@ -41,6 +50,8 @@ async def career_lifespan(app):
         yield
 
 
+# Call another component's API. Errors become clear HTTP codes:
+# 504 = upstream timed out, 502 = upstream unreachable / bad response.
 async def _fetch(client, path, headers=None):
     try:
         response = await client.get(path, headers=headers)
@@ -66,7 +77,101 @@ def _predict(soft_input, technical_input):
     return result
 
 
+def _predict_with_insights(soft_input, technical_input, confidence_by_name):
+    # Same recommendation as the three core APIs, plus the research insights
+    # (counterfactuals, uncertainty, explanation stability) computed by re-running
+    # the same saved model. Held under the lock because the SHAP explainer is shared.
+    result = _predict(soft_input, technical_input)
+    with _inference_lock:
+        extra = insights.compute_insights(soft_input, technical_input, confidence_by_name, result)
+    return {**result, **extra}
+
+
+def _predict_with_contrast(soft_input, technical_input, target_code):
+    # Same recommendation as the core APIs, plus the "Why not X?" comparison with one chosen job.
+    result = _predict(soft_input, technical_input)
+    if result["best_job"]["onet_soc_code"] == target_code:
+        raise HTTPException(409, f"{result['best_job']['job_title']} is already your best match")
+    with _inference_lock:
+        extra = contrast.compute_contrast(soft_input, technical_input, result, target_code)
+    return {**result, "contrast": extra}
+
+
+# Main entry point used by all three career APIs:
+# 1. Pick the profile URLs (real candidate if candidate_id is given, else sample data).
+# 2. Fetch Component 1 and Component 2 profiles IN PARALLEL, forwarding the user's login token.
+# 3. Validate them and make sure both belong to the same candidate.
+# 4. Run the model in a background thread so the server stays responsive.
 async def recommend(request: Request, candidate_id: str | None = None):
+    return await _run(request, candidate_id, lambda soft, tech, _conf: _predict(soft, tech))
+
+
+# The insights API: identical inputs and recommendation, plus what-if, uncertainty and stability.
+async def recommend_with_insights(request: Request, candidate_id: str | None = None):
+    return await _run(request, candidate_id, _predict_with_insights)
+
+
+def _predict_with(extra_fn):
+    # Same recommendation as the core APIs, plus one extra analysis on the same inputs (under the model lock).
+    def run(soft_input, technical_input, _confidence):
+        result = _predict(soft_input, technical_input)
+        with _inference_lock:
+            return {**result, "extra": extra_fn(soft_input, technical_input, result)}
+    return run
+
+
+# Dream-career goal mode: the plan that would make any chosen occupation the best match.
+async def recommend_with_goal(request: Request, candidate_id: str | None, target_code: str):
+    if contrast.job_index(target_code) is None:
+        raise HTTPException(404, f"Unknown occupation code: {target_code}")
+    return await _run(request, candidate_id, _predict_with(lambda s, t, r: goal.compute_goal(s, t, r, target_code)))
+
+
+async def _known(target_code):
+    if contrast.job_index(target_code) is None:
+        raise HTTPException(404, f"Unknown occupation code: {target_code}")
+
+
+async def recommend_with_transition(request: Request, candidate_id: str | None, target_code: str):
+    await _known(target_code)
+    return await _run(request, candidate_id, _predict_with(lambda s, t, r: transition.compute_transition(s, t, r, target_code)))
+
+
+async def recommend_with_effort(request: Request, candidate_id: str | None, target_code: str | None):
+    if target_code:
+        await _known(target_code)
+    return await _run(request, candidate_id, _predict_with(lambda s, t, r: effort.compute_effort(s, t, r, target_code)))
+
+
+async def recommend_with_sandbox(request: Request, candidate_id: str | None, changes: list):
+    return await _run(request, candidate_id, _predict_with(lambda s, t, r: sandbox.compute_sandbox(s, t, changes)))
+
+
+async def recommend_with_narrative(request: Request, candidate_id: str | None = None):
+    return await _run(request, candidate_id, _predict_with(lambda s, t, r: narrative.compute_narrative(r)))
+
+
+async def recommend_with_interests(request: Request, candidate_id: str | None, traits: dict):
+    return await _run(request, candidate_id, _predict_with(lambda s, t, r: onet_fit.interest_fit(s, t, r, traits)))
+
+
+async def recommend_with_knowledge(request: Request, candidate_id: str | None, areas: list):
+    return await _run(request, candidate_id, _predict_with(lambda s, t, r: onet_fit.knowledge_fit(s, t, r, areas)))
+
+
+# Explanation-quality metrics (exactness, sparsity, deletion faithfulness, ablation agreement).
+async def recommend_with_quality(request: Request, candidate_id: str | None = None):
+    return await _run(request, candidate_id, _predict_with(explanation_quality.compute_quality))
+
+
+# "Why not X?": the best match compared with any occupation (by O*NET-SOC code).
+async def recommend_with_contrast(request: Request, candidate_id: str | None, target_code: str):
+    if contrast.job_index(target_code) is None:
+        raise HTTPException(404, f"Unknown occupation code: {target_code}")
+    return await _run(request, candidate_id, lambda soft, tech, _conf: _predict_with_contrast(soft, tech, target_code))
+
+
+async def _run(request: Request, candidate_id, predictor):
     technical_path = os.getenv('CAREER_TECHNICAL_PROFILE_PATH',
         '/api/component01/skills/{candidate_id}/details' if candidate_id else '/api/skill/profile')
     soft_path = os.getenv('CAREER_SOFT_PROFILE_PATH', '/api/personality/profile')
@@ -84,6 +189,7 @@ async def recommend(request: Request, candidate_id: str | None = None):
     )
     try:
         is_assessment = isinstance(technical_input, dict) and 'skills' in technical_input
+        confidence_by_name = assessment_confidence(technical_input)
         technical_input = adapt_technical_profile(technical_input)
         soft = SoftProfile.model_validate(soft_input)
         if candidate_id is not None and technical_input['candidate_id'] != candidate_id:
@@ -97,7 +203,14 @@ async def recommend(request: Request, candidate_id: str | None = None):
                 soft_input = {**soft_input, 'candidate_id': technical_input['candidate_id']}
             else:
                 raise ValueError("Upstream profiles must have matching candidate IDs")
-        return await run_in_threadpool(_predict, soft_input, technical_input)
+        # Rename everyday tool names ("AutoCAD") to O*NET names ("Autodesk AutoCAD") so careers
+        # outside software development can match; levels are unchanged.
+        technical_input, renamed = skill_resolver.resolve_profile(technical_input)
+        confidence_by_name = {**confidence_by_name, **{new: confidence_by_name[old] for new, old in renamed.items()
+                                                      if old in confidence_by_name}}
+        return await run_in_threadpool(predictor, soft_input, technical_input, confidence_by_name)
+    except HTTPException:
+        raise
     except ValidationError as exc:
         raise HTTPException(502, "Invalid upstream profile: expected a completed cv_evidence_rubric_v1 assessment (levels 1 to 5) or schema_version 1.0 profiles (levels 0 to 5), with nonempty candidate IDs and skill names") from exc
     except ValueError as exc:

@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import Icon from '../../components/Icon.jsx'
+import { ErrorState, PageLoader, ReloadButton, SkeletonDashboard } from '../../components/loading/index.js'
+import { cached, candidateKey, hasCached, peek } from '../../api/resourceCache.js'
 import { getSkillDetails, uploadCV } from './skillApi.js'
 import './SkillProfile.css'
 
@@ -53,7 +55,10 @@ const CLAIM_LABELS = {
 }
 
 export default function SkillProfile() {
-  const [result, setResult] = useState(null)
+  // Show the last result at once when returning to this page; refresh it in the background.
+  const cacheKey = candidateKey('c01:details')
+  const [result, setResult] = useState(() => peek(cacheKey) ?? null)
+  const [fresh] = useState(() => !hasCached(cacheKey)) // only animate content that was not on screen before
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [reload, setReload] = useState(0)
@@ -75,9 +80,10 @@ export default function SkillProfile() {
     let active = true
     setLoading(true)
     setError('')
-    getSkillDetails().then(data => { if (active) setResult(data) }).catch(err => { if (active) setError(err.message) }).finally(() => { if (active) setLoading(false) })
+    cached(cacheKey, getSkillDetails).then(data => { if (active) setResult(data) }).catch(err => { if (active) setError(err.message) }).finally(() => { if (active) setLoading(false) })
     return () => { active = false }
-  }, [reload])
+  }, [cacheKey, reload])
+  const retry = () => setReload(value => value + 1)
 
   async function handleMultiSourceSubmit(event) {
     event.preventDefault()
@@ -191,6 +197,7 @@ export default function SkillProfile() {
         <p className="page-description">Estimated proficiency scores, key strengths, and improvement areas derived from your CV and linked profiles.</p>
       </div>
       <div className="skill-header-actions">
+        {(result || loading || error) && <ReloadButton onClick={retry} loading={loading} />}
         <button type="button" className="button button-secondary" onClick={() => setShowMultiUpload(v => !v)}>
           {showMultiUpload ? 'Close multi-source form' : 'Multi-source input'}
         </button>
@@ -229,7 +236,8 @@ export default function SkillProfile() {
       </div>
     </form>}
 
-    {loading ? <div className="card sp-state" role="status">Loading your assessment…</div> : error ? <div className="card sp-state"><p className="error-message" role="alert">{error}</p><button onClick={() => setReload(value => value + 1)}>Try again</button></div> : !result ? <div className="card skill-empty"><span className="component-icon"><Icon name="document" size={25} /></span><h2>Start with your CV</h2><p>Upload a PDF or DOCX to view your overall score, top strengths, and skill evidence.</p><div className="skill-empty-actions"><Link className="button" to="/">Choose your CV <Icon name="arrow" size={17} /></Link><button type="button" className="button button-secondary" onClick={() => setShowMultiUpload(true)}>Submit CV + GitHub / LinkedIn</button></div></div> : <>
+    {loading && !result ? <PageLoader variant="skills" label="Loading your assessment…" skeleton={<SkeletonDashboard />} /> : error && !result ? <ErrorState title="We could not load your skills" message={error} onRetry={retry} /> : !result ? <div className={`card skill-empty ${fresh ? 'fx-reveal' : ''}`}><span className="component-icon"><Icon name="document" size={25} /></span><h2>Start with your CV</h2><p>Upload a PDF or DOCX to view your overall score, top strengths, and skill evidence.</p><div className="skill-empty-actions"><Link className="button" to="/">Choose your CV <Icon name="arrow" size={17} /></Link><button type="button" className="button button-secondary" onClick={() => setShowMultiUpload(true)}>Submit CV + GitHub / LinkedIn</button></div></div> : <div className={fresh ? 'fx-stagger' : ''} aria-busy={loading}>
+      {error && <ErrorState title="We could not refresh your skills" message={error} onRetry={retry} />}
 
       {/* 1. HERO KPI & TOP STRENGTHS SUMMARY */}
       <section className="sp-hero-grid" aria-label="Overall score and top strengths">
@@ -507,6 +515,6 @@ export default function SkillProfile() {
           </details>
         </div>
       </details>
-    </>}
+    </div>}
   </div>
 }
