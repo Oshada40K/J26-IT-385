@@ -17,6 +17,8 @@ from app.component04_roadmap import evidence_check, service
 from app.component04_roadmap.c4_engine import C_FEATURES
 from app.component04_roadmap.router import router
 
+from .c3_stub import StubC03
+
 SOFTWARE_DEVELOPERS = "15-1252.00"
 REAL_GITHUB_GET = evidence_check._github_get                   # the tests patch it; kept for the HTTP-level test
 MODELS = service.engine().models_available()
@@ -43,11 +45,14 @@ class C4Tests(unittest.TestCase):
         self.github = patch.object(evidence_check, "_github_get",
                                    side_effect=evidence_check.GitHubUnavailable("offline in tests"))
         self.github_get = self.github.start()
+        # Component 03 is replaced by a stub (Software Developers is its #1), so the career comes from "C03".
+        self.c3 = StubC03().start()
         app = FastAPI()
         app.include_router(router)
         self.client = TestClient(app)
 
     def tearDown(self):
+        self.c3.stop()
         self.github.stop()
         self.env.stop()
         self.temp.cleanup()
@@ -60,8 +65,12 @@ class C4Tests(unittest.TestCase):
             c1_repository.save_assessment(session["candidate_id"], b"cv", {"skills": skills, "external_profiles": profiles})
         return session["candidate_id"], {"Authorization": f"Bearer {session['access_token']}"}
 
-    def questions(self, c1_skills=()):
-        response = self.client.post("/api/roadmap/assessment/questions",
+    def questions(self, c1_skills=(), headers=None):
+        """The questions endpoint needs a signed-in CV candidate (its career comes from Component 03); the skills to
+        ask about still come from c1_skills, so a separate candidate with a CV is used when none is given."""
+        if headers is None:
+            _, headers = self.candidate([])
+        response = self.client.post("/api/roadmap/assessment/questions", headers=headers,
                                     json={"career_id": SOFTWARE_DEVELOPERS, "c1_skills": list(c1_skills)})
         self.assertEqual(response.status_code, 200, response.text)
         return response.json()["skills"]
@@ -78,7 +87,8 @@ class C4Tests(unittest.TestCase):
         self.assertTrue(next(s for s in skills if s["skill_name"] == "React")["in_cv"])
 
     def test_unseen_career_is_rejected_safely(self):
-        response = self.client.post("/api/roadmap/assessment/questions", json={"career_name": "Astronaut"})
+        _, headers = self.candidate([])
+        response = self.client.post("/api/roadmap/assessment/questions", headers=headers, json={"career_name": "Astronaut"})
         self.assertEqual(response.status_code, 404)
         self.assertIn("not one of", response.json()["detail"])
 
@@ -103,11 +113,13 @@ class C4Tests(unittest.TestCase):
 
     def test_missing_models_keep_the_form_working(self):
         with patch.object(service.engine(), "models_dir", Path(self.temp.name) / "missing"), \
-             patch.object(service.engine(), "cfg", {}):
-            saved = self.client.post("/api/roadmap/assessment", json=form(self.rate_all(self.questions())))
+             patch.object(service.engine(), "cfg", {}), patch.object(service.engine(), "_models_ready", False):
+            _, headers = self.candidate([])
+            saved = self.client.post("/api/roadmap/assessment", headers=headers,
+                                     json=form(self.rate_all(self.questions(headers=headers))))
             self.assertEqual(saved.status_code, 201)
             self.assertIsNone(saved.json()["readiness_score"])
-            response = self.client.get(f"/api/roadmap/analysis/{saved.json()['assessment_id']}")
+            response = self.client.get(f"/api/roadmap/analysis/{saved.json()['assessment_id']}", headers=headers)
             self.assertEqual(response.status_code, 503)
             self.assertIn("missing", response.json()["detail"])
 
@@ -183,11 +195,23 @@ class C4Tests(unittest.TestCase):
             seen.add(step["skill_name"])
         stages = [s["stage"] for s in result["roadmap"]["stages"]]
         self.assertEqual(stages, sorted(stages, key=["Beginner", "Intermediate", "Advanced"].index))
+        # Rewritten (was: the preferred type always first). Among resources at the starting stage, the first type has
+        # the highest type score = profile points (2 for the profile's first type, 1 for its second) + 1 if preferred,
+        # ties going to the profile order, so a preference never beats the profile's first type.
         eng = service.engine()
+        order = result["learner_profile"]["resource_type_order"]
+        score = lambda t: {0: 2, 1: 1}.get(order.index(t) if t in order else None, 0) + (t == "video")
+        checked = 0
         for step in steps:
-            available = set(eng.res[eng.res.skill_id == step["skill_id"]].resource_type)
-            if "video" in available:
-                self.assertEqual(step["resources"][0]["type"], "video")
+            if step["status"] == "unverified":      # the verify path puts projects and certificates first
+                continue
+            res = eng.res[eng.res.skill_id == step["skill_id"]]
+            at_stage = set(res[res.level == step["entry_stage"]].resource_type)
+            if at_stage and step["resources"]:
+                expected = max(sorted(at_stage), key=lambda t: (score(t), -(order.index(t) if t in order else len(order))))
+                self.assertEqual(step["resources"][0]["type"], expected, step["skill_name"])
+                checked += 1
+        self.assertGreater(checked, 0)
 
     @needs_models
     def test_roadmap_updates_when_cv_and_experience_change(self):
@@ -262,8 +286,165 @@ class C4Tests(unittest.TestCase):
         self.assertEqual(severity(low), severity(high))
         self.assertNotEqual(severity(high), "none")
 
+    # ------------------------------------------------------------------ adaptive learner model
+    LEVELS = ["Beginner", "Intermediate", "Advanced"]
+
+    @staticmethod
+    def step_for(result, skill_id):
+        return next((s for stage in result["roadmap"]["stages"] for s in stage["steps"] if s["skill_id"] == skill_id), None)
+
+    @needs_models
+    def test_intermediate_student_skips_beginner_stage(self):
+        base = [{"name": "Python", "level": 3, "confidence": "medium"}]
+        a, _, _ = self.analyse(base)                                                     # JavaScript CV level 0
+        b, _, _ = self.analyse(base + [{"name": "JavaScript", "level": 3, "confidence": "medium"}])   # level 3
+        step_a, step_b = self.step_for(a, "SK004"), self.step_for(b, "SK004")
+        self.assertEqual((step_a["entry_stage"], step_a["skipped_stages"]), ("Beginner", []))
+        self.assertEqual((step_b["entry_stage"], step_b["target_stage"]), ("Intermediate", "Advanced"))
+        self.assertIn("Beginner", step_b["skipped_stages"])
+        self.assertIn("level 3/5", step_b["placement_reason"])
+        self.assertIn("Beginner lessons are skipped", step_b["placement_reason"])
+        self.assertTrue(step_b["resources"])
+        self.assertFalse([r for r in step_b["resources"] if r["level"] == "Beginner"])
+        self.assertTrue(all(r["level"] == "Beginner" for r in step_a["resources"]))      # JavaScript has many
+        self.assertLess(step_b["estimated_hours"], step_a["estimated_hours"])
+        self.assertTrue(step_b["project"].startswith("Small end-to-end project"))
+        self.assertTrue(step_a["project"].startswith("Guided exercise"))
+        for result in (a, b):
+            steps = [s for stage in result["roadmap"]["stages"] for s in stage["steps"]]
+            for s in steps:     # grouped by entry stage; a prerequisite may be pulled forward for the skills that need it
+                pulled = "build on it" in s["placement_reason"] or "builds on it" in s["placement_reason"]
+                self.assertEqual(s["stage"] == s["entry_stage"], not pulled, s["skill_name"])
+                self.assertLessEqual(self.LEVELS.index(s["stage"]), self.LEVELS.index(s["entry_stage"]))
+            self.assertEqual([s["step"] for s in steps], list(range(1, len(steps) + 1)))
+            self.assertEqual([s["start_week"] for s in steps], sorted(s["start_week"] for s in steps))
+
+    @needs_models
+    def test_skill_at_required_level_is_not_in_roadmap(self):
+        result = self.analyse_with_ratings([{"name": "JavaScript", "level": 4, "confidence": "medium"}], {"SK004": 4}, default=3)
+        js = next(s for s in result["skill_gaps"]["skills"] if s["skill_id"] == "SK004")
+        self.assertEqual(js["status"], "met")
+        self.assertIsNone(self.step_for(result, "SK004"))
+        roadmap_ids = {s["skill_id"] for stage in result["roadmap"]["stages"] for s in stage["steps"]}
+        self.assertFalse(roadmap_ids & {s["skill_id"] for s in result["skill_gaps"]["skills"] if s["status"] == "met"})
+
+    @needs_models
+    def test_self_rating_never_raises_entry_stage(self):
+        cv = [{"name": "Python", "level": 3, "confidence": "medium"}]
+        high = self.step_for(self.analyse_with_ratings(cv, {"SK028": 5}), "SK028")     # AWS rated 5/5, CV level 0
+        low = self.step_for(self.analyse_with_ratings(cv, {"SK028": 1}), "SK028")
+        self.assertEqual((high["entry_stage"], high["skipped_stages"], high["status"]), ("Beginner", [], "unverified"))
+        self.assertEqual(high["reason"], "verify claimed skill")
+        self.assertIn("self-ratings never raise your starting level", high["placement_reason"])
+        self.assertEqual(low["entry_stage"], high["entry_stage"])
+        # A low rating with real evidence (level >= 2) adds a short refresher; a high rating does not.
+        refresh = self.step_for(self.analyse_with_ratings(cv + [{"name": "JavaScript", "level": 3, "confidence": "medium"}],
+                                                          {"SK004": 1}), "SK004")
+        self.assertTrue(refresh["refresher"])
+        self.assertTrue(refresh["activities"][0].startswith("Refresher"))
+        self.assertEqual(refresh["entry_stage"], "Intermediate")
+        confident = self.step_for(self.analyse_with_ratings(cv + [{"name": "JavaScript", "level": 3, "confidence": "medium"}],
+                                                            {"SK004": 5}), "SK004")
+        self.assertFalse(confident["refresher"])
+        self.assertEqual(confident["entry_stage"], "Intermediate")
+
+    @needs_models
+    def test_learner_profile_changes_resource_type_order(self):
+        eng = service.engine()
+        record = lambda **activity: {"career_id": SOFTWARE_DEVELOPERS, "confidence": [], "preferences": {},
+                                     "activity": {"num_projects": 0, "num_certifications": 0, "num_internships": 0, **activity}}
+        novice = eng.analyze_assessment({"candidate_id": None, "skills": []}, record())
+        experienced = eng.analyze_assessment({"candidate_id": None, "skills": self.STRONG_CV},
+                                             record(num_projects=4, num_certifications=2, num_internships=1))
+        self.assertEqual(novice["learner_profile"]["level"], "Novice")
+        self.assertEqual(experienced["learner_profile"]["level"], "Experienced")
+        self.assertEqual(experienced["roadmap"]["learner_profile"], experienced["learner_profile"])
+        self.assertEqual(len(novice["learner_profile"]["reasons"]), 5)
+        self.assertNotEqual(novice["learner_profile"]["pace_note"], experienced["learner_profile"]["pace_note"])
+        # Same skill, same starting stage, no learning methods chosen: only the profile differs.
+        order = lambda profile: [r["type"] for r in eng.recommend_resources("SK004", 0.0, [], profile=profile)]
+        first_novice = order(novice["learner_profile"])
+        first_experienced = order(experienced["learner_profile"])
+        self.assertNotEqual(first_novice, first_experienced)
+        self.assertIn(first_novice[0], ("course", "video"))
+        self.assertIn(first_experienced[0], ("project", "documentation", "certification"))
+        # Rewritten (was: the student's methods come before the profile order). The preference is one weighted input:
+        # it never beats the profile's first type, but it does lift the preferred type in the ranking.
+        with_video = [r["type"] for r in eng.recommend_resources("SK004", 0.0, ["video"], k=20, profile=experienced["learner_profile"])]
+        without = [r["type"] for r in eng.recommend_resources("SK004", 0.0, [], k=20, profile=experienced["learner_profile"])]
+        self.assertEqual(with_video[0], first_experienced[0])
+        self.assertIn("video", with_video)
+        self.assertLess(with_video.index("video"), without.index("video"))
+
+    # The reviewed exclusion list applies everywhere resources are ranked: never in the engine's resources, never in
+    # "More resources" for any skill and level, and never in the roadmap
+    def test_excluded_courses_are_never_recommended(self):
+        from app.component04_roadmap.analysis import EXCLUDED_RESOURCES
+        eng = service.engine()
+        raw = pd.read_csv(Path(__file__).parents[2] / "app" / "component04_roadmap" / "inputs" / "learning_resources.csv")
+        self.assertEqual(len(EXCLUDED_RESOURCES), 25)
+        self.assertEqual(set(raw.resource_id) & set(EXCLUDED_RESOURCES), set(EXCLUDED_RESOURCES))   # all are real ids
+        self.assertEqual(set(raw[raw.resource_id.isin(EXCLUDED_RESOURCES)].resource_type), {"course", "certification"})
+        self.assertFalse(set(eng.res.resource_id) & set(EXCLUDED_RESOURCES))
+        methods = [["online_courses"], ["video_tutorials", "reading"], []]
+        for sid in sorted(set(raw.skill_id)):
+            for proficiency in (0.0, 0.5, 0.8):
+                for types in methods:
+                    picked = {r["resource_id"] for r in eng.recommend_resources(sid, proficiency, types, k=20)}
+                    self.assertFalse(picked & set(EXCLUDED_RESOURCES), (sid, proficiency, types))
+            for stage in ("Beginner", "Intermediate", "Advanced"):
+                for direction in ("at", "up", "down"):
+                    found, _ = eng.level_resource(sid, "course", stage, direction)
+                    self.assertNotIn((found or {}).get("resource_id"), EXCLUDED_RESOURCES)
+
+    @needs_models
+    def test_roadmap_never_recommends_an_excluded_course(self):
+        from app.component04_roadmap.analysis import EXCLUDED_RESOURCES
+        result, _, _ = self.analyse([{"name": "Python", "level": 1, "confidence": "low"}], methods=["online_courses"])
+        steps = [s for stage in result["roadmap"]["stages"] for s in stage["steps"]]
+        offered = {r["resource_id"] for s in steps for r in s["resources"]}
+        self.assertTrue(offered)
+        self.assertFalse(offered & set(EXCLUDED_RESOURCES))
+
+    # The profile's first type is never beaten by a preference, for every profile and every set of preferred types
+    def test_preference_never_beats_the_profiles_top_resource_type(self):
+        import itertools
+        from app.component04_roadmap.analysis import LEARNER_TYPE_ORDER
+        eng = service.engine()
+        types = ["course", "video", "documentation", "project", "certification"]
+        rows = [dict(resource_id=f"R{i}", title=t, skill_id="SKX", skill_name="X", resource_type=t, level="Beginner",
+                     duration_hours=1.0, rating=4.0, is_free=1, provider_type="free", url=f"https://example.com/{t}", source="test")
+                for i, t in enumerate(types)]
+        with patch.object(eng, "res", pd.DataFrame(rows)):
+            for level, order in LEARNER_TYPE_ORDER.items():
+                profile = dict(level=level, resource_type_order=order)
+                for n in range(len(types) + 1):
+                    for preferred in itertools.combinations(types, n):
+                        ranked = [r["type"] for r in eng.recommend_resources("SKX", 0.0, list(preferred), k=5, profile=profile)]
+                        self.assertEqual(ranked[0], order[0], (level, preferred))
+                        self.assertEqual(sorted(ranked), sorted(types))
+                        # a preferred type ranked third or lower by the profile moves above the non-preferred ones there
+                        low = order[2:]
+                        for p in (t for t in low if t in preferred):
+                            for q in (t for t in low if t not in preferred):
+                                self.assertLess(ranked.index(p), ranked.index(q), (level, preferred, p, q))
+
+    @needs_models
+    def test_no_lower_level_resource_when_none_at_entry_stage(self):
+        eng = service.engine()
+        self.assertFalse(set(eng.res[eng.res.skill_id == "SK014"].level) - {"Beginner"})       # Git: Beginner only
+        self.assertEqual(eng.recommend_resources("SK014", 0.6, ["video"]), [])               # level 3 -> Intermediate
+        self.assertEqual(eng.recommend_resources("SK004", 0.8, ["video"]), [])               # JavaScript, no Advanced
+        result, _, _ = self.analyse([{"name": "Git", "level": 3, "confidence": "medium"}])
+        git = self.step_for(result, "SK014")
+        self.assertEqual((git["entry_stage"], git["resources"]), ("Intermediate", []))
+        self.assertEqual(git["resource_note"], "No Intermediate resource in the dataset for Git; use the practical project.")
+        for step in (s for stage in result["roadmap"]["stages"] for s in stage["steps"]):    # never below entry stage
+            for r in step["resources"]:
+                self.assertGreaterEqual(self.LEVELS.index(r["level"]), self.LEVELS.index(step["entry_stage"]))
+
     # ------------------------------------------------------------------ optional evidence
-    STRONG_CV = [{"name": n, "level": l, "confidence": "medium"} for n, l in
+    STRONG_CV =[{"name": n, "level": l, "confidence": "medium"} for n, l in
                  [("Python", 4), ("React", 2), ("Kubernetes", 2), ("JavaScript", 3), ("Git", 3), ("HTML", 4)]]
 
     @needs_models
@@ -438,32 +619,42 @@ class C4Tests(unittest.TestCase):
         steps = [s for stage in body["analysis"]["roadmap"]["stages"] for s in stage["steps"]]
         self.assertFalse(any(s["skill_id"] == "SK003" and s["reason"] == "verify claimed skill" for s in steps))
 
+    # Commit 4: a known certificate site is information only. Every link is "Uploaded, not verified" and counts
+    # nothing until the certificate check (tests/component04_roadmap/test_certificate_check.py)
     @needs_models
-    def test_certificate_links_trusted_domain_only(self):
-        candidate_id, headers, _ = self.claimed_java()
-        trusted = self.proof(headers, candidate_id, "certificate_link", "https://www.credly.com/badges/java-se-11").json()
-        self.assertEqual((trusted["status"], trusted["provisional_level"]), ("provisional", 3))
-        for link in ("https://my-certificates.example.com/java", "https://www.linkedin.com/in/student"):
-            unknown = self.proof(headers, candidate_id, "certificate_link", link).json()
-            self.assertEqual((unknown["status"], unknown["provisional_level"]), ("pending", None), link)
+    def test_certificate_links_count_nothing_before_the_check(self):
+        candidate_id, headers, url = self.claimed_java()
+        for link in ("https://www.credly.com/badges/java-se-11", "https://my-certificates.example.com/java",
+                     "https://www.linkedin.com/in/student"):
+            body = self.proof(headers, candidate_id, "certificate_link", link).json()
+            self.assertEqual((body["status"], body["provisional_level"], body["usable_level"]), ("pending", None, None))
+            self.assertEqual(body["certificate"]["label"], "Uploaded, not verified")
+            self.assertEqual(self.checks(body)["Known certificate site"], "not_checked")
+            self.assertEqual(self.checks(body)["Certificate check"], "not_checked")
+            self.assertFalse(body["can_recheck"])
         self.github_get.assert_not_called()                    # certificate links are never fetched
+        java = self.java(self.client.get(url, headers=headers).json())
+        self.assertEqual((java["current_level"], java["status"]), (0, "unverified"))
 
+    # Commit 4: an uploaded file no longer counts 2/5 at once; it counts nothing until the certificate check
     @needs_models
-    def test_certificate_file_is_pending_at_level_2(self):
+    def test_certificate_file_is_uploaded_not_verified(self):
         candidate_id, headers, url = self.claimed_java()
         response = self.proof(headers, candidate_id, "certificate_file", file=("Java Cert.pdf", self.PDF, "application/pdf"))
         self.assertEqual(response.status_code, 201, response.text)
         body = response.json()
-        self.assertEqual((body["status"], body["provisional_level"], body["file_name"]), ("pending", 2, "Java Cert.pdf"))
-        self.assertIn("2/5", body["status_reason"])
+        self.assertEqual((body["status"], body["provisional_level"], body["file_name"]), ("pending", None, "Java Cert.pdf"))
+        self.assertEqual((body["certificate"]["label"], body["certificate"]["state"]), ("Uploaded, not verified", "not_checked"))
+        self.assertIn("certificate check", body["status_reason"])
         self.assertEqual([(c["check"], c["result"]) for c in body["check_details"]],
-                         [("File type and size", "passed"), ("Reviewer check", "not_checked")])
-        self.assertFalse(body["can_recheck"])                  # files wait for a reviewer
+                         [("File type and size", "passed"), ("Reviewer check", "not_checked"),
+                          ("Certificate check", "not_checked")])
+        self.assertFalse(body["can_recheck"])                  # certificates take the certificate check instead
         self.assertNotIn("file_path", body)                    # the private path is never returned
         stored = list((Path(self.temp.name) / "evidence").iterdir())
         self.assertEqual([p.read_bytes() for p in stored], [self.PDF])
         java = self.java(body["analysis"])
-        self.assertEqual((java["current_level"], java["evidence_source"]), (2, "Certificate (pending review)"))
+        self.assertEqual((java["current_level"], java["status"]), (0, "unverified"))   # a file never closes a gap alone
 
     @needs_models
     def test_rejected_evidence_does_not_change_proficiency(self):
@@ -681,12 +872,13 @@ class C4Tests(unittest.TestCase):
         self.assertEqual(result["check_details"][-1], {"check": "Shows AWS", "result": "not_checked",
                                                        "detail": "GitHub rate limit reached. Nothing was decided."})
 
-    def test_certificate_file_counts_as_level_2(self):
+    def test_certificate_file_counts_nothing_until_checked(self):
         result = evidence_check.check("certificate_file", None, "AWS", file_name="aws.png", file_size=2048)
-        self.assertEqual((result["status"], result["provisional_level"]), ("pending", 2))
-        item = {"status": "pending", "type": "certificate_file", "proof_type": "certificate_file", "provisional_level": 2}
-        self.assertEqual(service._usable_level(item), 2)                         # counts in the roadmap
-        self.assertEqual(service._usable_level({**item, "status": "rejected"}), None)
+        self.assertEqual((result["status"], result["provisional_level"]), ("pending", None))
+        item = {"status": "pending", "type": "certificate_file", "proof_type": "certificate_file", "skill_id": "SK003",
+                "provisional_level": 2}                         # a row saved before the certificate check rule
+        self.assertIsNone(service._usable_level(item))         # no longer counts 2/5 on read; the row is not changed
+        self.assertIsNone(service._usable_level({**item, "status": "rejected"}))
 
     def test_review_endpoint_is_disabled_by_default(self):
         candidate_id, headers = self.github_student()

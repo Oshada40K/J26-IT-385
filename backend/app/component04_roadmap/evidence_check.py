@@ -6,8 +6,11 @@ PROVISIONAL level:
 - github            GitHub REST API: the repository must exist, not be empty, be owned or contributed to
                     by the student, and show signs of the skill (languages, topics, README, file names,
                     dependency files).
-- certificate_link  the URL is never fetched; only its domain is compared with a trusted list.
-- certificate_file  cannot be checked automatically, so it stays pending review but counts as level 2.
+- certificate_link  the URL is never fetched. Its domain is compared with a list of known certificate sites, as
+                    information only: a site name does not prove a certificate.
+- certificate_file  only the file type and size are checked.
+Every certificate (link or file) is "Uploaded, not verified" and counts nothing until the student passes the
+system's certificate check (certificate_check.py), a reviewer approves it, or Component 01 verifies it.
 
 Every check returns {status, provisional_level, status_reason, check_details}; check_details is a list of
 {check, result: passed | failed | not_checked, detail} written in simple English for the student.
@@ -23,8 +26,7 @@ import httpx
 
 from .errors import EvidenceError
 
-PROVISIONAL_LEVEL_LINK = 3          # out of 5: trusted certificate link or matching GitHub repository
-PROVISIONAL_LEVEL_FILE = 2          # out of 5: uploaded certificate file, pending review
+PROVISIONAL_LEVEL_LINK = 3          # out of 5: matching GitHub repository; also the cap for every C4 check
 MAX_FILE_BYTES = 5 * 1024 * 1024
 MAX_DESCRIPTION = 500
 PROOF_TYPES = ("github", "certificate_link", "certificate_file")
@@ -35,6 +37,7 @@ GITHUB_REPO = re.compile(r"^[A-Za-z0-9._-]{1,100}$")
 MAX_TREE_PATHS = 20000              # file names looked at in one repository
 MAX_TEXT_CHARS = 200_000            # README / dependency file text looked at
 MAX_MANIFESTS = 3                   # dependency files read per check (each is one API call)
+# Known certificate sites: shown to the student as information only (they never give a level on their own).
 TRUSTED_CERTIFICATE_DOMAINS = (
     "credly.com", "coursera.org", "udemy.com", "linkedin.com/learning", "aws.amazon.com", "learn.microsoft.com",
     "cloud.google.com", "freecodecamp.org", "hackerrank.com", "cisco.com", "oracle.com",
@@ -211,30 +214,28 @@ def check(proof_type, url, skill_name, github_usernames=(), file_name=None, file
     return check_certificate_file(file_name, file_size)
 
 
+CERTIFICATE_RECEIVED = "Uploaded, not verified."
+
+
 def check_certificate_file(file_name=None, file_size=None):
+    """Only the file type and size are checked. The file is never read for a name, a score or an issuer."""
     size = f", {max(1, round(file_size / 1024))} KB" if file_size else ""
     kind = (Path(file_name or "").suffix.lstrip(".") or "file").upper()
-    return _result("pending", PROVISIONAL_LEVEL_FILE,
-                   "Certificate file received. Files cannot be checked automatically, so it waits for a reviewer. "
-                   f"Until then it counts as level {PROVISIONAL_LEVEL_FILE}/5.",
+    return _result("pending", None, CERTIFICATE_RECEIVED,
                    [_step("File type and size", "passed", f"{kind}{size}: an accepted file type under 5 MB."),
                     _step("Reviewer check", "not_checked", "A reviewer has not looked at this file yet.")])
 
 
 def check_certificate_link(url):
-    """Never fetches the link (security); only compares the domain with the trusted list."""
+    """Never fetches the link (security). The known-site comparison is information only: it gives no level."""
     steps = [_step("Link format", "passed", "The link is a full https:// address.")]
     domain = trusted_domain(url)
-    if domain:
-        steps.append(_step("Trusted certificate site", "passed",
-                           f"{domain} is on the trusted list. The page itself was not opened."))
-        return _result("provisional", PROVISIONAL_LEVEL_LINK,
-                       f"Certificate link from a trusted provider ({domain}). Counts as level "
-                       f"{PROVISIONAL_LEVEL_LINK}/5 until Component 01 confirms it.", steps)
-    steps.append(_step("Trusted certificate site", "failed",
-                       f"{urlparse(url).hostname} is not on the trusted list of certificate sites."))
-    return _result("pending", None, "This certificate site is not on the trusted list, so a reviewer needs to check it.",
-                   steps)
+    steps.append(_step("Known certificate site", "not_checked",
+                       f"{domain} is a known certificate site, but a site name does not prove a certificate, and the "
+                       "page itself was not opened." if domain else
+                       f"{urlparse(url).hostname} is not on the list of known certificate sites. The page itself was "
+                       "not opened."))
+    return _result("pending", None, CERTIFICATE_RECEIVED, steps)
 
 
 def trusted_domain(url):
