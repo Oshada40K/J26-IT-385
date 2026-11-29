@@ -12,8 +12,9 @@ export function fallbackText(c3) {
     : ''
 }
 
+// Compact source line for the results header (the form card keeps its full sentence).
 export function c3SourceText(c3) {
-  return `Recommended by Component 03 — rank ${c3.c3_rank}, match score ${formatScore(c3.c3_score)}`
+  return `Recommended by Component 03 · rank ${c3.c3_rank} · match ${formatScore(c3.c3_score)}`
 }
 
 // Component 03's ranked jobs, read-only, with the career used for the roadmap highlighted.

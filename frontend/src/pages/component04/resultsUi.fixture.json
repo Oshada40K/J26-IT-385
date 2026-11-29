@@ -1,0 +1,143 @@
+{
+ "_note": "Two readiness objects produced by the C4 backend (analysis._readiness via the test harness, 2026-11-29); only the fields the helpers read.",
+ "strong": {
+  "summary": "Your readiness score is 20/100 (Not ready). It is mainly supported by importance-weighted proficiency in required skills and relevant projects. It is reduced by skills with a large importance-weighted gap.",
+  "groups": [
+   {
+    "name": "Skill evidence from your CV",
+    "terms": [
+     {
+      "feature": "coverage_ratio",
+      "label": "Required skills within 90% of the needed level",
+      "points": 1.2193
+     },
+     {
+      "feature": "weighted_proficiency_ratio",
+      "label": "Importance-weighted proficiency in required skills",
+      "points": 7.429
+     },
+     {
+      "feature": "essential_coverage_ratio",
+      "label": "Essential skills within 90% of the needed level",
+      "points": 1.2319
+     },
+     {
+      "feature": "critical_gap_count",
+      "label": "Skills with a large importance-weighted gap",
+      "points": -14.9001
+     },
+     {
+      "feature": "hot_technology_coverage",
+      "label": "O*NET Hot Technologies within 90% of the needed level",
+      "points": 0.0282
+     },
+     {
+      "feature": "hidden_weakness_count",
+      "label": "Skills rated well below your CV evidence",
+      "points": -0.432
+     }
+    ]
+   },
+   {
+    "name": "Practical experience",
+    "terms": [
+     {
+      "feature": "num_projects",
+      "label": "Relevant projects",
+      "points": 5.4538
+     },
+     {
+      "feature": "num_certifications",
+      "label": "Relevant certifications",
+      "points": 2.9208
+     },
+     {
+      "feature": "num_internships",
+      "label": "Relevant internships",
+      "points": 4.16
+     }
+    ]
+   },
+   {
+    "name": "Not collected",
+    "terms": [
+     {
+      "feature": "academic_year",
+      "label": "Academic year (not collected; training average used)",
+      "points": 1.7864
+     }
+    ]
+   }
+  ]
+ },
+ "weak": {
+  "summary": "Your readiness score is 0/100 (Not ready). It is reduced by skills with a large importance-weighted gap.",
+  "groups": [
+   {
+    "name": "Skill evidence from your CV",
+    "terms": [
+     {
+      "feature": "coverage_ratio",
+      "label": "Required skills within 90% of the needed level",
+      "points": 0
+     },
+     {
+      "feature": "weighted_proficiency_ratio",
+      "label": "Importance-weighted proficiency in required skills",
+      "points": 0
+     },
+     {
+      "feature": "essential_coverage_ratio",
+      "label": "Essential skills within 90% of the needed level",
+      "points": 0
+     },
+     {
+      "feature": "critical_gap_count",
+      "label": "Skills with a large importance-weighted gap",
+      "points": -18.6251
+     },
+     {
+      "feature": "hot_technology_coverage",
+      "label": "O*NET Hot Technologies within 90% of the needed level",
+      "points": 0
+     },
+     {
+      "feature": "hidden_weakness_count",
+      "label": "Skills rated well below your CV evidence",
+      "points": 0
+     }
+    ]
+   },
+   {
+    "name": "Practical experience",
+    "terms": [
+     {
+      "feature": "num_projects",
+      "label": "Relevant projects",
+      "points": 0
+     },
+     {
+      "feature": "num_certifications",
+      "label": "Relevant certifications",
+      "points": 0
+     },
+     {
+      "feature": "num_internships",
+      "label": "Relevant internships",
+      "points": 0
+     }
+    ]
+   },
+   {
+    "name": "Not collected",
+    "terms": [
+     {
+      "feature": "academic_year",
+      "label": "Academic year (not collected; training average used)",
+      "points": 1.7864
+     }
+    ]
+   }
+  ]
+ }
+}
