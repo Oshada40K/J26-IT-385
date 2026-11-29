@@ -21,6 +21,8 @@ html[data-theme='dark'] .c3-page { --c3-amber: #FCD34D; --c3-amber-soft: rgb(251
 .c3-word + .c3-word { margin-left: .26em; }
 .c3-word > span { display: inline-block; animation: c3-mask-up 700ms var(--c3-ease) both; animation-delay: calc(var(--i) * 70ms); }
 .c3-pill { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border-radius: 999px; font-size: 11px; font-weight: 600; background: var(--color-cyan-soft); color: var(--color-cyan-text); }
+.c3-pill-muted { flex-wrap: wrap; color: var(--c3-amber); background: var(--c3-amber-soft); }
+.c3-pill-muted a { color: inherit; text-decoration: underline; }
 .c3-refresh { flex-shrink: 0; }
 
 .c3-sample { display: flex; align-items: center; gap: 14px; margin-bottom: 20px; padding: 14px 16px; border-radius: var(--radius-lg); color: var(--color-text); background: var(--c3-amber-soft); border: 1px solid var(--c3-amber-line); animation: c3-slide-down 500ms var(--c3-ease) both 150ms; }

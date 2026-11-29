@@ -15,6 +15,7 @@ import { GoalSection, QualitySection } from './c3Goal.jsx'
 import { MarketFitSection } from './c3Market.jsx'
 import { ExploreSection, NarrativeSection } from './c3Explore.jsx'
 import { ExperienceBanner, ManualSkills } from './c3Manual.jsx'
+import { setPersonalityChoice } from '../home/personalityChoice.js'
 import { FeedbackButtons, FeedbackNote, FeedbackProvider, StudySection } from './c3Research.jsx'
 import { API_BASE_URL } from '../../api/client.js'
 import { savedSession } from '../component01/skillApi.js'
@@ -89,6 +90,9 @@ export default function CareerRecommendation() {
   // Experience mode: the CV names no tools, so careers were matched from job titles and knowledge
   // (Component 1 career evidence). Tool-based analyses are not offered in this mode.
   const experienceMode = [best, top, why].some(r => r?.mode === 'experience')
+  // Soft skills from the student's own saved Personality analysis (Component 2), not the sample profile.
+  const ownPersonality = [best, top, why].some(r => r?.soft_source === 'component02')
+  const skippedPersonality = [best, top, why].some(r => r?.soft_source === 'skipped')
 
   // Interactions: what-if preview on the gauge, factor -> reason highlight, chip -> what-if row.
   const heroRef = useRef(null)
@@ -115,7 +119,11 @@ export default function CareerRecommendation() {
             {'Find your direction. Understand why.'.split(' ').map((word, index) => <span key={index} className="c3-word" aria-hidden="true"><span style={{ '--i': index }}>{word}</span></span>)}
           </h1>
           <p className="page-description">Your strongest career match, five ranked possibilities, and the evidence behind the recommendation.</p>
-          {!isSample && <span className="c3-pill">● Based on your CV skills and personality profile</span>}
+          {!isSample && (ownPersonality
+            ? <span className="c3-pill">● Based on your CV skills and your personality results</span>
+            : skippedPersonality
+            ? <span className="c3-pill c3-pill-muted">● Based on your CV only (personality skipped; soft skills use a standard profile) · <Link to="/component02" state={{ fromCv: true }} onClick={() => setPersonalityChoice(savedSession()?.candidate_id, 'fill')}>Add personality</Link></span>
+            : <span className="c3-pill c3-pill-muted">● Based on your CV skills and a sample personality profile · <Link to="/component02">Complete Personality analysis</Link> to use your own</span>)}
         </div>
         <ReloadButton className="c3-refresh" onClick={loadAll} loading={busy} loadingLabel="Analysing…" />
       </div>

@@ -77,6 +77,7 @@ class Metadata(BaseModel):
     mapping_audit: list[dict]
 
 class BestJobResponse(BaseModel):
+    soft_source: Literal["component02", "skipped"] | None = Field(default=None, description="Present when the soft skills come from the candidate's own Component 2 assessment (else the sample profile)")
     evidence: dict | None = Field(default=None, description="Job titles and knowledge areas found in the CV (experience mode only)")
     mode: Literal["experience"] | None = Field(default=None, description="Present only as \"experience\" when the CV names no tools and careers were matched from job titles and knowledge")
     candidate_id: str
@@ -93,6 +94,7 @@ class TopJob(BaseModel):
     score: float = Field(ge=0, le=100, description="Prototype skill-evidence match score from 0 to 100; not a hiring probability.")
 
 class TopJobsResponse(BaseModel):
+    soft_source: Literal["component02", "skipped"] | None = Field(default=None, description="Present when the soft skills come from the candidate's own Component 2 assessment (else the sample profile)")
     mode: Literal["experience"] | None = Field(default=None, description="Present only as \"experience\" when the CV names no tools and careers were matched from job titles and knowledge")
     candidate_id: str
     onet_version: str
@@ -108,6 +110,7 @@ class ExplanationFactor(BaseModel):
     effect: Literal["positive", "negative"]
 
 class ExplanationResponse(BaseModel):
+    soft_source: Literal["component02", "skipped"] | None = Field(default=None, description="Present when the soft skills come from the candidate's own Component 2 assessment (else the sample profile)")
     evidence_sentences: list[str] | None = Field(default=None, description="CV sentences behind the best job (experience mode only)")
     mode: Literal["experience"] | None = Field(default=None, description="Present only as \"experience\" when the CV names no tools and careers were matched from job titles and knowledge")
     candidate_id: str

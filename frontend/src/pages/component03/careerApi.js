@@ -1,3 +1,5 @@
+import { personalityChoice } from '../home/personalityChoice.js'
+
 export const ENDPOINTS = {
   bestJob: '/api/career/best-job',
   topJobs: '/api/career/top-jobs',
@@ -107,6 +109,7 @@ async function fetchCareer(path, baseUrl, session, extra = {}, body) {
   const headers = live ? { Authorization: `Bearer ${session.access_token}` } : {}
   if (body !== undefined) headers['Content-Type'] = 'application/json'
   const manual = live ? manualSkills(session.candidate_id) : []
+  if (live && personalityChoice(session.candidate_id) === 'skip') headers['X-Career-Personality'] = 'skip'
   if (manual.length) headers['X-Career-Manual-Skills'] = encodeURIComponent(JSON.stringify(manual))
   const response = await fetch(`${baseUrl}${path}${query}`, body === undefined ? { headers } : { method: 'POST', headers, body: JSON.stringify(body) })
   if (!response.ok) throw new Error(`API error ${response.status}: ${await response.text()}`)

@@ -14,6 +14,8 @@ import { markCvAssessed } from './journey.js'
 import { recordCvUpload } from '../profile/profileApi.js'
 import { swapVariants } from './motion.js'
 import { useReducedMotion } from './MotionRoot.jsx'
+import PersonalityPrompt from './PersonalityPrompt.jsx'
+import { setPersonalityChoice } from './personalityChoice.js'
 
 const STAGES = [
   { key: 'read', label: 'Reading your CV' },
@@ -33,6 +35,7 @@ export default function HeroUpload() {
   const [file, setFile] = useState(null)
   const [error, setError] = useState('')
   const [dragging, setDragging] = useState(false)
+  const [prompt, setPrompt] = useState(false)   // "Fill personality or skip?" after the CV is analysed
   const processing = useRef(false)
   const input = useRef(null)
   const card = useRef(null)
@@ -74,7 +77,8 @@ export default function HeroUpload() {
       invalidate() // a new CV changes skills, career matches and roadmap data
       markCvAssessed(prediction.candidateId)
       setPhase('success')
-      leave.current = setTimeout(() => navigate('/component03', { state: prediction }), reduced ? 350 : 1300)
+      // Ask whether to add the personality analysis before showing career matches.
+      leave.current = setTimeout(() => setPrompt(true), reduced ? 250 : 900)
       processing.current = { prediction }
     } catch (err) {
       invalidate()
@@ -86,7 +90,24 @@ export default function HeroUpload() {
 
   function openResults() {
     clearTimeout(leave.current)
-    navigate('/component03', { state: processing.current?.prediction })
+    setPrompt(true)
+  }
+
+  // Fill: go to Personality analysis; its result is then used by Career prediction.
+  function fillPersonality() {
+    const candidateId = processing.current?.prediction?.candidateId || savedSession()?.candidate_id
+    setPersonalityChoice(candidateId, 'fill')
+    setPrompt(false)
+    navigate('/component02', { state: { fromCv: true } })
+  }
+
+  // Skip: career matches from the CV only (they are recalculated without any saved personality result).
+  function skipPersonality() {
+    const candidateId = processing.current?.prediction?.candidateId || savedSession()?.candidate_id
+    setPersonalityChoice(candidateId, 'skip')
+    invalidate('c03')
+    setPrompt(false)
+    navigate('/component03')
   }
 
   function magnet(event) {
@@ -156,16 +177,17 @@ export default function HeroUpload() {
             <svg width="64" height="64" viewBox="0 0 64 64"><circle cx="32" cy="32" r="29" /><path d="m20 33 8 8 17-18" /></svg>
           </span>
           <strong>Your CV is analysed</strong>
-          <p>Your skills are assessed and your career matches are ready.</p>
-          <button type="button" className="analyze" onClick={openResults}>See your career matches<span className="nudge" aria-hidden="true"><Icon name="arrow" size={17} /></span></button>
+          <p>Your skills are assessed. One more step: add your personality, or skip it.</p>
+          <button type="button" className="analyze" onClick={openResults}>Continue<span className="nudge" aria-hidden="true"><Icon name="arrow" size={17} /></span></button>
         </m.div>}
       </AnimatePresence>
       <div id="cv-feedback" aria-live="polite" aria-atomic="true">
         {error && <p className="cv-error" role="alert">{error}</p>}
         {busy && <p className="cv-status" role="status">{phase === 'predicting' ? 'Your CV assessment is complete. Finding your best career, top five jobs, and explanation…' : 'Extracting skills and reviewing CV evidence…'}</p>}
-        {phase === 'success' && <p className="cv-status" role="status">Done. Opening your career matches…</p>}
+        {phase === 'success' && <p className="cv-status" role="status">Done. Choose whether to add your personality analysis.</p>}
       </div>
       <p className="cv-local-note">Your CV is processed for skill evidence. The original file is not retained.</p>
     </div>
+    {prompt && <PersonalityPrompt onFill={fillPersonality} onSkip={skipPersonality} />}
   </section>
 }

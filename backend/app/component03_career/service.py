@@ -97,6 +97,21 @@ def _predict_with_contrast(soft_input, technical_input, target_code):
     return {**result, "contrast": extra}
 
 
+async def _fetch_optional(client, path, headers=None):
+    """Like _fetch, but None when the profile does not exist yet or is not available (404/401/403)."""
+    try:
+        response = await client.get(path, headers=headers)
+    except Exception:                      # optional source: any failure means "use the sample profile"
+        return None
+    if response.status_code in (401, 403, 404):
+        return None
+    try:
+        response.raise_for_status()
+        return response.json()
+    except (httpx.HTTPStatusError, ValueError):
+        return None
+
+
 # Main entry point used by all three career APIs:
 # 1. Pick the profile URLs (real candidate if candidate_id is given, else sample data).
 # 2. Fetch Component 1 and Component 2 profiles IN PARALLEL, forwarding the user's login token.
@@ -195,6 +210,17 @@ async def _run(request: Request, candidate_id, predictor, experience_fn=None):
         _fetch(request.app.state.career_client, technical_path, headers),
         _fetch(request.app.state.career_client, soft_path, headers),
     )
+    # The student's own Component 2 result, when they have saved one (else the sample profile above).
+    soft_source = "sample"
+    # The student chose "Skip" after the CV upload: CV only, never their saved personality result.
+    skipped = request.headers.get('x-career-personality', '').lower() == 'skip'
+    if skipped:
+        soft_source = "skipped"
+    if candidate_id and headers and not skipped and 'CAREER_SOFT_PROFILE_PATH' not in os.environ:   # needs the student's token
+        own = await _fetch_optional(request.app.state.career_client,
+                                    f"/api/personality/profile/{encoded_id}", headers)
+        if own is not None:
+            soft_input, soft_source = own, "component02"
     manual = manual_skills.from_request(request)
     try:
         is_assessment = isinstance(technical_input, dict) and 'skills' in technical_input
@@ -237,7 +263,10 @@ async def _run(request: Request, candidate_id, predictor, experience_fn=None):
         manual_skills.require_recognised(technical_input)
         confidence_by_name = {**confidence_by_name, **{new: confidence_by_name[old] for new, old in renamed.items()
                                                       if old in confidence_by_name}}
-        return await run_in_threadpool(predictor, soft_input, technical_input, confidence_by_name)
+        output = await run_in_threadpool(predictor, soft_input, technical_input, confidence_by_name)
+        if isinstance(output, dict):
+            output["soft_source"] = soft_source
+        return output
     except HTTPException:
         raise
     except ValidationError as exc:

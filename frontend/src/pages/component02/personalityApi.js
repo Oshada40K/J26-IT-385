@@ -1,4 +1,6 @@
 import { API_BASE_URL } from '../../api/client.js'
+import { invalidate } from '../../api/resourceCache.js'
+import { savedSession } from '../component01/skillApi.js'
 
 async function request(path, options = {}) {
   let response
@@ -43,12 +45,17 @@ export function scoreScenarios(responses) {
 }
 
 // All completed parts -> fused profile + Personality Consistency Score (versioned JSON for Component 3).
-export function assessProfile({ questionnaire, sjt, answers }) {
-  return request('/assess', {
+export async function assessProfile({ questionnaire, sjt, answers }) {
+  // With a CV session (Skill assessment), the backend saves the result so Career prediction
+  // (Component 03) uses this student's own soft skills instead of the sample profile.
+  const token = savedSession()?.access_token
+  const result = await request('/assess', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
     body: JSON.stringify({ questionnaire, sjt, answers }),
   })
+  if (result.saved_for_candidate) invalidate('c03')     // career results must be recalculated
+  return result
 }
 
 // Behavioural text model: free-text answers -> P(high trait) for each Big Five trait.

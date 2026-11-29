@@ -33,10 +33,12 @@ ERRORS = {502: {"model": ErrorResponse, "description": "Invalid or unavailable u
           500: {"model": ErrorResponse, "description": "Inference failure"}}
 
 def _mode(result, **extra):
-    """Experience-mode fields, added only for CVs matched from job titles and knowledge (no tools)."""
+    """Fields added only when they apply, so the standard response contract stays unchanged:
+    experience mode (CV matched from job titles and knowledge) and the student's own personality result."""
+    out = {"soft_source": result["soft_source"]} if result.get("soft_source") in ("component02", "skipped") else {}
     if result.get("mode") != "experience":
-        return {}
-    return {"mode": "experience", "evidence": result.get("evidence"), **extra}
+        return out
+    return {**out, "mode": "experience", "evidence": result.get("evidence"), **extra}
 
 
 @router.get("/test")

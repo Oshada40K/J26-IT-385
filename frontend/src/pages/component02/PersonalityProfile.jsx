@@ -1,5 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
+import { Link, useLocation } from 'react-router-dom'
 import Icon from '../../components/Icon.jsx'
+import { setPersonalityChoice } from '../home/personalityChoice.js'
 import { AILoader, ErrorState, PageLoader, ReloadButton, SkeletonDashboard, SkeletonForm, Spinner } from '../../components/loading/index.js'
 import { cached, hasCached, peek } from '../../api/resourceCache.js'
 import { analyseTextAnswers, assessProfile, getQuestionnaire, getScenarios, scoreQuestionnaire, scoreScenarios } from './personalityApi.js'
@@ -338,6 +340,17 @@ function Writing({ answers, onAnswer, onScored, canReset, onReset }) {
   </form>
 }
 
+// Shown when the profile was saved for the student's CV: Career prediction now uses it.
+function SavedForCareers({ candidateId }) {
+  useEffect(() => { setPersonalityChoice(candidateId, 'fill') }, [candidateId])
+  return <section className="card personality-next" role="status">
+    <span className="personality-next-icon" aria-hidden="true"><Icon name="check" size={20} /></span>
+    <div><h2>Your personality is saved</h2>
+      <p className="muted">Your career matches will now use your CV and these personality results.</p></div>
+    <Link className="button" to="/component03">See my career matches <Icon name="arrow" size={16} /></Link>
+  </section>
+}
+
 function FinalProfile({ draft }) {
   // Only send the parts that were completed and scored.
   const texts = QUESTIONS.map(q => draft.text[q.id] || '').filter(a => a.trim())
@@ -372,6 +385,7 @@ function FinalProfile({ draft }) {
   const c = result.consistency
   const used = Object.keys(result.sources).map(s => SOURCE_LABELS[s]).join(', ')
   return <div className={`personality-final ${fresh ? 'fx-stagger' : ''}`} aria-busy={loading}>
+    {result.saved_for_candidate && <SavedForCareers candidateId={result.saved_for_candidate} />}
     <section className="card personality-pcs">
       <div>
         <p className="eyebrow">PERSONALITY CONSISTENCY SCORE</p>
@@ -427,6 +441,8 @@ function FinalProfile({ draft }) {
 }
 
 export default function PersonalityProfile() {
+  // Arrived from the CV upload pop-up ("Fill personality analysis").
+  const fromCv = Boolean(useLocation().state?.fromCv)
   const [draft, setDraft] = useState(() => ({ stage: 'questionnaire', likert: {}, text: {}, choices: {}, questionnaire: null, writing: null, sjt: null, ...loadDraft() }))
   useEffect(() => saveDraft(draft), [draft])
   const update = patch => setDraft(prev => ({ ...prev, ...patch }))
@@ -439,6 +455,11 @@ export default function PersonalityProfile() {
   const sources = [questionnaire, sjt, writing].filter(Boolean).length
 
   return <div className="page accent-personality">
+    {fromCv && <div className="card personality-from-cv" role="note">
+      <span className="personality-next-icon" aria-hidden="true"><Icon name="document" size={18} /></span>
+      <p><strong>Your CV is analysed.</strong> Complete the parts below (at least the questionnaire), then open <strong>Your profile</strong> to save it. Your career matches will then use your CV and your personality.</p>
+      <Link className="button button-secondary" to="/component03">Skip for now</Link>
+    </div>}
     <div className="page-heading">
       <div><p className="eyebrow">COMPONENT 02 / CAREER INTELLIGENCE</p><h1>Discover your work personality</h1><p className="page-description">Understand your personality traits, behavioural patterns and decision-making style to find careers that fit you.</p></div>
       <span className="component-icon"><Icon name="personality" size={28} /></span>

@@ -78,7 +78,8 @@ class AssessmentIntegrationTests(career_tests.CareerIntegrationTests):
                 headers={'Authorization': 'Bearer test-candidate-token'})
             self.assertEqual(response.status_code, 200, response.text)
             self.assertIn(path, self.seen)
-            self.assertEqual(received, [{'Authorization': 'Bearer test-candidate-token'}] * 2)
+            # Component 1 details, the sample soft profile, and the student's own Component 2 profile.
+            self.assertEqual(received, [{'Authorization': 'Bearer test-candidate-token'}] * 3)
             received.clear()
             self.client.get('/api/career/top-jobs', params={'candidate_id': ASSESSMENT['candidate_id']})
             self.assertEqual(received, [{}, {}])
