@@ -4,6 +4,22 @@ export const ENDPOINTS = {
   explanation: '/api/career/explanation',
 }
 
+// Tools the student added by hand (not found in the CV), kept in this browser per candidate.
+const manualKey = candidateId => `careernova-c3-manual:${candidateId}`
+export function manualSkills(candidateId) {
+  if (!candidateId) return []
+  try { return JSON.parse(localStorage.getItem(manualKey(candidateId)) || '[]') } catch { return [] }
+}
+export function saveManualSkills(candidateId, skills) {
+  try { localStorage.setItem(manualKey(candidateId), JSON.stringify(skills)) } catch { /* not saved */ }
+}
+export async function searchTools(baseUrl, query) {
+  const response = await fetch(`${baseUrl}/api/career/tools?${new URLSearchParams({ q: query })}`)
+  if (!response.ok) return []
+  return (await response.json()).tools
+}
+export const NO_SKILLS_CODE = 'NO_RECOGNISED_SKILLS'
+
 export function describeCareerError(error, baseUrl) {
   if (error instanceof TypeError) return `Unable to connect to backend at ${baseUrl}.`
   const match = /^API error (\d+): ([\s\S]*)$/.exec(error?.message || '')
@@ -90,6 +106,8 @@ async function fetchCareer(path, baseUrl, session, extra = {}, body) {
   const query = params ? `?${params}` : ''
   const headers = live ? { Authorization: `Bearer ${session.access_token}` } : {}
   if (body !== undefined) headers['Content-Type'] = 'application/json'
+  const manual = live ? manualSkills(session.candidate_id) : []
+  if (manual.length) headers['X-Career-Manual-Skills'] = encodeURIComponent(JSON.stringify(manual))
   const response = await fetch(`${baseUrl}${path}${query}`, body === undefined ? { headers } : { method: 'POST', headers, body: JSON.stringify(body) })
   if (!response.ok) throw new Error(`API error ${response.status}: ${await response.text()}`)
   const data = await response.json()

@@ -77,6 +77,8 @@ class Metadata(BaseModel):
     mapping_audit: list[dict]
 
 class BestJobResponse(BaseModel):
+    evidence: dict | None = Field(default=None, description="Job titles and knowledge areas found in the CV (experience mode only)")
+    mode: Literal["experience"] | None = Field(default=None, description="Present only as \"experience\" when the CV names no tools and careers were matched from job titles and knowledge")
     candidate_id: str
     onet_version: str
     model_type: str
@@ -91,6 +93,7 @@ class TopJob(BaseModel):
     score: float = Field(ge=0, le=100, description="Prototype skill-evidence match score from 0 to 100; not a hiring probability.")
 
 class TopJobsResponse(BaseModel):
+    mode: Literal["experience"] | None = Field(default=None, description="Present only as \"experience\" when the CV names no tools and careers were matched from job titles and knowledge")
     candidate_id: str
     onet_version: str
     model_type: str
@@ -105,6 +108,8 @@ class ExplanationFactor(BaseModel):
     effect: Literal["positive", "negative"]
 
 class ExplanationResponse(BaseModel):
+    evidence_sentences: list[str] | None = Field(default=None, description="CV sentences behind the best job (experience mode only)")
+    mode: Literal["experience"] | None = Field(default=None, description="Present only as \"experience\" when the CV names no tools and careers were matched from job titles and knowledge")
     candidate_id: str
     onet_version: str
     model_type: str
@@ -309,6 +314,8 @@ class GoalResponse(BaseModel):
     final: GoalPoint
     max_steps: int
     meaning: str
+    note: str | None = Field(default=None, description="Set in experience mode, where no skill plan can be computed")
+    knowledge_gaps: list[str] = Field(default_factory=list)
 
 
 class JobQuality(BaseModel):

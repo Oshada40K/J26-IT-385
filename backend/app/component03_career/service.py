@@ -19,7 +19,7 @@ from fastapi import HTTPException, Request
 from pydantic import ValidationError
 from starlette.concurrency import run_in_threadpool
 
-from . import contrast, effort, explanation_quality, goal, insights, narrative, onet_fit, sandbox, skill_resolver, transition
+from . import contrast, effort, experience, manual_skills, explanation_quality, goal, insights, narrative, onet_fit, sandbox, skill_resolver, transition
 from .job_matching_training_output import inference
 from .schemas import SoftProfile
 from .profile_adapter import adapt_technical_profile, assessment_confidence
@@ -103,7 +103,7 @@ def _predict_with_contrast(soft_input, technical_input, target_code):
 # 3. Validate them and make sure both belong to the same candidate.
 # 4. Run the model in a background thread so the server stays responsive.
 async def recommend(request: Request, candidate_id: str | None = None):
-    return await _run(request, candidate_id, lambda soft, tech, _conf: _predict(soft, tech))
+    return await _run(request, candidate_id, lambda soft, tech, _conf: _predict(soft, tech), experience_fn=lambda r: r)
 
 
 # The insights API: identical inputs and recommendation, plus what-if, uncertainty and stability.
@@ -124,7 +124,8 @@ def _predict_with(extra_fn):
 async def recommend_with_goal(request: Request, candidate_id: str | None, target_code: str):
     if contrast.job_index(target_code) is None:
         raise HTTPException(404, f"Unknown occupation code: {target_code}")
-    return await _run(request, candidate_id, _predict_with(lambda s, t, r: goal.compute_goal(s, t, r, target_code)))
+    return await _run(request, candidate_id, _predict_with(lambda s, t, r: goal.compute_goal(s, t, r, target_code)),
+                      lambda r: {**r, "extra": experience.goal(r, target_code)})
 
 
 async def _known(target_code):
@@ -134,7 +135,8 @@ async def _known(target_code):
 
 async def recommend_with_transition(request: Request, candidate_id: str | None, target_code: str):
     await _known(target_code)
-    return await _run(request, candidate_id, _predict_with(lambda s, t, r: transition.compute_transition(s, t, r, target_code)))
+    return await _run(request, candidate_id, _predict_with(lambda s, t, r: transition.compute_transition(s, t, r, target_code)),
+                      lambda r: {**r, "extra": transition.compute_transition(None, None, r, target_code)})
 
 
 async def recommend_with_effort(request: Request, candidate_id: str | None, target_code: str | None):
@@ -152,11 +154,13 @@ async def recommend_with_narrative(request: Request, candidate_id: str | None = 
 
 
 async def recommend_with_interests(request: Request, candidate_id: str | None, traits: dict):
-    return await _run(request, candidate_id, _predict_with(lambda s, t, r: onet_fit.interest_fit(s, t, r, traits)))
+    return await _run(request, candidate_id, _predict_with(lambda s, t, r: onet_fit.interest_fit(s, t, r, traits)),
+                      lambda r: {**r, "extra": onet_fit.interest_fit(None, None, r, traits)})
 
 
 async def recommend_with_knowledge(request: Request, candidate_id: str | None, areas: list):
-    return await _run(request, candidate_id, _predict_with(lambda s, t, r: onet_fit.knowledge_fit(s, t, r, areas)))
+    return await _run(request, candidate_id, _predict_with(lambda s, t, r: onet_fit.knowledge_fit(s, t, r, areas)),
+                      lambda r: {**r, "extra": onet_fit.knowledge_fit(None, None, r, areas)})
 
 
 # Explanation-quality metrics (exactness, sparsity, deletion faithfulness, ablation agreement).
@@ -168,10 +172,14 @@ async def recommend_with_quality(request: Request, candidate_id: str | None = No
 async def recommend_with_contrast(request: Request, candidate_id: str | None, target_code: str):
     if contrast.job_index(target_code) is None:
         raise HTTPException(404, f"Unknown occupation code: {target_code}")
-    return await _run(request, candidate_id, lambda soft, tech, _conf: _predict_with_contrast(soft, tech, target_code))
+    def exp(result):
+        if result["best_job"]["onet_soc_code"] == target_code:
+            raise HTTPException(409, f"{result['best_job']['job_title']} is already your best match")
+        return {**result, "contrast": experience.contrast(result, target_code)}
+    return await _run(request, candidate_id, lambda soft, tech, _conf: _predict_with_contrast(soft, tech, target_code), exp)
 
 
-async def _run(request: Request, candidate_id, predictor):
+async def _run(request: Request, candidate_id, predictor, experience_fn=None):
     technical_path = os.getenv('CAREER_TECHNICAL_PROFILE_PATH',
         '/api/component01/skills/{candidate_id}/details' if candidate_id else '/api/skill/profile')
     soft_path = os.getenv('CAREER_SOFT_PROFILE_PATH', '/api/personality/profile')
@@ -187,10 +195,30 @@ async def _run(request: Request, candidate_id, predictor):
         _fetch(request.app.state.career_client, technical_path, headers),
         _fetch(request.app.state.career_client, soft_path, headers),
     )
+    manual = manual_skills.from_request(request)
     try:
         is_assessment = isinstance(technical_input, dict) and 'skills' in technical_input
-        confidence_by_name = assessment_confidence(technical_input)
-        technical_input = adapt_technical_profile(technical_input)
+        if manual_skills.empty_assessment(technical_input):
+            # Component 1 found no tools in the CV (e.g. a doctor's CV). Use tools the student added on
+            # this page; otherwise match from the job titles and knowledge areas Component 1 found.
+            evidence = technical_input.get('career_evidence')
+            if not manual and isinstance(technical_input.get('candidate_id'), str) and experience.has_evidence(evidence):
+                if candidate_id is not None and technical_input['candidate_id'] != candidate_id:
+                    raise ValueError('Upstream profile candidate ID does not match the requested candidate')
+                if experience_fn is None:
+                    raise HTTPException(422, experience.UNAVAILABLE)
+                result = await run_in_threadpool(experience.recommend, technical_input['candidate_id'], evidence)
+                return await run_in_threadpool(experience_fn, result)
+            if not manual or not isinstance(technical_input.get('candidate_id'), str):
+                raise HTTPException(422, manual_skills.NO_SKILLS)
+            confidence_by_name = {}
+            technical_input = manual_skills.as_profile(technical_input['candidate_id'], manual)
+        else:
+            confidence_by_name = assessment_confidence(technical_input)
+            technical_input = adapt_technical_profile(technical_input)
+        technical_input = manual_skills.merge(technical_input, manual)
+        # Added tools are self-reported: the uncertainty analysis treats them as low evidence confidence.
+        confidence_by_name = {**confidence_by_name, **{item['name']: 'low' for item in manual}}
         soft = SoftProfile.model_validate(soft_input)
         if candidate_id is not None and technical_input['candidate_id'] != candidate_id:
             raise ValueError('Upstream profile candidate ID does not match the requested candidate')
@@ -206,6 +234,7 @@ async def _run(request: Request, candidate_id, predictor):
         # Rename everyday tool names ("AutoCAD") to O*NET names ("Autodesk AutoCAD") so careers
         # outside software development can match; levels are unchanged.
         technical_input, renamed = skill_resolver.resolve_profile(technical_input)
+        manual_skills.require_recognised(technical_input)
         confidence_by_name = {**confidence_by_name, **{new: confidence_by_name[old] for new, old in renamed.items()
                                                       if old in confidence_by_name}}
         return await run_in_threadpool(predictor, soft_input, technical_input, confidence_by_name)

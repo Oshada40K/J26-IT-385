@@ -8,6 +8,7 @@ from .github_usage import assess_github_usage
 from .profile_identifier import detect_identifiers
 from .skill_assessor import assess_skills
 from .skill_extractor import extract_skills
+from .career_evidence import extract_career_evidence
 
 
 def process_cv(candidate_id, filename, content, github_username=None, linkedin_username=None, analyze_github=False):
@@ -42,4 +43,10 @@ def process_cv(candidate_id, filename, content, github_username=None, linkedin_u
         skills = [skill for skill in skills if skill['name'] != 'GitHub'] + [github_skill]
         skills.sort(key=lambda skill: skill['name'].casefold())
     details = {'assessment_method': METHOD_VERSION, 'model_version': model_version, 'skills': skills, 'external_profiles': profiles, 'warnings': warnings, 'limitations': 'Estimated levels from CV evidence, not verified competency. Missing external profiles do not reduce levels.'}
+    # Job titles and knowledge areas for Component 03 (non-IT CVs often name no tools). Separate from
+    # the skills above, which it never changes; a failure here must never block the assessment.
+    try:
+        details['career_evidence'] = extract_career_evidence(text)
+    except Exception:
+        warnings.append('Career evidence (job titles, knowledge areas) could not be extracted.')
     return repository.save_assessment(candidate_id, content, details)
