@@ -276,6 +276,8 @@ def _mode_reason(mode, prev, level, cfg):
             return "Step-by-step version: you came back to this topic because a later topic in this skill builds on it."
         if prev.get("source") == "diagnostic":
             return "Step-by-step version: the quick check showed gaps in this topic."
+        if prev.get("source") == "certificate":
+            return "Step-by-step version: the certificate check showed gaps in this topic."
         if prev.get("last_score") is not None and prev["last_score"] >= cfg["partial_threshold"]:
             return "Step-by-step again: you missed the same ideas in more than one quiz, so they come first."
         return "Step-by-step again: your last score was low, so the ideas you missed come first."

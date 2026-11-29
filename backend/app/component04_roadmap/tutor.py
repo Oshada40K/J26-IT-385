@@ -147,6 +147,9 @@ def revision_reason(topic, topics, states, row):
                 f"Revise '{topic['title']}': a later topic builds on it, so it comes first.")
     if source == "diagnostic":
         return f"Revise '{topic['title']}': the quick check showed gaps in this topic."
+    if source == "certificate":
+        return (f"Revise '{topic['title']}': the certificate check showed gaps in this topic. Pass this lesson's quiz "
+                "to unlock the certificate check again.")
     return f"Revise '{topic['title']}': your last quiz showed gaps that later topics depend on."
 
 
@@ -163,6 +166,8 @@ def next_in_skill(topics, states, place, progress=None):
         if states[t["id"]] == "needs_revision":
             return dict(kind="revision", topic_id=t["id"],
                         reason=revision_reason(t, topics, states, (progress or {}).get(t["id"])))
+        if not ok(t["id"]):
+            break           # an earlier unfinished topic comes first: lessons open in order (lock_reasons)
     for t in scope:
         if ok(t["id"]):
             continue
@@ -440,6 +445,19 @@ def decide_after_diagnostic(scope_topics, graded, kind, cfg, rating=None):
         states = {}                                           # a failed test-out simply leaves the topic to be learned
     return states, passed, dict(case=f"{kind}_{'passed' if passed else 'failed'}", message=msg, mismatch=mismatch,
                                 score=graded["score"], missed_concepts=graded["missed_concepts"])
+
+
+def decide_after_certificate_check(scope_topics, graded, cfg):
+    """Certificate check (certificate_check.py): the diagnostic questions of every topic up to the check's stage.
+    Passed at cfg["diagnostic_pass"]. A topic is "weak" when any of its questions was wrong.
+    Returns (passed, correct_topic_ids, weak_topic_ids)."""
+    owner = {q["id"]: t["id"] for t in scope_topics for q in t["diagnostic"]}
+    by_topic = {}
+    for r in graded["results"]:
+        by_topic.setdefault(owner.get(r["id"]), []).append(r["correct"])
+    correct = [t["id"] for t in scope_topics if all(by_topic.get(t["id"], [False]))]
+    weak = [t["id"] for t in scope_topics if t["id"] not in correct]
+    return graded["score"] >= cfg["diagnostic_pass"], correct, weak
 
 
 # ---------------------------------------------------------------------------------------------- lesson composition

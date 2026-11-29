@@ -9,6 +9,7 @@ from . import c3_link, repository, service
 from .errors import EvidenceError, LearningError, ModelsUnavailable
 from .evidence_check import MAX_FILE_BYTES
 from .schemas import (AnalysisResponse, AssessmentRecord, AssessmentSaved, AssessmentSubmission, Career, CareerCheck,
+                      CertificateCheckAnswers,
                       EvidenceDeleted, EvidenceRecord, EvidenceReview, EvidenceSubmission, ExerciseCheck, LearningAttempt,
                       QuestionRequest, QuestionResponse, RecommendedCareer, WalkthroughCheck)
 
@@ -196,7 +197,8 @@ async def _evidence_body(request):
     upload = None
     if request.headers.get("content-type", "").startswith(("multipart/form-data", "application/x-www-form-urlencoded")):
         form = await request.form()
-        data = {k: form.get(k) for k in ("candidate_id", "skill_id", "proof_type", "type", "url", "description")}
+        data = {k: form.get(k) for k in ("candidate_id", "skill_id", "proof_type", "type", "url", "description",
+                                         "resource_id")}
         file = form.get("file")
         if hasattr(file, "read"):
             upload = (file.filename or "", await file.read(MAX_FILE_BYTES + 1))   # +1 byte detects oversize files
@@ -218,7 +220,8 @@ async def _evidence_body(request):
 @router.post("/evidence", response_model=EvidenceRecord, status_code=201,
              summary="Submit optional proof (GitHub repository, certificate link or certificate file) for a skill",
              description="multipart/form-data: candidate_id, skill_id, proof_type (github | certificate_link | "
-                         "certificate_file), url or file (PDF/PNG/JPG, max 5 MB), description (optional). JSON with "
+                         "certificate_file), url or file (PDF/PNG/JPG, max 5 MB), description (optional), resource_id (optional, "
+                         "certificates only: the dataset course it is from). JSON with "
                          "the same fields (\"type\" or \"proof_type\") is also accepted. Runs the simple checks and "
                          "returns the evidence with the regenerated roadmap in \"analysis\".")
 async def submit_evidence(request: Request, owner: Annotated[str | None, Depends(_candidate)]):
@@ -243,9 +246,10 @@ async def list_evidence(candidate_id: str, owner: Annotated[str | None, Depends(
 
 
 @router.post("/evidence/{evidence_id}/recheck", response_model=EvidenceRecord,
-             summary="Check your own GitHub / certificate link again and return the regenerated roadmap",
+             summary="Check your own GitHub repository link again and return the regenerated roadmap",
              description="Use when GitHub could not be reached, or after adding your GitHub username in Component 01. "
-                         "Uploaded files cannot be re-checked (400); decided proof cannot be re-checked (409).")
+                         "Certificates are never re-checked by their link or file (400): they take the certificate check. "
+                         "Decided proof cannot be re-checked (409).")
 async def recheck_evidence(evidence_id: str, owner: Annotated[str | None, Depends(_candidate)]):
     if not owner:
         raise HTTPException(401, "Upload your CV in Component 01 to manage your evidence.")
@@ -254,6 +258,46 @@ async def recheck_evidence(evidence_id: str, owner: Annotated[str | None, Depend
         return await run_in_threadpool(service.recheck_evidence, evidence_id, owner)
     except EvidenceError as exc:
         raise HTTPException(exc.status_code, str(exc)) from exc
+
+
+@router.get("/certificate-courses/{skill_id}", summary="Courses and certifications a certificate can be linked to",
+            description="The dataset courses and certifications for this skill (excluded ones are never listed). "
+                        "Linking a certificate to one sets the stage its certificate check covers.")
+async def certificate_courses(skill_id: str):
+    await run_in_threadpool(_engine_or_503)
+    from . import certificate_check
+    if skill_id not in service.engine().name:
+        raise HTTPException(404, "Unknown skill.")
+    return {"skill_id": skill_id, "check_available": certificate_check.has_check(skill_id),
+            "courses": await run_in_threadpool(certificate_check.linkable_courses, skill_id)}
+
+
+async def _certificate(fn, evidence_id, owner, *args):
+    from . import certificate_check
+    if not owner:
+        raise HTTPException(401, "Upload your CV in Component 01 to manage your evidence.")
+    await run_in_threadpool(_engine_or_503)
+    try:
+        return await run_in_threadpool(getattr(certificate_check, fn), evidence_id, owner, *args)
+    except EvidenceError as exc:
+        raise HTTPException(exc.status_code, str(exc)) from exc
+
+
+@router.get("/evidence/{evidence_id}/certificate-check", summary="The certificate check's questions (no answers)",
+            description="Only for your own certificate. 409 when the certificate is already decided, the skill has no "
+                        "check yet, or the check is locked until the lessons assigned after a failed check are done.")
+async def open_certificate_check(evidence_id: str, owner: Annotated[str | None, Depends(_candidate)]):
+    return await _certificate("open_check", evidence_id, owner)
+
+
+@router.post("/evidence/{evidence_id}/certificate-check", response_model=EvidenceRecord,
+             summary="Submit the certificate check and return the certificate with the regenerated roadmap",
+             description="Passed (80%): the certificate counts as min(stage level, 3)/5. Failed: it counts nothing, "
+                         "the system assigns the lessons for the missed topics, and the check is locked until their "
+                         "quizzes are passed. The answers are never returned.")
+async def submit_certificate_check(evidence_id: str, body: CertificateCheckAnswers,
+                                   owner: Annotated[str | None, Depends(_candidate)]):
+    return await _certificate("submit_check", evidence_id, owner, body.answers)
 
 
 @router.post("/evidence/{evidence_id}/review", response_model=EvidenceRecord,

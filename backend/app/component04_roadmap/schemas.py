@@ -186,6 +186,7 @@ class EvidenceSubmission(BaseModel):
     proof_type: str | None = None
     url: str | None = Field(default=None, max_length=500)
     description: str | None = Field(default=None, max_length=500)
+    resource_id: str | None = Field(default=None, max_length=20)   # certificates only: the dataset course it is from
 
 
 class EvidenceCheck(BaseModel):
@@ -215,7 +216,23 @@ class EvidenceRecord(BaseModel):
     reviewed_at: str | None = None
     review_note: str | None = None
     created_at: str | None = None
+    stored_status: str | None = None      # the status as stored; "status" is how the system counts the proof now
+    usable_level: float | None = None     # the level (0-5) this proof adds now (None: nothing)
+    resource_id: str | None = None        # certificates: the linked dataset course or certification
+    certificate: dict | None = None       # certificates: label, check state, stage, lock (certificate_check.view)
+    check_result: dict | None = None      # after a certificate check (POST .../certificate-check only)
     analysis: dict | None = None          # regenerated roadmap after this change (POST only)
+
+
+class CertificateCheckAnswers(BaseModel):
+    """POST /api/roadmap/evidence/{evidence_id}/certificate-check - answers: {question_id: option index | [indexes] | text}."""
+    answers: dict = Field(default_factory=dict)
+
+    @model_validator(mode="after")
+    def _check(self):
+        if len(self.answers) > 60 or any(isinstance(v, str) and len(v) > 2000 for v in self.answers.values()):
+            raise ValueError("Too many or too long answers")
+        return self
 
 
 class EvidenceReview(BaseModel):

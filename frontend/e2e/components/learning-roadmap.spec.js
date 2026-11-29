@@ -321,4 +321,70 @@ test.describe('Component 04 - Learning roadmap', () => {
     await expect(page.locator('.c4l-part-focus')).toBeVisible()
     await expect(page.locator('.c4r-tag').filter({ hasText: /^Step-by-step version/ })).toBeVisible()
   })
+
+  // Commit 4: a certificate is "Uploaded, not verified" and counts nothing until the system's certificate check; the
+  // check's questions never carry answers, and the result says what changed and what did not. The answers here are
+  // not known to the test, so it accepts either outcome and checks what the page shows for that outcome.
+  test('a certificate counts nothing until the system\'s certificate check', async ({ page }) => {
+    await uploadCv(page)
+    const career = await openForm(page)
+    for (const skill of await skillGroups(page).all()) await skill.getByRole('radio', { name: /Very confident/ }).check()
+    await page.getByRole('checkbox', { name: 'Online courses' }).check()
+    await page.getByRole('radio', { name: '4–6 hours' }).check()
+    await page.getByLabel(/relevant projects/).fill('0')
+    await page.getByLabel(/professional certifications/).fill('1')
+    await page.getByLabel(/relevant internships/).fill('0')
+    await submitAndExpectRoadmap(page, career.name)
+    await page.getByRole('tab', { name: 'Skill Gap Overview', exact: true }).click()
+
+    const BANKS = ['Programming Fundamentals', 'Python', 'SQL', 'Git', 'Object-Oriented Programming',
+      'Data Structures and Algorithms', 'HTML and CSS', 'JavaScript', 'Java']
+    const claimed = page.locator('article.c4r-skill').filter({ has: page.getByRole('button', { name: '+ Add proof' }) })
+    const names = await claimed.locator('h3').allInnerTexts()
+    if (!names.length) {
+      const reason = `No claimed (unverified) skill in the roadmap Component 03 decided for this CV (${career.name}); ` +
+        'the proof form could not be reached, so this test was skipped (not passed).'
+      console.log(`SKIPPED: ${reason}`)
+      test.skip(true, reason)
+    }
+    const name = names.find(n => BANKS.includes(n)) || names[0]
+    await claimed.filter({ has: page.getByRole('heading', { name, exact: true }) }).getByRole('button', { name: '+ Add proof' }).click()
+    const dialog = page.getByRole('dialog', { name: `Add proof for ${name}` })
+    await dialog.getByRole('radio', { name: /Certificate file/ }).check()
+    await dialog.getByLabel('Certificate file', { exact: true }).setInputFiles({ name: 'certificate.pdf', mimeType: 'application/pdf',
+      buffer: Buffer.from('%PDF-1.4\n% e2e certificate\n') })
+    await dialog.getByRole('button', { name: 'Submit' }).click()
+    await expect(dialog).toHaveCount(0, { timeout: ANALYSIS_TIMEOUT })
+
+    const item = page.locator('.c4r-evidence-item').filter({ hasText: name }).first()
+    console.log(`Certificate check e2e: claimed skills [${names.join(', ')}], tested ${name} (${BANKS.includes(name) ? 'has a question bank' : 'no question bank'})`)
+    if (!BANKS.includes(name)) {
+      await expect(item.getByText('No check available yet for this skill (counts 0)')).toBeVisible()
+      await expect(item.getByText(new RegExp(`There is no check for ${escape(name)} in C4 yet`))).toBeVisible()
+      await expect(item.getByRole('button', { name: 'Take the certificate check' })).toHaveCount(0)
+      return
+    }
+    await expect(item.getByText('Uploaded, not verified (counts 0)')).toBeVisible()
+    const opened = page.waitForResponse(r => r.url().includes('/certificate-check') && r.request().method() === 'GET')
+    await item.getByRole('button', { name: 'Take the certificate check' }).click()
+    const check = await (await opened).json()
+    expect(check.questions.length).toBeGreaterThan(0)
+    for (const q of check.questions) expect(Object.keys(q).filter(k => ['answer', 'explanation'].includes(k))).toEqual([])
+    const checkDialog = page.getByRole('dialog', { name: `Certificate check: ${name}` })
+    for (const group of await checkDialog.locator('fieldset.c4l-question').all()) await group.getByRole('radio').first().check()
+    const submitted = page.waitForResponse(r => r.url().includes('/certificate-check') && r.request().method() === 'POST')
+    await checkDialog.getByRole('button', { name: 'Submit the certificate check' }).click()
+    const result = await (await submitted).json()
+    for (const r of result.check_result.results) expect(Object.keys(r)).not.toContain('correct_answer')
+    await expect(checkDialog.getByText(/What did not change/)).toBeVisible()
+    await checkDialog.getByRole('button', { name: 'Close' }).click()
+    console.log(`Certificate check e2e: ${result.check_result.correct}/${result.check_result.total} correct, passed=${result.check_result.passed}`)
+    if (result.check_result.passed) {
+      await expect(item.getByText(/Uploaded, not verified · check passed \(counts [23]\/5\)/)).toBeVisible()
+    } else {
+      await expect(item.getByText('Uploaded, not verified (counts 0)')).toBeVisible()
+      await expect(item.getByText(/^Lessons to finish first:/)).toBeVisible()
+      await expect(item.getByRole('button', { name: /Take the certificate check/ })).toHaveCount(0)
+    }
+  })
 })

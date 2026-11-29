@@ -102,6 +102,12 @@
 .c4r-checks li.is-passed .c4r-check-icon { background: var(--color-success-soft); color: var(--color-success-text); }
 .c4r-checks li.is-failed .c4r-check-icon { background: var(--color-danger-soft); color: var(--color-danger-text); }
 .c4r-checks li.is-skipped .c4r-check-icon { color: var(--color-text-secondary); }
+.c4r-evidence-form select, .c4r-cert-check select { width: 100%; }
+.c4r-cert-answers { display: grid; gap: 6px; margin: 10px 0 0; padding: 0; list-style: none; font-size: 13px; }
+.c4r-cert-answers li { display: flex; gap: 8px; align-items: flex-start; }
+.c4r-cert-answers li.is-passed > span:first-child { color: var(--color-success-text); }
+.c4r-cert-answers li.is-failed > span:first-child { color: var(--color-danger-text); }
+.c4r-cert-answers pre { margin: 4px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 
 /* proof modal */
 .c4r-modal-backdrop { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 16px; background: rgb(8 18 37 / 55%); }

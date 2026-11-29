@@ -11,7 +11,13 @@ from pathlib import Path
 # Columns added after the first evidence release (created on existing databases automatically).
 EVIDENCE_EXTRA_COLUMNS = {"proof_type": "TEXT", "file_path": "TEXT", "file_name": "TEXT", "description": "TEXT",
                           "provisional_level": "REAL", "verified_level": "REAL", "check_details": "TEXT",
-                          "created_at": "TEXT", "status_reason": "TEXT", "reviewed_at": "TEXT", "review_note": "TEXT"}
+                          "created_at": "TEXT", "status_reason": "TEXT", "reviewed_at": "TEXT", "review_note": "TEXT",
+                          # certificate check (certificate_check.py), nullable; rows saved before it stay NULL:
+                          #   check_rule   "certificate_check" for certificates saved under the check rule
+                          #   resource_id  the dataset course or certification the certificate is linked to
+                          #   check_stage  the stage the check covers (the linked course's stage, else Beginner)
+                          #   check_json   the last certificate check result for this certificate
+                          "check_rule": "TEXT", "resource_id": "TEXT", "check_stage": "TEXT", "check_json": "TEXT"}
 
 
 # Target career taken from Component 03 (c3_link.py). Rows saved before this have NULL in both and are reported
@@ -133,8 +139,9 @@ EVIDENCE_FIELDS = ("evidence_id", "candidate_id", "skill_id", "type", "url", "st
 
 
 def _encode(field, value):
-    """check_details is a list of {check, result, detail}; stored as JSON text."""
-    return json.dumps(value) if field == "check_details" and value is not None and not isinstance(value, str) else value
+    """check_details (a list of {check, result, detail}) and check_json (a dict) are stored as JSON text."""
+    return (json.dumps(value) if field in ("check_details", "check_json") and value is not None
+            and not isinstance(value, str) else value)
 
 
 def _evidence(row):
@@ -148,6 +155,10 @@ def _evidence(row):
         record["status_reason"] = record["status_reason"] or details
         parsed = [{"check": "Result", "result": "not_checked", "detail": details}]
     record["check_details"] = parsed or []
+    try:
+        record["check_json"] = json.loads(record["check_json"]) if record["check_json"] else None
+    except ValueError:
+        record["check_json"] = None
     return record
 
 
@@ -271,6 +282,15 @@ def _create_learning_tables(db):
         message TEXT NOT NULL,
         created_at TEXT NOT NULL)""")
     db.execute("CREATE INDEX IF NOT EXISTS c4_events_candidate ON c4_learning_events (candidate_id, id)")
+    # Certificate check retry lock, per candidate and skill (not per certificate, so a new upload or deleting the
+    # certificate cannot reset it). assigned_json: {topic_id: the topic's quiz attempts when the check was failed}.
+    db.execute("""CREATE TABLE IF NOT EXISTS c4_certificate_locks (
+        candidate_id TEXT NOT NULL,
+        skill_id TEXT NOT NULL,
+        assigned_json TEXT NOT NULL DEFAULT '{}',
+        failed_at TEXT,
+        updated_at TEXT NOT NULL,
+        PRIMARY KEY (candidate_id, skill_id))""")
     db.execute("""CREATE TABLE IF NOT EXISTS c4_generated_curricula (
         skill_id TEXT PRIMARY KEY,
         provider TEXT NOT NULL,
@@ -338,6 +358,23 @@ def save_skill_learning(candidate_id, skill_id, now, **fields):
                       demonstrated_level=excluded.demonstrated_level, updated_at=excluded.updated_at""",
                    (candidate_id, skill_id, row["checkpoint"], row["placed_stage"], row["mismatch"],
                     row["demonstrated_level"], now))
+
+
+def certificate_lock(candidate_id, skill_id):
+    """The stored certificate-check retry lock for one skill, or None: {assigned: {topic_id: attempts}, failed_at}."""
+    with connection() as db:
+        row = db.execute("SELECT * FROM c4_certificate_locks WHERE candidate_id=? AND skill_id=?",
+                         (candidate_id, skill_id)).fetchone()
+    return dict(assigned=json.loads(row["assigned_json"] or "{}"), failed_at=row["failed_at"]) if row else None
+
+
+def save_certificate_lock(candidate_id, skill_id, assigned, failed_at, now):
+    """Store (or clear, with assigned={}) the retry lock for one skill."""
+    with connection() as db:
+        db.execute("""INSERT INTO c4_certificate_locks (candidate_id, skill_id, assigned_json, failed_at, updated_at)
+                      VALUES (?,?,?,?,?) ON CONFLICT(candidate_id, skill_id) DO UPDATE SET
+                      assigned_json=excluded.assigned_json, failed_at=excluded.failed_at, updated_at=excluded.updated_at""",
+                   (candidate_id, skill_id, json.dumps(assigned or {}), failed_at, now))
 
 
 def save_attempt(record):

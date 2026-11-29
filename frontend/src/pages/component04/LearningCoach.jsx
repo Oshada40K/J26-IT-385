@@ -304,7 +304,7 @@ function Section({ section, rubric, onRubric, onExercise, onWalkthrough }) {
 
 // ------------------------------------------------------------------ questions
 // Prompts may start with a few lines of code; the last line is the question itself.
-function Prompt({ text }) {
+export function Prompt({ text }) {
   const lines = String(text).split('\n')
   if (lines.length === 1) return text
   return <>{lines[lines.length - 1]}<pre className="c4l-code"><code>{lines.slice(0, -1).join('\n')}</code></pre></>
@@ -332,7 +332,7 @@ function Question({ q, index, value, onChange, levels }) {
   </fieldset>
 }
 
-function QuestionForm({ questions, submitLabel, busy, onSubmit, levels = false }) {
+export function QuestionForm({ questions, submitLabel, busy, onSubmit, levels = false }) {
   const [answers, setAnswers] = useState({})
   const answered = questions.filter(q => answers[q.id] !== undefined && answers[q.id] !== '' &&
     !(Array.isArray(answers[q.id]) && answers[q.id].length === 0)).length

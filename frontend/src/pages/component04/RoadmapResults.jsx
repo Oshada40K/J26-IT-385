@@ -7,10 +7,10 @@ import Icon from '../../components/Icon.jsx'
 import { ErrorState, PageLoader, ReloadButton, SkeletonRoadmap, SkeletonSkillGap } from '../../components/loading/index.js'
 import { cached, candidateKey, hasCached, peek, prime } from '../../api/resourceCache.js'
 import { C3TopJobs, c3SourceText, fallbackText } from './C3Career.jsx'
-import { Activity, CoachRules, NextActivityCard, RoadmapEvents, SKILL_STATUS, SkillLessons, activityRequest, lessonTotals,
-  lessonsBySkill, useLearningPlan } from './LearningCoach.jsx'
-import { deleteEvidence, generateLessons, getAnalysis, getCareerCheck, hasCvSession, listEvidence, recheckEvidence,
-  submitEvidence } from './assessmentApi.js'
+import { Activity, CoachRules, NextActivityCard, Prompt, QuestionForm, RoadmapEvents, SKILL_STATUS, SkillLessons,
+  activityRequest, lessonTotals, lessonsBySkill, useLearningPlan } from './LearningCoach.jsx'
+import { certificateCourses, deleteEvidence, generateLessons, getAnalysis, getCareerCheck, hasCvSession, listEvidence,
+  openCertificateCheck, recheckEvidence, submitCertificateCheck, submitEvidence } from './assessmentApi.js'
 import './RoadmapResults.css'
 
 const STATUS = {
@@ -88,7 +88,7 @@ function Readiness({ readiness, assessment }) {
 
 const PROOF_TYPES = [
   { value: 'github', label: 'GitHub repository', hint: 'https://github.com/<owner>/<repo> – a repository you own or contributed to' },
-  { value: 'certificate_link', label: 'Certificate link', hint: 'For example a Credly, Coursera or Microsoft Learn link' },
+  { value: 'certificate_link', label: 'Certificate link', hint: 'For example a Credly, Coursera or Microsoft Learn link (the page is never opened)' },
   { value: 'certificate_file', label: 'Certificate file', hint: 'PDF, PNG or JPG, up to 5 MB' },
 ]
 const MAX_PROOF_BYTES = 5 * 1024 * 1024
@@ -99,10 +99,19 @@ function ProofModal({ skill, onClose, onSubmitted }) {
   const [url, setUrl] = useState('')
   const [file, setFile] = useState(null)
   const [description, setDescription] = useState('')
+  const [courses, setCourses] = useState(null)              // { check_available, courses } for certificates
+  const [resourceId, setResourceId] = useState('')
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
   const isFile = type === 'certificate_file'
+  const isCertificate = type !== 'github'
   const id = `c4r-proof-${skill.skill_id}`
+
+  useEffect(() => {
+    let active = true
+    certificateCourses(skill.skill_id).then(data => { if (active) setCourses(data) }).catch(() => { if (active) setCourses(null) })
+    return () => { active = false }
+  }, [skill.skill_id])
 
   useEffect(() => {
     const onKey = event => { if (event.key === 'Escape') onClose() }
@@ -118,7 +127,8 @@ function ProofModal({ skill, onClose, onSubmitted }) {
     setSaving(true)
     setError('')
     try {
-      onSubmitted(await submitEvidence(skill.skill_id, type, isFile ? null : url.trim(), { file: isFile ? file : null, description: description.trim() }))
+      onSubmitted(await submitEvidence(skill.skill_id, type, isFile ? null : url.trim(),
+        { file: isFile ? file : null, description: description.trim(), resourceId: isCertificate ? resourceId : '' }))
     } catch (err) {
       setError(err.message)                                  // validation messages from the API
       setSaving(false)
@@ -128,8 +138,9 @@ function ProofModal({ skill, onClose, onSubmitted }) {
   return <div className="c4r-modal-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) onClose() }}>
     <div className="card c4r-modal" role="dialog" aria-modal="true" aria-labelledby={`${id}-title`}>
       <h3 id={`${id}-title`}>Add proof for {skill.skill_name}</h3>
-      <p className="muted">Optional. A GitHub repository that is yours and uses this skill, or a certificate from a trusted site, gives a provisional level of 3/5. An uploaded certificate file counts as 2/5 until a reviewer checks it. Component 01 can confirm a higher level later.</p>
+      <p className="muted">Optional. A GitHub repository that is yours and uses this skill gives a provisional level of 3/5. A certificate (link or file) is uploaded, not verified: it counts only after you pass the system's certificate check, or when a reviewer or Component 01 confirms it.</p>
       {type === 'github' && <p className="muted">We compare the repository owner and contributors with the GitHub username in your Component 01 CV upload, then look for signs of {skill.skill_name} in its languages, topics, README and files.</p>}
+      {isCertificate && courses && !courses.check_available && <p className="c4r-note">There is no certificate check for {skill.skill_name} in C4 yet, so a certificate counts only when a reviewer approves it or your updated CV shows the skill. A GitHub repository can count now.</p>}
       <form className="c4r-evidence-form" onSubmit={handleSubmit} noValidate>
         <fieldset>
           <legend>Type of proof</legend>
@@ -146,6 +157,14 @@ function ProofModal({ skill, onClose, onSubmitted }) {
           : <><label htmlFor={`${id}-url`}>Link</label>
             <input id={`${id}-url`} type="url" value={url} placeholder="https://" aria-invalid={Boolean(error)}
               aria-describedby={error ? `${id}-error` : undefined} onChange={event => { setUrl(event.target.value); setError('') }} /></>}
+        {isCertificate && courses?.courses?.length > 0 && <>
+          <label htmlFor={`${id}-course`}>Course this certificate is from <small className="muted">(optional)</small></label>
+          <select id={`${id}-course`} value={resourceId} onChange={event => setResourceId(event.target.value)}>
+            <option value="">Not listed / not sure (the check covers Beginner topics)</option>
+            {courses.courses.map(c => <option key={c.resource_id} value={c.resource_id}>{c.title} · {c.level} {c.type}</option>)}
+          </select>
+          <small className="muted">The course's level sets which topics the certificate check covers (it counts at most 3/5).</small>
+        </>}
         <label htmlFor={`${id}-description`}>Description <small className="muted">(optional)</small></label>
         <textarea id={`${id}-description`} rows={2} maxLength={500} value={description} onChange={event => setDescription(event.target.value)}
           placeholder="What does this show about your skill?" />
@@ -162,10 +181,10 @@ function ProofModal({ skill, onClose, onSubmitted }) {
 function EvidenceBadge({ skill, onRetry }) {
   const status = skill.evidence_status
   if (status === 'pending') return <div className="c4r-evidence-status is-pending">
-    <span>Proof submitted – pending{skill.evidence_level ? ` (counts as ${Math.round(skill.evidence_level)}/5 for now)` : ''}</span>
+    <span>Proof submitted – not counted yet</span>
     {skill.evidence_detail && <small className="c4r-evidence-reason">{skill.evidence_detail} See “My evidence” below.</small>}
   </div>
-  if (status === 'provisional') return <p className="c4r-evidence-status is-provisional">Provisionally verified ({Math.round(skill.evidence_level ?? 3)}/5)</p>
+  if (status === 'provisional') return <p className="c4r-evidence-status is-provisional">Counts provisionally ({Math.round(skill.evidence_level ?? 0)}/5, not verified)</p>
   if (status === 'verified') return <p className="c4r-evidence-status is-verified">✓ Verified</p>
   if (status === 'rejected') return <div className="c4r-evidence-status is-rejected">
     <span>Proof not accepted: {skill.evidence_detail || 'it could not be matched to this skill.'}</span>
@@ -230,18 +249,75 @@ const CHECK_RESULT = {
 const PROOF_LABEL = { github: 'GitHub repository', certificate_link: 'Certificate link', certificate_file: 'Certificate file' }
 
 function evidenceStatusLabel(item) {
-  if (item.status === 'pending') return item.proof_type === 'certificate_file'
-    ? `Pending review (counts as ${Math.round(item.provisional_level ?? 2)}/5)` : 'Pending'
+  if (item.certificate) {                                    // certificates: how the system counts them now
+    const level = item.usable_level != null ? ` (counts ${Math.round(item.usable_level)}/5)` : ' (counts 0)'
+    return item.certificate.state === 'check_passed' ? `${item.certificate.label} · check passed${level}` : `${item.certificate.label}${level}`
+  }
+  if (item.status === 'pending') return 'Pending'
   if (item.status === 'provisional') return `Provisionally verified (${Math.round(item.provisional_level ?? 3)}/5)`
   if (item.status === 'verified') return `✓ Verified${item.verified_level != null ? ` (${Math.round(item.verified_level)}/5)` : ''}`
   if (item.status === 'rejected') return 'Not accepted'
   return item.status
 }
 
+// The system's certificate check for one certificate: questions without answers, then what it changed and what it
+// did not. The answers are never shown afterwards (each stage has only a few questions).
+function CertificateCheckModal({ item, onClose, onDone }) {
+  const [state, setState] = useState({ loading: true, error: '', check: null, result: null, busy: false })
+  useEffect(() => {
+    let active = true
+    openCertificateCheck(item.evidence_id)
+      .then(check => { if (active) setState(s => ({ ...s, loading: false, check })) })
+      .catch(err => { if (active) setState(s => ({ ...s, loading: false, error: err.message })) })
+    return () => { active = false }
+  }, [item.evidence_id])
+  useEffect(() => {
+    const onKey = event => { if (event.key === 'Escape') onClose() }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [onClose])
+
+  async function submit(answers) {
+    setState(s => ({ ...s, busy: true, error: '' }))
+    try {
+      const response = await submitCertificateCheck(item.evidence_id, answers)
+      setState(s => ({ ...s, busy: false, result: response }))
+      onDone(response)
+    } catch (err) { setState(s => ({ ...s, busy: false, error: err.message })) }
+  }
+
+  const { check, result } = state
+  const outcome = result?.check_result
+  return <div className="c4r-modal-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) onClose() }}>
+    <div className="card c4r-modal c4r-cert-check" role="dialog" aria-modal="true" aria-labelledby="c4r-cert-check-title">
+      <h3 id="c4r-cert-check-title">Certificate check: {item.skill_name}</h3>
+      {state.loading && <p className="muted">Loading the questions…</p>}
+      {state.error && <p className="error-message" role="alert">{state.error}</p>}
+      {check && !outcome && <>
+        <p className="muted">{check.reason}</p>
+        <QuestionForm questions={check.questions} submitLabel="Submit the certificate check" busy={state.busy} onSubmit={submit} />
+      </>}
+      {outcome && <div className="c4r-cert-result" role="status">
+        <p className={`c4r-evidence-status ${outcome.passed ? 'is-provisional' : 'is-pending'}`}>
+          {outcome.passed ? 'Passed' : 'Not passed'} · {outcome.correct}/{outcome.total} correct</p>
+        <p>{outcome.message}</p>
+        <ul className="c4r-cert-answers">{outcome.results.map(r => <li key={r.id} className={r.correct ? 'is-passed' : 'is-failed'}>
+          <span aria-hidden="true">{r.correct ? '✓' : '✗'}</span> <span><Prompt text={r.prompt} /> <small className="muted">({r.concept})</small></span>
+        </li>)}</ul>
+        <p className="muted"><small>The answers are not shown: the lessons explain these ideas.</small></p>
+      </div>}
+      <div className="c4r-actions c4r-modal-actions">
+        <button type="button" className="button-secondary" onClick={onClose}>{outcome ? 'Close' : 'Cancel'}</button>
+      </div>
+    </div>
+  </div>
+}
+
 function EvidencePanel({ version, onEvidenceChange }) {
   const [items, setItems] = useState([])
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(null)                     // { id, action: 'remove' | 'recheck' }
+  const [checking, setChecking] = useState(null)             // the certificate whose check is open
 
   useEffect(() => {
     let active = true
@@ -261,7 +337,7 @@ function EvidencePanel({ version, onEvidenceChange }) {
   const isBusy = (item, action) => busy?.id === item.evidence_id && busy.action === action
   return <section className="card c4r-section" aria-labelledby="c4r-evidence-title">
     <h2 id="c4r-evidence-title">My evidence</h2>
-    <p className="muted">Proof you added for claimed skills, with what was checked. Removing or re-checking an item updates your roadmap.</p>
+    <p className="muted">Proof you added for claimed skills, with what was checked. Removing or re-checking an item updates your roadmap. Certificates are uploaded, not verified: they count after the system's certificate check.</p>
     {error && <p className="error-message" role="alert">{error}</p>}
     <ul className="c4r-evidence-list">
       {items.map(item => <li key={item.evidence_id} className={`c4r-evidence-item is-${item.status}`}>
@@ -286,7 +362,11 @@ function EvidencePanel({ version, onEvidenceChange }) {
             </li>
           })}</ul>
         </details>}
+        {item.certificate?.course && <p className="muted"><small>Linked course: {item.certificate.course.title} ({item.certificate.course.level})</small></p>}
+        {item.certificate?.locked_lessons?.length > 0 && <p className="c4r-note">Lessons to finish first: {item.certificate.locked_lessons.join(', ')}</p>}
         <div className="c4r-actions c4r-evidence-actions">
+          {item.certificate?.can_take_check && <button type="button" disabled={Boolean(busy)} onClick={() => setChecking(item)}>
+            {item.certificate.state === 'check_failed' ? 'Take the certificate check again' : 'Take the certificate check'}</button>}
           {item.can_recheck && <button type="button" className="button-secondary" disabled={Boolean(busy)} onClick={() => run(item, 'recheck')}>
             {isBusy(item, 'recheck') ? 'Checking…' : 'Check again'}</button>}
           <button type="button" className="button-secondary c4r-remove" disabled={Boolean(busy)} onClick={() => run(item, 'remove')}>
@@ -294,6 +374,7 @@ function EvidencePanel({ version, onEvidenceChange }) {
         </div>
       </li>)}
     </ul>
+    {checking && <CertificateCheckModal item={checking} onClose={() => setChecking(null)} onDone={onEvidenceChange} />}
   </section>
 }
 

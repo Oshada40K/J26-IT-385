@@ -23,6 +23,8 @@ Owner: Dewmi. Frontend: `frontend/src/pages/component04/`. Route: `/component04`
 | `tutor.py` | Adaptive tutor rules (pure functions): placement, topic states, next activity, grading, decisions, lesson composition. |
 | `learning.py` | Tutor service: ownership checks, plan, activities, attempts, roadmap regeneration and history. |
 | `curriculum/` | Curated lessons for 9 skills (SK001 Programming Fundamentals, SK002 Python, SK008 OOP, SK009 DSA, SK010 SQL, SK014 Git, SK017 HTML and CSS, SK004 JavaScript, SK003 Java): 43 topics, 215 questions, 129 exercises, validated at load. |
+| `evidence_check.py` | Simple checks for optional proof right after upload (GitHub REST API; certificate link format and file type). |
+| `certificate_check.py` | The system's certificate check: how a certificate counts (applied on read), the questions, grading, assigned lessons and the retry lock. |
 | `lesson_provider.py` | Optional AI lesson generation (server-side key only); output must pass the same validation. |
 | `trained_models/` | `A_gap.joblib`, `A_severity.joblib`, `C_readiness.joblib`, `D_forecast.joblib`, `c4_config.json`. |
 | `inputs/` | O*NET requirements, skills catalogue, prerequisites, learning resources. |
@@ -105,10 +107,13 @@ It never changes a skill's entry stage.
 
 | Method | Path | Notes |
 |---|---|---|
-| POST | `/api/roadmap/evidence` | multipart/form-data (or JSON): `candidate_id`, `skill_id`, `proof_type` = github \| certificate_link \| certificate_file, `url` or `file` (PDF/PNG/JPG, max 5 MB), `description`. Returns the evidence + regenerated `analysis`. |
+| POST | `/api/roadmap/evidence` | multipart/form-data (or JSON): `candidate_id`, `skill_id`, `proof_type` = github \| certificate_link \| certificate_file, `url` or `file` (PDF/PNG/JPG, max 5 MB), `description`, `resource_id` (optional, certificates only: the dataset course or certification it is from; a course for another skill, an excluded or unknown id: 400). Returns the evidence + regenerated `analysis`. |
+| GET | `/api/roadmap/certificate-courses/{skill_id}` | The courses and certifications a certificate for this skill can be linked to, and whether the skill has a certificate check. |
+| GET | `/api/roadmap/evidence/{evidence_id}/certificate-check` | The certificate check's questions (never the answers). Own certificate only (401/403/404); GitHub proof: 400; already decided, no check for the skill, or locked after a failed check: 409 with the reason. |
+| POST | `/api/roadmap/evidence/{evidence_id}/certificate-check` | `{"answers": {question_id: option index}}`. Returns the certificate, `check_result` (passed, score, what changed and what did not, assigned lessons; never the answers) and the regenerated `analysis`. |
 | GET | `/api/roadmap/evidence/{candidate_id}` | The student's evidence (own candidate only). |
 | DELETE | `/api/roadmap/evidence/{evidence_id}` | Removes own evidence (and its file); returns the regenerated `analysis`. |
-| POST | `/api/roadmap/evidence/{evidence_id}/recheck` | "Check again" for own GitHub / certificate links (e.g. GitHub was unreachable). Files: 400; already decided (verified or reviewed): 409. Returns the evidence + `analysis`. |
+| POST | `/api/roadmap/evidence/{evidence_id}/recheck` | "Check again" for own GitHub links (e.g. GitHub was unreachable). Certificates (links and files): 400, they take the certificate check instead; already decided (verified or reviewed): 409. Returns the evidence + `analysis`. |
 | POST | `/api/roadmap/evidence/{evidence_id}/review` | Reviewer decision `{"decision": "approve" \| "reject", "level": 1-3, "note": "..."}`. **403 unless `C4_ALLOW_REVIEW=1`.** There is no reviewer login yet, so keep it off outside local testing. Approve: `provisional` at `level` (default and max 3/5); reject: adds nothing. |
 
 Invalid input returns **400** with a clear message (`errors.EvidenceError`). Files are stored in the private folder
@@ -123,14 +128,77 @@ plain string are returned as a one-item list.
 | Proof | Check | Result |
 |---|---|---|
 | github | Link cleaned to `https://github.com/<owner>/<repo>` (removes `.git`, trailing `/`, `/tree/...`, `/blob/...`, query). GitHub REST API (`GITHUB_TOKEN` optional but recommended: 60 calls/hour without it; 5 s timeout, follows redirects for renamed repos): **1.** exists and not empty; **2.** ownership: the owner is one of the student's GitHub usernames from the latest C1 assessment (`external_profiles`), or one of them is in the contributors list (a fork alone does not count); **3.** skill usage (`SKILL_RULES`): languages, name/description/topics, README, file names (e.g. `serverless.yml`, `.aws/`), and up to 3 dependency files (e.g. `boto3`, `aws-sdk` in `requirements.txt` / `package.json`). | all pass: `provisional` 3/5; not found / empty / not the student's / no skill signs: `rejected` + reason; no GitHub username in C1: `pending` ("add your GitHub username in Component 01, then Check again"); network error / rate limit: `pending` ("Could not reach GitHub, try again.") |
-| certificate_link | URL is never fetched; domain must be on `TRUSTED_CERTIFICATE_DOMAINS` | trusted: `provisional` 3/5; otherwise `pending` |
-| certificate_file | cannot be checked automatically | `pending` review, counts as 2/5 until a reviewer decides |
+| certificate_link | URL is never fetched. The domain is compared with `TRUSTED_CERTIFICATE_DOMAINS` as information only ("Known certificate site", `not_checked`): a site name does not prove a certificate | "Uploaded, not verified": counts nothing until the certificate check (below) |
+| certificate_file | file type and size only; the file is never read | "Uploaded, not verified": counts nothing until the certificate check (below) |
 
-**In the analysis:** proficiency = max(CV level, best usable proof level) / 5. Usable: provisional (capped at
-`PROVISIONAL_LEVEL_LINK` = 3), pending file (`PROVISIONAL_LEVEL_FILE` = 2), verified (level from Component 01).
-Rejected and pending links add nothing. Each skill has `evidence_status`, `evidence_source`
-(`CV` / `GitHub (provisional)` / `Certificate (provisional)` / `Certificate (pending review)` /
-`Certificate (reviewer approved)`), `evidence_level` and `evidence_detail` (the evidence's `status_reason`). Provisional proof therefore also raises the readiness score.
+**In the analysis:** proficiency = max(CV level, best usable proof level) / 5. Usable: provisional GitHub proof (capped at
+`PROVISIONAL_LEVEL_LINK` = 3), a certificate that passed the certificate check or was approved by a reviewer (at most
+3/5), verified (level from Component 01). Rejected proof, pending proof and unchecked certificates add nothing. Each
+skill has `evidence_status`, `evidence_source` (`CV` / `GitHub (provisional)` / `Certificate (certificate check passed)` /
+`Certificate (reviewer approved)` / `Component 01 (verified)`), `evidence_level` and `evidence_detail` (the evidence's
+reason). Provisional proof therefore also raises the readiness score.
+
+### Certificates: the system's certificate check
+
+C4 cannot verify a certificate: no issuer adapters exist, links are never opened, files are never read, and no name on
+a certificate is compared with the student. So **every certificate, link or file, is "Uploaded, not verified"** and
+counts nothing on its own. It counts only when one of these happens (`certificate_check.py`):
+
+| Path | Counts as | Notes |
+|---|---|---|
+| The student passes the **certificate check** | min(stage level, 3)/5: Beginner 2, Intermediate 3, Advanced 3 (capped like tutor evidence, `tutor_level_cap`) | The status stays "Uploaded, not verified": the check shows the student knows the topics, not that the certificate is real |
+| A reviewer approves it (`C4_ALLOW_REVIEW=1`) | at most 3/5 | unchanged; also works without the check, and for skills with no check |
+| Component 01 verifies it, or the updated CV shows the skill (`sync_evidence`) | the CV / Component 01 level | unchanged |
+
+**The check.** The diagnostic questions of the curated lessons (`curriculum/`) for every topic from Beginner up to the
+check's stage, never AI-generated questions. The stage is the linked course's stage (`resource_id`, chosen from the
+skill's courses and certifications in `learning_resources.csv`), or Beginner when no course is linked, so a certificate
+without a linked course counts at most 2/5. Pass mark: the tutor's `diagnostic_pass` (80%). The answers are never
+returned, before or after the check; the result lists only which questions and ideas were missed. A passed check
+also marks its fully correct topics as mastered (source `certificate`); a topic with a wrong answer gets a revision
+lesson. Levels are combined by maximum, never added (certificate, lessons, CV).
+
+**Retry rule (no unlimited guessing).** After a failed check the system assigns the lessons for every topic with a
+wrong answer: topics not yet mastered become `needs_revision` (source `certificate`, step-by-step version), and topics
+already mastered stay mastered (a failed check never lowers what lessons showed). The check unlocks again only when
+each assigned topic's quiz has been passed after the failure (state mastered, source quiz, more quiz attempts than at
+the failure). The lock is stored on the server per student and skill (`c4_certificate_locks`), so uploading another
+certificate or deleting this one does not reset it. A second attempt before that is refused with 409 and a message
+naming the lessons to finish.
+
+**Skills without a check.** Only the 9 curated skills have question banks: Programming Fundamentals, Python, SQL, Git,
+OOP, DSA, HTML and CSS, JavaScript and Java. For the other 76 of the 85 skills (AWS, for example) the certificate is
+shown as "No check available yet for this skill", counts 0, and the reason says: "There is no check for AWS in C4 yet,
+so this certificate does not count on its own. It still counts when a reviewer approves it, or when your updated CV in
+Component 01 shows the skill." followed by a suggestion to add GitHub proof.
+
+**Old certificate rows.** The rule is applied when evidence is read (`_usable_level`, `evidence_summary`,
+`public_evidence`), so rows saved before it keep their stored `status`, `provisional_level` and `status_reason`
+(returned as `stored_status`); nothing is rewritten or deleted, and the change is reversible. They are shown with a
+reason explaining that they used to count (a file 2/5, a known-site link 3/5) and now need the check. A certificate
+saved under the rule has `check_rule = certificate_check` and its `check_stage`.
+
+**Behaviour changes (commit 4), for the documentation:**
+
+| | Before | After |
+|---|---|---|
+| Certificate file | "pending", counts **2/5 immediately** | "Uploaded, not verified", counts **0** until the certificate check is passed |
+| Link on a known (trusted) site | "provisional", counts **3/5 immediately**; the page was never opened | "Uploaded, not verified", counts **0** until the check is passed; the site match is shown as information only |
+| Link on another site | "pending", counts 0 (waits for a reviewer) | the same as any link: "Uploaded, not verified", then the check |
+| Check passed | – | counts min(stage level, 3)/5: 2/5 without a linked course, 3/5 with an Intermediate or Advanced course |
+| Check failed | – | counts 0; the missed topics' lessons are assigned; the check is locked until their quizzes are passed |
+| Skill without a question bank | as above | "No check available yet for this skill", counts 0, with the reason text above |
+| Certificate linked to another skill's course | not possible (no course link) | refused with 400 ("This course is for X, not Y"), gives nothing |
+| "Check again" on a certificate link | re-ran the domain check | not offered (400): certificates take the certificate check |
+| Reviewer approval (`C4_ALLOW_REVIEW=1`) | provisional, at most 3/5 | unchanged |
+| Component 01 verification / CV sync | verified at the CV level | unchanged |
+| GitHub proof | – | unchanged |
+
+**Limitations.** Each stage has only 2–4 questions (2 per topic, all single choice; for example Java Beginner has 4,
+so passing needs 4/4; OOP Beginner has 2), so the check is a small sample of the topics, and the same questions come
+back on a retry; the retry lock, the hidden answers and the assigned lessons reduce guessing but do not remove it.
+Passing the check shows knowledge of the topics, not that the student earned the certificate. Assigned lessons can
+only be opened while the skill is in the student's roadmap.
 
 **Component 01 (main verifier):**
 - `service.send_to_component01(evidence)` POSTs the evidence metadata to `C1_EVIDENCE_ENDPOINT` when that env var
@@ -269,6 +337,7 @@ cd backend
 .venv\Scripts\python -m unittest tests.component04_roadmap.test_c4 -v   # C4 only
 .venv\Scripts\python -m unittest tests.component04_roadmap.test_tutor tests.component04_roadmap.test_learning_api -v   # learning coach
 .venv\Scripts\python -m unittest tests.component04_roadmap.test_c3_link -v   # career from Component 03 (stub C03, never the real model)
+.venv\Scripts\python -m unittest tests.component04_roadmap.test_certificate_check -v   # certificate check, cap, retry lock, old rows
 .venv\Scripts\python -m unittest discover -s tests                   # whole backend (as in CI)
 ```
 

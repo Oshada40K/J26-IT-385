@@ -76,9 +76,9 @@ export function getAssessment(assessmentId) {
   return request(`/${encodeURIComponent(assessmentId)}`, { headers: authHeaders() })
 }
 
-// Optional proof for a claimed skill; stored as "pending" until a new CV assessment confirms it.
-// Sent as multipart/form-data; the response includes the regenerated roadmap in "analysis".
-export function submitEvidence(skillId, type, url, { file, description } = {}) {
+// Optional proof for a claimed skill. Sent as multipart/form-data; the response includes the regenerated roadmap in
+// "analysis". A certificate may be linked to a dataset course (resourceId): it sets the stage its certificate check covers.
+export function submitEvidence(skillId, type, url, { file, description, resourceId } = {}) {
   const body = new FormData()
   body.append('candidate_id', savedSession()?.candidate_id || '')
   body.append('skill_id', skillId)
@@ -86,7 +86,24 @@ export function submitEvidence(skillId, type, url, { file, description } = {}) {
   if (url) body.append('url', url)
   if (file) body.append('file', file)
   if (description) body.append('description', description)
+  if (resourceId) body.append('resource_id', resourceId)
   return request('/evidence', { method: 'POST', headers: authHeaders(), body }, ROOT)
+}
+
+// The dataset courses and certifications a certificate for this skill can be linked to.
+export function certificateCourses(skillId) {
+  return request(`/certificate-courses/${encodeURIComponent(skillId)}`, {}, ROOT)
+}
+
+// The system's certificate check: questions (never the answers), then the graded result + regenerated "analysis".
+export function openCertificateCheck(evidenceId) {
+  return request(`/evidence/${encodeURIComponent(evidenceId)}/certificate-check`, { headers: authHeaders() }, ROOT)
+}
+
+export function submitCertificateCheck(evidenceId, answers) {
+  return request(`/evidence/${encodeURIComponent(evidenceId)}/certificate-check`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', ...authHeaders() }, body: JSON.stringify({ answers }),
+  }, ROOT)
 }
 
 export function listEvidence() {

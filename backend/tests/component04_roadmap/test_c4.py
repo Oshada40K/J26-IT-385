@@ -619,32 +619,42 @@ class C4Tests(unittest.TestCase):
         steps = [s for stage in body["analysis"]["roadmap"]["stages"] for s in stage["steps"]]
         self.assertFalse(any(s["skill_id"] == "SK003" and s["reason"] == "verify claimed skill" for s in steps))
 
+    # Commit 4: a known certificate site is information only. Every link is "Uploaded, not verified" and counts
+    # nothing until the certificate check (tests/component04_roadmap/test_certificate_check.py)
     @needs_models
-    def test_certificate_links_trusted_domain_only(self):
-        candidate_id, headers, _ = self.claimed_java()
-        trusted = self.proof(headers, candidate_id, "certificate_link", "https://www.credly.com/badges/java-se-11").json()
-        self.assertEqual((trusted["status"], trusted["provisional_level"]), ("provisional", 3))
-        for link in ("https://my-certificates.example.com/java", "https://www.linkedin.com/in/student"):
-            unknown = self.proof(headers, candidate_id, "certificate_link", link).json()
-            self.assertEqual((unknown["status"], unknown["provisional_level"]), ("pending", None), link)
+    def test_certificate_links_count_nothing_before_the_check(self):
+        candidate_id, headers, url = self.claimed_java()
+        for link in ("https://www.credly.com/badges/java-se-11", "https://my-certificates.example.com/java",
+                     "https://www.linkedin.com/in/student"):
+            body = self.proof(headers, candidate_id, "certificate_link", link).json()
+            self.assertEqual((body["status"], body["provisional_level"], body["usable_level"]), ("pending", None, None))
+            self.assertEqual(body["certificate"]["label"], "Uploaded, not verified")
+            self.assertEqual(self.checks(body)["Known certificate site"], "not_checked")
+            self.assertEqual(self.checks(body)["Certificate check"], "not_checked")
+            self.assertFalse(body["can_recheck"])
         self.github_get.assert_not_called()                    # certificate links are never fetched
+        java = self.java(self.client.get(url, headers=headers).json())
+        self.assertEqual((java["current_level"], java["status"]), (0, "unverified"))
 
+    # Commit 4: an uploaded file no longer counts 2/5 at once; it counts nothing until the certificate check
     @needs_models
-    def test_certificate_file_is_pending_at_level_2(self):
+    def test_certificate_file_is_uploaded_not_verified(self):
         candidate_id, headers, url = self.claimed_java()
         response = self.proof(headers, candidate_id, "certificate_file", file=("Java Cert.pdf", self.PDF, "application/pdf"))
         self.assertEqual(response.status_code, 201, response.text)
         body = response.json()
-        self.assertEqual((body["status"], body["provisional_level"], body["file_name"]), ("pending", 2, "Java Cert.pdf"))
-        self.assertIn("2/5", body["status_reason"])
+        self.assertEqual((body["status"], body["provisional_level"], body["file_name"]), ("pending", None, "Java Cert.pdf"))
+        self.assertEqual((body["certificate"]["label"], body["certificate"]["state"]), ("Uploaded, not verified", "not_checked"))
+        self.assertIn("certificate check", body["status_reason"])
         self.assertEqual([(c["check"], c["result"]) for c in body["check_details"]],
-                         [("File type and size", "passed"), ("Reviewer check", "not_checked")])
-        self.assertFalse(body["can_recheck"])                  # files wait for a reviewer
+                         [("File type and size", "passed"), ("Reviewer check", "not_checked"),
+                          ("Certificate check", "not_checked")])
+        self.assertFalse(body["can_recheck"])                  # certificates take the certificate check instead
         self.assertNotIn("file_path", body)                    # the private path is never returned
         stored = list((Path(self.temp.name) / "evidence").iterdir())
         self.assertEqual([p.read_bytes() for p in stored], [self.PDF])
         java = self.java(body["analysis"])
-        self.assertEqual((java["current_level"], java["evidence_source"]), (2, "Certificate (pending review)"))
+        self.assertEqual((java["current_level"], java["status"]), (0, "unverified"))   # a file never closes a gap alone
 
     @needs_models
     def test_rejected_evidence_does_not_change_proficiency(self):
@@ -862,12 +872,13 @@ class C4Tests(unittest.TestCase):
         self.assertEqual(result["check_details"][-1], {"check": "Shows AWS", "result": "not_checked",
                                                        "detail": "GitHub rate limit reached. Nothing was decided."})
 
-    def test_certificate_file_counts_as_level_2(self):
+    def test_certificate_file_counts_nothing_until_checked(self):
         result = evidence_check.check("certificate_file", None, "AWS", file_name="aws.png", file_size=2048)
-        self.assertEqual((result["status"], result["provisional_level"]), ("pending", 2))
-        item = {"status": "pending", "type": "certificate_file", "proof_type": "certificate_file", "provisional_level": 2}
-        self.assertEqual(service._usable_level(item), 2)                         # counts in the roadmap
-        self.assertEqual(service._usable_level({**item, "status": "rejected"}), None)
+        self.assertEqual((result["status"], result["provisional_level"]), ("pending", None))
+        item = {"status": "pending", "type": "certificate_file", "proof_type": "certificate_file", "skill_id": "SK003",
+                "provisional_level": 2}                         # a row saved before the certificate check rule
+        self.assertIsNone(service._usable_level(item))         # no longer counts 2/5 on read; the row is not changed
+        self.assertIsNone(service._usable_level({**item, "status": "rejected"}))
 
     def test_review_endpoint_is_disabled_by_default(self):
         candidate_id, headers = self.github_student()

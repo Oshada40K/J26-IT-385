@@ -11,7 +11,7 @@ from uuid import uuid4
 
 import httpx
 
-from . import c3_link, evidence_check, repository
+from . import c3_link, certificate_check, evidence_check, repository
 from .errors import EvidenceError, ModelsUnavailable
 
 MIN_SKILLS, MAX_SKILLS = 10, 15
@@ -170,8 +170,7 @@ def cv_levels(c1):
 
 # Evidence status shown for a skill with several items (best wins) and source labels for the UI.
 EVIDENCE_STATUS_ORDER = {"rejected": 0, "pending": 1, "provisional": 2, "verified": 3}
-EVIDENCE_SOURCE = {"github": "GitHub (provisional)", "certificate_link": "Certificate (provisional)",
-                   "certificate_file": "Certificate (pending review)"}
+EVIDENCE_SOURCE = {"github": "GitHub (provisional)"}      # certificates: certificate_check.view gives the source
 
 
 def _now():
@@ -183,22 +182,46 @@ def _safe_file_name(name):
     return re.sub(r"[^A-Za-z0-9._ -]", "_", Path(name or "certificate").name)[:100]
 
 
-RECHECKABLE = ("github", "certificate_link")
+RECHECKABLE = ("github",)            # certificates are never re-checked by their link: they take the certificate check
 
 
 def can_recheck(item):
-    """Links can be checked again (e.g. GitHub was unreachable) until Component 01 or a reviewer decides."""
+    """GitHub links can be checked again (e.g. GitHub was unreachable) until Component 01 or a reviewer decides."""
     return ((item.get("proof_type") or item["type"]) in RECHECKABLE and item["status"] != "verified"
             and not item.get("reviewed_at"))
 
 
 def public_evidence(item):
-    """Evidence as returned to the student (the private file path is never exposed)."""
-    out = {k: v for k, v in item.items() if k not in ("file_path", "verified_by_c1_assessment_id")}
+    """Evidence as returned to the student (the private file path is never exposed). Certificates are shown as the
+    system counts them now (certificate_check.view); the stored status is returned unchanged as stored_status."""
+    out = {k: v for k, v in item.items() if k not in ("file_path", "verified_by_c1_assessment_id", "check_json",
+                                                      "check_rule", "check_stage")}
     out["proof_type"] = item.get("proof_type") or item["type"]
     out["created_at"] = item.get("created_at") or item["submitted_at"]
     out["skill_name"] = engine().name.get(item["skill_id"], item["skill_id"])
     out["can_recheck"] = can_recheck(item)
+    out["stored_status"] = item["status"]
+    if not certificate_check.is_certificate(item):
+        out["usable_level"] = _usable_level(item)
+        return out
+    v = certificate_check.view(item, out["skill_name"], certificate_check.retry_lock(item["candidate_id"], item["skill_id"]))
+    step = certificate_check.check_step(v["state"])
+    course = None
+    if item.get("resource_id"):
+        try:
+            course = certificate_check.linked_resource(item["skill_id"], item["resource_id"], out["skill_name"])
+        except EvidenceError:
+            course = None                                    # the course has left the dataset since
+    out.update(status=v["status"], status_reason=v["reason"], usable_level=v["level"],
+               check_details=list(item["check_details"]) + ([step] if step else []),
+               certificate=dict(state=v["state"], label=v["label"], check_available=v["check_available"],
+                                can_take_check=v["can_take_check"], check_stage=v["check_stage"],
+                                questions=v["questions"], level_if_passed=v["level_if_passed"],
+                                locked_lessons=(v["lock"] or {}).get("titles", []), course=course,
+                                last_check={k: (item.get("check_json") or {}).get(k) for k in
+                                            ("result", "correct", "total", "stage", "level", "checked_at")}
+                                if item.get("check_json") else None,
+                                legacy=item.get("check_rule") != certificate_check.RULE))
     return out
 
 
@@ -222,6 +245,11 @@ def submit_evidence(submission, candidate_id, upload=None):
     proof_type = submission.proof_type or submission.type
     file_name, content = upload or (None, None)
     url = evidence_check.validate_submission(proof_type, submission.url, file_name, content, submission.description)
+    course = None
+    if submission.resource_id:
+        if proof_type not in certificate_check.CERTIFICATE_TYPES:
+            raise EvidenceError("Only a certificate can be linked to a course.")
+        course = certificate_check.linked_resource(submission.skill_id, submission.resource_id, eng.name[submission.skill_id])
     evidence_id, now, stored = uuid4().hex, _now(), None
     if proof_type == "certificate_file":                     # private folder, never a public/static one
         folder = repository.evidence_dir()
@@ -238,6 +266,9 @@ def submit_evidence(submission, candidate_id, upload=None):
         "submitted_at": now, "created_at": now,
         "cv_level_at_submission": cv_levels(c1_profile(candidate_id)).get(submission.skill_id, 0.0),
     }
+    if proof_type in certificate_check.CERTIFICATE_TYPES:     # counts only after the certificate check
+        record.update(check_rule=certificate_check.RULE, resource_id=course["resource_id"] if course else None,
+                      check_stage=course["level"] if course else certificate_check.DEFAULT_STAGE)
     repository.save_evidence(record)
     send_to_component01(record)
     return {**public_evidence(repository.get_evidence(evidence_id)), "analysis": regenerate(candidate_id)}
@@ -249,7 +280,8 @@ def recheck_evidence(evidence_id, owner):
     item = _own_evidence(evidence_id, owner)
     proof_type = item.get("proof_type") or item["type"]
     if proof_type not in RECHECKABLE:
-        raise EvidenceError("Uploaded files cannot be checked automatically; they wait for a reviewer.", 400)
+        raise EvidenceError("Certificates are not checked again by their link or file: they count after you pass the "
+                            "certificate check, or when a reviewer or Component 01 confirms them.", 400)
     if not can_recheck(item):
         raise EvidenceError("This proof has already been decided, so it cannot be checked again.", 409)
     url = item["url"]
@@ -341,34 +373,38 @@ def send_to_component01(evidence):
 
 
 def _usable_level(item):
-    """Level (0-5) this evidence may add. C4's own checks never go above the provisional level."""
-    proof_type = item.get("proof_type") or item["type"]
+    """Level (0-5) this evidence may add. C4's own checks never go above the provisional level. Certificates follow
+    the certificate-check rule (certificate_check.view), applied here on read, so stored values are never changed."""
+    if certificate_check.is_certificate(item):
+        return certificate_check.view(item, item["skill_id"])["level"]
     if item["status"] == "verified":
         return item.get("verified_level")                   # from Component 01 (None: the CV already shows it)
     if item["status"] == "provisional":
         return min(item.get("provisional_level") or 0, evidence_check.PROVISIONAL_LEVEL_LINK)
-    if item["status"] == "pending" and proof_type == "certificate_file":
-        return evidence_check.PROVISIONAL_LEVEL_FILE
-    return None                                              # rejected, or a pending link/repository
+    return None                                              # rejected, or a pending repository
 
 
 def evidence_summary(candidate_id):
     """{skill_id: {status, level, source, detail, evidence_id}} using the best evidence per skill."""
-    out = {}
+    out, locks, names = {}, {}, engine().name
     for item in repository.evidence_list(candidate_id):     # oldest first, so later items win ties
         proof_type = item.get("proof_type") or item["type"]
         entry = out.setdefault(item["skill_id"], {"status": "none", "level": None, "source": None,
                                                   "detail": None, "evidence_id": None, "rank": -1})
-        rank = EVIDENCE_STATUS_ORDER.get(item["status"], 0)
+        if certificate_check.is_certificate(item):           # the certificate rule, applied on read
+            if item["skill_id"] not in locks:
+                locks[item["skill_id"]] = certificate_check.retry_lock(candidate_id, item["skill_id"])
+            v = certificate_check.view(item, names.get(item["skill_id"], item["skill_id"]), locks[item["skill_id"]])
+            status, detail, level, source = v["status"], v["reason"], v["level"], v["source"]
+        else:
+            status, detail, level = item["status"], item.get("status_reason"), _usable_level(item)
+            source = "Component 01 (verified)" if status == "verified" else EVIDENCE_SOURCE[proof_type]
+        rank = EVIDENCE_STATUS_ORDER.get(status, 0)
         if rank >= entry["rank"]:
-            entry.update(status=item["status"], detail=item.get("status_reason"),
-                         evidence_id=item["evidence_id"], rank=rank)
-        level = _usable_level(item)
+            entry.update(status=status, detail=detail, evidence_id=item["evidence_id"], rank=rank)
         if level is not None and (entry["level"] is None or level > entry["level"]):
             entry["level"] = float(level)
-            entry["source"] = ("Component 01 (verified)" if item["status"] == "verified"
-                               else "Certificate (reviewer approved)" if proof_type == "certificate_file"
-                               and item["status"] == "provisional" else EVIDENCE_SOURCE[proof_type])
+            entry["source"] = source
     for entry in out.values():
         entry.pop("rank")
     return out
