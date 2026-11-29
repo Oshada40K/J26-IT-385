@@ -130,7 +130,7 @@ export function QualitySection({ candidateId }) {
   return <Section id="c3-quality" className="c3-card c3-full c3-quality">
     <div ref={ref}>
       <h3>How trustworthy is this explanation?</h3>
-      <p className="c3-card-sub">Four checks run on the SHAP explanation of {q ? q.job : 'your best match'} with the same model</p>
+      <p className="c3-card-sub">Four automatic checks that the reasons shown for {q ? q.job : 'your best match'} really match how the score was calculated. Hover a tile for details.</p>
       {state.loading && <p className="c3-whynot-loading"><Spinner /> Testing the explanation…</p>}
       {state.error && <p className="c3-note" role="alert">Quality checks unavailable: {state.error}</p>}
       {q && <QualityBody q={q} d={state.data} />}
@@ -141,13 +141,13 @@ export function QualitySection({ candidateId }) {
 function QualityBody({ q, d }) {
   const [ref, seen] = useSeen(0.25)
   const tiles = [
-    { label: 'Exact', value: q.additivity_error < 0.001 ? 'Yes' : q.additivity_error.toFixed(3), sub: `error ${q.additivity_error.toExponential(1)} pts`,
+    { label: 'Adds up exactly', value: q.additivity_error < 0.001 ? 'Yes' : q.additivity_error.toFixed(3), sub: 'the points add up to the score',
       tip: 'Baseline plus all SHAP points equals the model score. Measured, not assumed.' },
-    { label: 'Compact', value: `${q.features_for_80} of ${q.features}`, sub: 'factors explain 80%',
+    { label: 'Short and clear', value: `${q.features_for_80} of ${q.features}`, sub: 'reasons explain 80% of the score',
       tip: `The top 3 factors carry ${Math.round(q.top3_share * 100)}% of the explanation, so a short list is enough.` },
-    { label: 'Faithful', value: `${(q.deletion_drop_shap / Math.max(q.deletion_drop_random, 0.01)).toFixed(1)}×`, sub: 'faster drop than random',
+    { label: 'Shows the real reasons', value: `${(q.deletion_drop_shap / Math.max(q.deletion_drop_random, 0.01)).toFixed(1)}×`, sub: 'bigger effect than random reasons',
       tip: `Removing the factors SHAP ranks highest drops the score by ${q.deletion_drop_shap.toFixed(1)} pts on average over ${d.deletion_k} removals; random removals drop it ${q.deletion_drop_random.toFixed(1)} pts. Beats ${Math.round(q.deletion_win_rate * 100)}% of ${d.random_orders} random orders.` },
-    { label: 'Agrees with ablation', value: q.ablation_spearman.toFixed(2), sub: 'Spearman ρ (1 = perfect)',
+    { label: 'Passes the removal test', value: q.ablation_spearman.toFixed(2), sub: 'agreement, 1 = perfect',
       tip: 'Rank agreement between SHAP points and the score change when one factor alone is removed.' },
   ]
   const all = [...q.deletion_curve_shap, ...q.deletion_curve_random]

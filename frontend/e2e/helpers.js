@@ -17,6 +17,8 @@ export async function uploadCv(page, name = 'sample-cv.docx') {
   await page.goto('/')
   await page.getByLabel('Choose your CV').setInputFiles(fixture(name))
   await page.getByRole('button', { name: 'Analyze my CV' }).click()
+  // After the analysis Home asks whether to add the personality analysis; tests take "Skip".
+  await page.getByRole('button', { name: 'Skip, use my CV only' }).click({ timeout: ANALYSIS_TIMEOUT })
   await expect(page).toHaveURL('/component03', { timeout: ANALYSIS_TIMEOUT })
 }
 

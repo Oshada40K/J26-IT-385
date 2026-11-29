@@ -31,7 +31,7 @@ export function PersonalityXaiSection({ ownPersonality, skipped }) {
     <div ref={ref}>
       <div className="c3-card-head">
         <div><h3>How your personality shaped your matches</h3>
-          <p className="c3-card-sub">Your Big Five traits from Personality analysis, explained with two XAI methods side by side</p></div>
+          <p className="c3-card-sub">How many points your five personality traits added to each career score. Two explanation methods (SHAP and LIME) are shown side by side; when they agree, you can trust the result more.</p></div>
         <span className="c3-whynot-badge"><Icon name="personality" size={14} /> SHAP + LIME</span>
       </div>
       {!ownPersonality && <div className="c3-goal-empty"><span className="c3-goal-flag"><Icon name="personality" size={22} /></span>
@@ -85,7 +85,7 @@ function ShapVsLime({ j }) {
   const [ref, seen] = useSeen(0.3)
   const max = Math.max(...j.traits.flatMap(t => [Math.abs(t.shap), Math.abs(t.lime) + t.lime_sd]), 0.01)
   return <div ref={ref} className={`c3-pxai-panel ${seen ? 'is-in' : ''}`}>
-    <h4>SHAP vs LIME, per trait</h4>
+    <h4>Points per trait: SHAP and LIME</h4>
     <ul className="c3-pxai-bars">{j.traits.map((t, i) => <li key={t.trait} style={{ '--i': i }}>
       <span className="c3-pxai-trait"><i style={{ background: COLORS[t.trait] }} />{t.name}<small>{Math.round(t.value * 100)}%</small></span>
       <span className="c3-pxai-pair">
@@ -100,10 +100,10 @@ function ShapVsLime({ j }) {
 function Agreement({ j }) {
   const a = j.agreement
   const tiles = [
-    ['Rank agreement', a.spearman.toFixed(2), 'Spearman ρ between SHAP and LIME (1 = same order)'],
+    ['Same order', a.spearman.toFixed(2), 'Do both methods put the traits in the same order? 1 = exactly the same order (Spearman correlation)'],
     ['Same direction', `${Math.round(a.sign_agreement * 100)}%`, 'Traits where SHAP and LIME agree on + or −'],
     ['Mean difference', `${a.mean_abs_difference.toFixed(2)} pts`, 'Average gap between the two methods per trait'],
-    ['LIME fidelity', `R² ${a.lime_r2.toFixed(2)}`, 'How well the LIME linear surrogate fits the model locally'],
+    ['LIME fit', `${Math.round(a.lime_r2 * 100)}%`, 'How well LIME\'s simple model copies the real model near you (R²). Higher is better.'],
   ]
   return <div className="c3-pxai-panel">
     <h4>Do the two methods agree?</h4>

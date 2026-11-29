@@ -180,12 +180,14 @@ async def career_narrative(request: Request, candidate_id: str | None = Query(de
 
 
 class TraitsInput(BaseModel):
-    traits: dict[str, float] = Field(description="Component 02 Big Five: OPN, CON, EXT, AGR, NEU as P(high) 0-1")
+    traits: dict[str, float] | None = Field(default=None, description=(
+        "Component 02 Big Five: OPN, CON, EXT, AGR, NEU as P(high) 0-1. Leave out to use the student's own saved "
+        "Personality analysis result."))
 
 
 @router.post("/interest-fit", responses=ERRORS, summary="Personality-interest (RIASEC) fit, estimated from Component 02 traits")
 async def career_interest_fit(body: TraitsInput, request: Request, candidate_id: str | None = Query(default=None, min_length=1)):
-    missing = [t for t in onet_fit.TRAITS if t not in body.traits or not 0 <= body.traits[t] <= 1]
+    missing = [t for t in onet_fit.TRAITS if body.traits is not None and (t not in body.traits or not 0 <= body.traits[t] <= 1)]
     if missing:
         raise HTTPException(422, f"Traits must include {', '.join(onet_fit.TRAITS)} between 0 and 1 (missing or invalid: {', '.join(missing)})")
     return _extra(await service.recommend_with_interests(request, candidate_id, body.traits))

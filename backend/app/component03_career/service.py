@@ -168,8 +168,23 @@ async def recommend_with_narrative(request: Request, candidate_id: str | None = 
     return await _run(request, candidate_id, _predict_with(lambda s, t, r: narrative.compute_narrative(r)))
 
 
-async def recommend_with_interests(request: Request, candidate_id: str | None, traits: dict):
-    return await _run(request, candidate_id, _predict_with(lambda s, t, r: onet_fit.interest_fit(s, t, r, traits)),
+def _saved_traits(soft_input):
+    """Big Five traits from the student's own saved Personality analysis, if that is what was loaded."""
+    if isinstance(soft_input, dict) and soft_input.get("source") == "component02_assessment":
+        return soft_input.get("traits")
+    return None
+
+
+async def recommend_with_interests(request: Request, candidate_id: str | None, traits: dict | None):
+    def run(s, t, r):
+        chosen = traits or _saved_traits(s)
+        if not chosen:
+            return {"error": "PERSONALITY_REQUIRED: Complete Personality analysis, or set your traits, to see your interest fit."}
+        return onet_fit.interest_fit(s, t, r, chosen)
+    if traits is None:
+        return await _run(request, candidate_id, _predict_with(run),
+                          lambda r: {**r, "extra": {"error": "PERSONALITY_REQUIRED: Set your traits to see your interest fit."}})
+    return await _run(request, candidate_id, _predict_with(run),
                       lambda r: {**r, "extra": onet_fit.interest_fit(None, None, r, traits)})
 
 
