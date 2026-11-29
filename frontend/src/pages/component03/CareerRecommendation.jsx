@@ -14,6 +14,7 @@ import { WhyNotSection } from './c3WhyNot.jsx'
 import { GoalSection, QualitySection } from './c3Goal.jsx'
 import { MarketFitSection } from './c3Market.jsx'
 import { ExploreSection, NarrativeSection } from './c3Explore.jsx'
+import { PersonalityXaiSection } from './c3PersonalityXai.jsx'
 import { ExperienceBanner, ManualSkills } from './c3Manual.jsx'
 import { setPersonalityChoice } from '../home/personalityChoice.js'
 import { FeedbackButtons, FeedbackNote, FeedbackProvider, StudySection } from './c3Research.jsx'
@@ -169,6 +170,7 @@ export default function CareerRecommendation() {
           <>
             <WhySection reasons={why.key_reasons} factors={why.factors} shapText={why.explanation.split(/(?<=\.)\s+/).filter(Boolean)} focus={focus} onFocus={setFocus} />
             {!experienceMode && <NarrativeSection />}
+            {!experienceMode && <PersonalityXaiSection ownPersonality={ownPersonality} skipped={skippedPersonality} />}
             <SkillsSection matched={why.matched_technologies} toLearn={why.skills_to_learn} gains={gainsByTechnology(extra?.counterfactuals?.actions)}
               target={extra?.counterfactuals?.target || best?.best_job} highlightMatched={Boolean(focus && isTechnicalFactor(focus))} onLearn={showSkill} />
           </>
@@ -223,7 +225,7 @@ export default function CareerRecommendation() {
 function SectionNav({ heroRef, onGo, hasWhy, hasInsights, hasTop, experienceMode }) {
   const heroVisible = useInViewport(heroRef)
   const items = [
-    ['c3-best', 'Best match', true], ['c3-why', 'Why', hasWhy], ['c3-skills', 'Skills', hasWhy], ['c3-whynot', 'Why not?', hasTop], ['c3-goal', 'Dream career', hasTop], ['c3-explore', 'Explore', hasTop], ['c3-whatif', 'What-if', hasInsights],
+    ['c3-best', 'Best match', true], ['c3-why', 'Why', hasWhy], ['c3-personality', 'Personality', hasWhy && !experienceMode], ['c3-skills', 'Skills', hasWhy], ['c3-whynot', 'Why not?', hasTop], ['c3-goal', 'Dream career', hasTop], ['c3-explore', 'Explore', hasTop], ['c3-whatif', 'What-if', hasInsights],
     ['c3-paths', 'Other paths', hasInsights], ['c3-confidence', 'Confidence', hasInsights], ['c3-top5', 'Top 5', hasTop], ['c3-market', 'Market', hasTop], ['c3-quality', 'Trust', !experienceMode], ['c3-study', 'Study', true], ['c3-method', 'Method', true],
   ].filter(([, , shown]) => shown)
   const ids = items.map(([id]) => id).join()

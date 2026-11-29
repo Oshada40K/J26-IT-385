@@ -68,6 +68,8 @@ export function getMarketFit(baseUrl, session) {
 }
 
 // Explore tools (all re-run the saved model; see the backend modules of the same names).
+// Personality XAI: exact SHAP + LIME over the student's Big Five traits; optional what-if traits.
+export const getPersonalityXai = (baseUrl, session, traits) => fetchCareer('/api/career/personality-xai', baseUrl, session, {}, traits ? { traits } : {})
 export const getNarrative = (baseUrl, session) => fetchCareer('/api/career/narrative', baseUrl, session)
 export const getEffort = (baseUrl, session, code) => fetchCareer('/api/career/effort', baseUrl, session, code ? { job: code } : {})
 export const getTransition = (baseUrl, session, code) => fetchCareer('/api/career/transition', baseUrl, session, { job: code })

@@ -19,7 +19,7 @@ from fastapi import HTTPException, Request
 from pydantic import ValidationError
 from starlette.concurrency import run_in_threadpool
 
-from . import contrast, effort, experience, manual_skills, explanation_quality, goal, insights, narrative, onet_fit, sandbox, skill_resolver, transition
+from . import contrast, effort, experience, manual_skills, personality_xai, explanation_quality, goal, insights, narrative, onet_fit, sandbox, skill_resolver, transition
 from .job_matching_training_output import inference
 from .schemas import SoftProfile
 from .profile_adapter import adapt_technical_profile, assessment_confidence
@@ -176,6 +176,11 @@ async def recommend_with_interests(request: Request, candidate_id: str | None, t
 async def recommend_with_knowledge(request: Request, candidate_id: str | None, areas: list):
     return await _run(request, candidate_id, _predict_with(lambda s, t, r: onet_fit.knowledge_fit(s, t, r, areas)),
                       lambda r: {**r, "extra": onet_fit.knowledge_fit(None, None, r, areas)})
+
+
+# Personality XAI: SHAP + LIME over the student's Big Five traits (needs their own Component 2 result).
+async def recommend_with_personality_xai(request: Request, candidate_id: str | None, override: dict | None):
+    return await _run(request, candidate_id, _predict_with(lambda s, t, r: personality_xai.compute(s, t, r, override)))
 
 
 # Explanation-quality metrics (exactness, sparsity, deletion faithfulness, ablation agreement).

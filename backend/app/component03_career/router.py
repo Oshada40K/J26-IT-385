@@ -22,7 +22,7 @@ from fastapi import APIRouter, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
-from . import contrast, manual_skills, market_fit, onet_fit, service
+from . import contrast, manual_skills, market_fit, onet_fit, personality_xai, service
 from .explanation_text import explanation_details
 from .schemas import (BestJobResponse, ContrastResponse, ErrorResponse, ExplanationResponse, GoalResponse, InsightsResponse,
                       OccupationsResponse, QualityResponse, TopJobsResponse)
@@ -208,3 +208,20 @@ async def career_knowledge_fit(body: KnowledgeInput, request: Request, candidate
 @router.get("/tools", summary="Search the O*NET technology catalogue (for adding tools that were not found in the CV)")
 def career_tools(q: str = Query(min_length=2, max_length=80)):
     return {"tools": manual_skills.search_tools(q)}
+
+
+class PersonalityWhatIf(BaseModel):
+    traits: dict[str, float] | None = Field(default=None, description="Optional what-if Big Five values (OPN, CON, EXT, AGR, NEU, 0-1)")
+
+
+@router.post("/personality-xai", responses=ERRORS,
+             summary="Personality XAI: exact SHAP and LIME over the student's Big Five traits for the top 5 careers",
+             description=("How each Big Five trait (Component 2) moved each recommended career's score versus a neutral personality, "
+                          "with exact Shapley values and a LIME surrogate side by side, their agreement, and the trait -> soft-skill flow. "
+                          "Optional `traits` re-scores a what-if personality."))
+async def career_personality_xai(request: Request, body: PersonalityWhatIf | None = None,
+                                 candidate_id: str | None = Query(default=None, min_length=1)):
+    override = (body.traits if body else None) or None
+    if override and any(k not in personality_xai.TRAITS or not 0 <= v <= 1 for k, v in override.items()):
+        raise HTTPException(422, "What-if traits must be OPN, CON, EXT, AGR or NEU with values from 0 to 1")
+    return _extra(await service.recommend_with_personality_xai(request, candidate_id, override))
