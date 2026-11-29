@@ -63,15 +63,18 @@ export function NarrativeSection() {
 // ---------- Explore tabs ----------
 const TABS = [['sandbox', 'Skill sandbox'], ['map', 'Career map'], ['effort', 'Effort plan'], ['interests', 'Interest fit'], ['knowledge', 'Knowledge fit']]
 
-export function ExploreSection({ bestTitle, skillsToLearn }) {
-  const [tab, setTab] = useState(() => recall('careernova-c3-explore', 'sandbox'))
+export function ExploreSection({ bestTitle, skillsToLearn, experienceMode = false, detectedAreas = [] }) {
+  // Sandbox and effort need software tools from the CV; hidden when the CV was matched from experience.
+  const tabs = experienceMode ? TABS.filter(([key]) => key !== 'sandbox' && key !== 'effort') : TABS
+  const [saved, setTab] = useState(() => recall('careernova-c3-explore', experienceMode ? 'knowledge' : 'sandbox'))
+  const tab = tabs.some(([key]) => key === saved) ? saved : tabs[tabs.length - 1][0]
   const choose = key => { setTab(key); remember('careernova-c3-explore', key) }
   return <Section id="c3-explore" className="c3-card c3-full c3-explore">
     <div className="c3-card-head">
       <div><h3>Explore your options</h3><p className="c3-card-sub">Try changes, map a route to another career, and see two extra kinds of fit</p></div>
     </div>
     <div className="c3-market-tabs c3-explore-tabs" role="tablist" aria-label="Explore tools">
-      {TABS.map(([key, label]) => <button key={key} type="button" role="tab" aria-selected={tab === key} className={tab === key ? 'is-on' : ''}
+      {tabs.map(([key, label]) => <button key={key} type="button" role="tab" aria-selected={tab === key} className={tab === key ? 'is-on' : ''}
         onClick={() => choose(key)}>{label}</button>)}
     </div>
     <div className="c3-explore-panel" role="tabpanel">
@@ -79,7 +82,7 @@ export function ExploreSection({ bestTitle, skillsToLearn }) {
       {tab === 'map' && <CareerMap bestTitle={bestTitle} />}
       {tab === 'effort' && <Effort />}
       {tab === 'interests' && <Interests />}
-      {tab === 'knowledge' && <Knowledge />}
+      {tab === 'knowledge' && <Knowledge detected={detectedAreas} />}
     </div>
   </Section>
 }
@@ -220,9 +223,10 @@ function Interests() {
   </div>
 }
 
-function Knowledge() {
+function Knowledge({ detected = [] }) {
   const [areas, setAreas] = useState([])
-  const [chosen, setChosen] = useState(() => recall('careernova-c3-knowledge', []))
+  // Start from your own choice, else the knowledge areas found in your CV.
+  const [chosen, setChosen] = useState(() => { const own = recall('careernova-c3-knowledge', []); return own.length ? own : detected.slice(0, 3) })
   useEffect(() => { getKnowledgeAreas(API_BASE_URL).then(setAreas).catch(() => setAreas([])) }, [])
   const state = useLoad(() => getKnowledgeFit(API_BASE_URL, session(), chosen), [chosen.join('|')], chosen.length > 0)
   const toggle = area => setChosen(list => { const next = list.includes(area) ? list.filter(a => a !== area) : [...list, area]; remember('careernova-c3-knowledge', next); return next })

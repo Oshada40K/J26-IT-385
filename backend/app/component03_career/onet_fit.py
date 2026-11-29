@@ -54,7 +54,9 @@ def _rows(scores, extra, n=TOP):
              "model_score": round(float(scores[i]), 2)} for i in order]
 
 
-def _model_scores(soft_input, tech_input):
+def _model_scores(soft_input, tech_input, result=None):
+    if result and "_state" in result:              # experience mode: the evidence match score
+        return result["_state"]["scores"], result["_state"]["ranks"]
     session = insights._Session(soft_input, tech_input)
     _, raw, scores = session.score(session.levels)
     return scores, session.ranks(raw, scores)
@@ -70,7 +72,7 @@ def interest_fit(soft_input, tech_input, result, traits):
     zc = d["interest_z"] - d["interest_z"].mean(axis=1, keepdims=True)
     corr = (zc @ centred) / (np.linalg.norm(zc, axis=1) * np.linalg.norm(centred) + 1e-12)
     fit = (corr + 1) * 50
-    scores, ranks = _model_scores(soft_input, tech_input)
+    scores, ranks = _model_scores(soft_input, tech_input, result)
     top = [result["best_job"], *result["alternative_jobs"]]
     return {
         "riasec": d["riasec"], "estimated_profile": [round(float(v), 3) for v in estimate],
@@ -92,7 +94,7 @@ def knowledge_fit(soft_input, tech_input, result, areas):
     if not chosen:
         return {"error": "Choose at least one knowledge area.", "areas": d["areas"]}
     fit = (d["knowledge"][:, chosen].mean(axis=1) - 1) / 4 * 100
-    scores, ranks = _model_scores(soft_input, tech_input)
+    scores, ranks = _model_scores(soft_input, tech_input, result)
     top = [result["best_job"], *result["alternative_jobs"]]
     # Careers that need your knowledge most (top 5% knowledge-fit), ordered by your model score.
     cut = np.percentile(fit, 95)

@@ -271,3 +271,20 @@
 .cn-home .reveal-item:nth-child(2) { --n: 1; } .cn-home .reveal-item:nth-child(3) { --n: 2; } .cn-home .reveal-item:nth-child(4) { --n: 3; }
 .cn-home .reveal-item:nth-child(5) { --n: 4; } .cn-home .reveal-item:nth-child(6) { --n: 5; } .cn-home .reveal-item:nth-child(n+7) { --n: 6; }
 @keyframes reveal-rise { from { opacity: 0; transform: translateY(16px); } }
+
+/* "Fill personality or skip?" pop-up after a CV is analysed */
+.pp-backdrop { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: 16px; background: rgb(8 12 28 / 62%); backdrop-filter: blur(4px); animation: pp-fade 200ms ease-out; }
+.pp-dialog { position: relative; width: min(560px, 100%); max-height: calc(100vh - 32px); overflow: auto; padding: 28px; border-radius: 20px; color: var(--color-text); background: var(--color-surface); border: 1px solid var(--color-border); box-shadow: 0 30px 80px rgb(2 6 23 / 45%); animation: pp-rise 320ms cubic-bezier(.22, 1, .36, 1); }
+.pp-icon { display: grid; place-items: center; width: 52px; height: 52px; margin-bottom: 14px; border-radius: 16px; color: #fff; background: linear-gradient(135deg, #8B5CF6, #6366F1); box-shadow: 0 10px 24px rgb(99 102 241 / 35%); }
+.pp-done { display: inline-flex; align-items: center; gap: 6px; margin: 0 0 8px; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; color: var(--color-success-text, #047857); background: var(--color-success-soft, #ECFDF5); }
+.pp-dialog h2 { margin: 0 0 10px; font-size: 22px; line-height: 1.25; }
+.pp-dialog p { margin: 0 0 14px; font-size: 14px; line-height: 1.6; color: var(--color-text-secondary); }
+.pp-points { display: grid; gap: 8px; margin: 0 0 22px; padding: 0; list-style: none; font-size: 13.5px; }
+.pp-points li { display: flex; align-items: center; gap: 8px; }
+.pp-points svg { flex: none; color: var(--color-primary); }
+.pp-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.pp-actions .button { display: inline-flex; align-items: center; gap: 8px; }
+@keyframes pp-fade { from { opacity: 0; } }
+@keyframes pp-rise { from { opacity: 0; transform: translateY(16px) scale(.98); } }
+@media (prefers-reduced-motion: reduce) { .pp-backdrop, .pp-dialog { animation: none; } }
+@media (max-width: 480px) { .pp-dialog { padding: 22px; } .pp-actions .button { flex: 1 1 100%; justify-content: center; } }

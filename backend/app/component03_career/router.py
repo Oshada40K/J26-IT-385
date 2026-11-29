@@ -22,7 +22,7 @@ from fastapi import APIRouter, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
-from . import contrast, market_fit, onet_fit, service
+from . import contrast, manual_skills, market_fit, onet_fit, personality_xai, service
 from .explanation_text import explanation_details
 from .schemas import (BestJobResponse, ContrastResponse, ErrorResponse, ExplanationResponse, GoalResponse, InsightsResponse,
                       OccupationsResponse, QualityResponse, TopJobsResponse)
@@ -32,18 +32,27 @@ ERRORS = {502: {"model": ErrorResponse, "description": "Invalid or unavailable u
           504: {"model": ErrorResponse, "description": "Upstream profile timeout"},
           500: {"model": ErrorResponse, "description": "Inference failure"}}
 
+def _mode(result, **extra):
+    """Fields added only when they apply, so the standard response contract stays unchanged:
+    experience mode (CV matched from job titles and knowledge) and the student's own personality result."""
+    out = {"soft_source": result["soft_source"]} if result.get("soft_source") in ("component02", "skipped") else {}
+    if result.get("mode") != "experience":
+        return out
+    return {**out, "mode": "experience", "evidence": result.get("evidence"), **extra}
+
+
 @router.get("/test")
 def test_component():
     return {"component": "Explainable Career Recommendation", "status": "working"}
 
-@router.get("/best-job", response_model=BestJobResponse, responses=ERRORS,
+@router.get("/best-job", response_model=BestJobResponse, response_model_exclude_unset=True, responses=ERRORS,
             summary="Get the highest-ranked job name and model metadata")
 async def best_job(request: Request, candidate_id: str | None = Query(default=None, min_length=1)):
     result = await service.recommend(request, candidate_id)
     fields = ["candidate_id", "onet_version", "model_type", "score_meaning", "eligible_occupations", "unrecognised_skills"]
-    return {**{key: result[key] for key in fields}, "best_job": result["best_job"]["job_title"]}
+    return {**{key: result[key] for key in fields}, "best_job": result["best_job"]["job_title"], **_mode(result)}
 
-@router.get("/top-jobs", response_model=TopJobsResponse, responses=ERRORS,
+@router.get("/top-jobs", response_model=TopJobsResponse, response_model_exclude_unset=True, responses=ERRORS,
             summary="Get exactly five ranked jobs including the best match")
 async def top_jobs(request: Request, candidate_id: str | None = Query(default=None, min_length=1)):
     result = await service.recommend(request, candidate_id)
@@ -52,16 +61,18 @@ async def top_jobs(request: Request, candidate_id: str | None = Query(default=No
     return {
         **{key: result[key] for key in fields},
         "jobs": [{"ranking": job["rank"], "job": job["job_title"], "score": job["match_score_0_to_100"]} for job in jobs],
+        **_mode(result),
     }
 
-@router.get("/explanation", response_model=ExplanationResponse, responses=ERRORS,
+@router.get("/explanation", response_model=ExplanationResponse, response_model_exclude_unset=True, responses=ERRORS,
             summary="Get the top job's SHAP-based explanation",
             description="Returns five model metadata fields and the exported explanation text for the highest-ranked job.")
 async def explanation(request: Request, candidate_id: str | None = Query(default=None, min_length=1)):
     result = await service.recommend(request, candidate_id)
     fields = ["candidate_id", "onet_version", "model_type", "score_meaning", "eligible_occupations"]
     return {**{key: result[key] for key in fields}, "explanation": result["best_job"]["explanation"],
-            **explanation_details(result["best_job"], result["eligible_occupations"])}
+            **explanation_details(result["best_job"], result["eligible_occupations"]),
+            **_mode(result, evidence_sentences=result["best_job"].get("evidence_sentences", []))}
 
 @router.get("/insights", response_model=InsightsResponse, responses=ERRORS,
             summary="Get actionable what-if changes, confidence-aware score ranges and explanation stability",
@@ -192,3 +203,25 @@ def career_knowledge_areas():
 @router.post("/knowledge-fit", responses=ERRORS, summary="Domain-knowledge fit for chosen O*NET knowledge areas")
 async def career_knowledge_fit(body: KnowledgeInput, request: Request, candidate_id: str | None = Query(default=None, min_length=1)):
     return _extra(await service.recommend_with_knowledge(request, candidate_id, body.areas))
+
+
+@router.get("/tools", summary="Search the O*NET technology catalogue (for adding tools that were not found in the CV)")
+def career_tools(q: str = Query(min_length=2, max_length=80)):
+    return {"tools": manual_skills.search_tools(q)}
+
+
+class PersonalityWhatIf(BaseModel):
+    traits: dict[str, float] | None = Field(default=None, description="Optional what-if Big Five values (OPN, CON, EXT, AGR, NEU, 0-1)")
+
+
+@router.post("/personality-xai", responses=ERRORS,
+             summary="Personality XAI: exact SHAP and LIME over the student's Big Five traits for the top 5 careers",
+             description=("How each Big Five trait (Component 2) moved each recommended career's score versus a neutral personality, "
+                          "with exact Shapley values and a LIME surrogate side by side, their agreement, and the trait -> soft-skill flow. "
+                          "Optional `traits` re-scores a what-if personality."))
+async def career_personality_xai(request: Request, body: PersonalityWhatIf | None = None,
+                                 candidate_id: str | None = Query(default=None, min_length=1)):
+    override = (body.traits if body else None) or None
+    if override and any(k not in personality_xai.TRAITS or not 0 <= v <= 1 for k, v in override.items()):
+        raise HTTPException(422, "What-if traits must be OPN, CON, EXT, AGR or NEU with values from 0 to 1")
+    return _extra(await service.recommend_with_personality_xai(request, candidate_id, override))

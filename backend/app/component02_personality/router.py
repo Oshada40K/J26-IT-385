@@ -1,11 +1,14 @@
 import json
 from pathlib import Path
 
-from fastapi import APIRouter, HTTPException
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, HTTPException
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from datetime import datetime, timezone
 
-from . import fusion, psychometric, sjt
+from . import fusion, profile_store, psychometric, sjt, soft_skill_mapping
 from .schemas import (AssessRequest, AssessResponse, QuestionnaireResponse, QuestionnaireScoreRequest,
                       QuestionnaireScoreResponse, SjtResponse, SjtScoreRequest, SjtScoreResponse,
                       TextTraitRequest, TextTraitResponse)
@@ -14,6 +17,22 @@ TRAIT_NAMES = {"OPN": "Openness", "CON": "Conscientiousness", "EXT": "Extraversi
                "AGR": "Agreeableness", "NEU": "Neuroticism"}
 
 router = APIRouter(prefix="/api/personality", tags=["Personality Profile"])
+_bearer = HTTPBearer(auto_error=False)
+
+
+def _current_cv(candidate_id):
+    """Assessment ID of the candidate's latest CV (Component 1), or None."""
+    from ..component01_skill import repository as skill_repository
+    latest = skill_repository.latest_assessment(candidate_id)
+    return latest.get("assessment_id") if latest else None
+
+
+def _candidate(credentials):
+    """Component 1 candidate ID for a CV session token, or None (the assessment still works without one)."""
+    if not credentials:
+        return None
+    from ..component01_skill import repository as skill_repository
+    return skill_repository.candidate_for_token(credentials.credentials)
 
 
 @router.get("/test")
@@ -80,7 +99,7 @@ def score_sjt(body: SjtScoreRequest):
 
 @router.post("/assess", response_model=AssessResponse,
              summary="Score all sources and return the fused profile with the Personality Consistency Score")
-def assess(body: AssessRequest):
+def assess(body: AssessRequest, credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)] = None):
     sources = {}
     try:
         if body.questionnaire:
@@ -94,5 +113,36 @@ def assess(body: AssessRequest):
         result = fusion.combine(sources.get("questionnaire"), sources.get("situational_judgement"), sources.get("text"))
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
-    return AssessResponse(**result, sources=sources, trait_names=TRAIT_NAMES,
-                          generated_at=datetime.now(timezone.utc).isoformat(timespec="seconds"))
+    response = AssessResponse(**result, sources=sources, trait_names=TRAIT_NAMES,
+                              generated_at=datetime.now(timezone.utc).isoformat(timespec="seconds"))
+    # Signed-in students (Component 1 CV session token): save the result for Component 03.
+    candidate = _candidate(credentials)
+    if candidate and all(response.traits.get(t) is not None for t in ("OPN", "CON", "EXT", "AGR", "NEU")):
+        profile_store.save(candidate, {"assessment_id": _current_cv(candidate),
+                                       "traits": response.traits, "confidence": response.confidence,
+                                       "sources": sorted(sources), "generated_at": response.generated_at,
+                                       "soft_skills": soft_skill_mapping.soft_skills(response.traits),
+                                       "mapping_version": soft_skill_mapping.MAPPING_VERSION})
+        response.saved_for_candidate = candidate
+    return response
+
+
+@router.get("/profile/{candidate_id}", summary="The candidate's own soft-skill profile (from their saved assessment)",
+            description=("Schema 1.0 soft-skill profile for Component 03, estimated from the candidate's saved Big Five "
+                         "result. Requires the candidate's Component 1 access token. 404 until an assessment is saved."))
+def candidate_profile(candidate_id: str, credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)] = None):
+    owner = _candidate(credentials)
+    if not owner:
+        raise HTTPException(401, "A valid candidate access token is required.")
+    if owner != candidate_id:
+        raise HTTPException(403, "You cannot access another candidate profile.")
+    saved = profile_store.load(candidate_id)
+    if not saved:
+        raise HTTPException(404, "No personality assessment saved for this candidate yet.")
+    # A personality result belongs to the CV it was completed with; a newer CV needs a new one.
+    if saved.get("assessment_id") != _current_cv(candidate_id):
+        raise HTTPException(404, "The saved personality assessment belongs to a previous CV.")
+    return {"schema_version": "1.0", "candidate_id": candidate_id, "soft_skills": saved["soft_skills"],
+            "source": "component02_assessment", "traits": saved["traits"], "assessment_sources": saved["sources"],
+            "generated_at": saved["generated_at"], "mapping_version": saved["mapping_version"],
+            "score_meaning": "Soft-skill levels 1-5 ESTIMATED from the Big Five result (see soft_skill_mapping.py)."}

@@ -95,7 +95,7 @@ function GoalPlan({ g, total, dim }) {
         <span className="c3-goal-meta">{g.final.score.toFixed(2)} pts</span>
       </div>
     </div>
-    <p className="c3-goal-summary">{goalSummary(g)}</p>
+    <p className="c3-goal-summary">{g.note || goalSummary(g)}</p>
     {g.steps.length > 0 && <ol className="c3-goal-steps">
       {g.steps.map((step, index) => <li key={`${step.technology}-${index}`} style={{ '--i': index }} className={step.reaches_rank_1 ? 'is-top' : ''}>
         <span className="c3-goal-dot">{step.reaches_rank_1 ? <Icon name="check" size={14} /> : index + 1}</span>

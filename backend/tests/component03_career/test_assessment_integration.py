@@ -78,7 +78,8 @@ class AssessmentIntegrationTests(career_tests.CareerIntegrationTests):
                 headers={'Authorization': 'Bearer test-candidate-token'})
             self.assertEqual(response.status_code, 200, response.text)
             self.assertIn(path, self.seen)
-            self.assertEqual(received, [{'Authorization': 'Bearer test-candidate-token'}] * 2)
+            # Component 1 details, the sample soft profile, and the student's own Component 2 profile.
+            self.assertEqual(received, [{'Authorization': 'Bearer test-candidate-token'}] * 3)
             received.clear()
             self.client.get('/api/career/top-jobs', params={'candidate_id': ASSESSMENT['candidate_id']})
             self.assertEqual(received, [{}, {}])
@@ -139,7 +140,7 @@ class AssessmentIntegrationTests(career_tests.CareerIntegrationTests):
         candidate_id = ASSESSMENT['candidate_id']
         path = '/api/component01/skills/' + candidate_id + '/details'
         cases = [
-            (path, None), (path, {}), (path, {**ASSESSMENT, 'skills': []}),
+            (path, None), (path, {}),
             (path, {**ASSESSMENT, 'candidate_id': 'another-candidate'}),
             ('/api/personality/profile', None),
             ('/api/personality/profile', {**self.profiles['/api/personality/profile'], 'soft_skills': []}),
@@ -151,6 +152,13 @@ class AssessmentIntegrationTests(career_tests.CareerIntegrationTests):
                 self.data[upstream_path] = payload
                 response = self.client.get('/api/career/top-jobs', params={'candidate_id': candidate_id})
                 self.assertEqual(response.status_code, 502, response.text)
+        # A completed assessment with no skills (e.g. a non-IT CV) is not a broken upstream: it gets a
+        # clear 422 so the page can ask for the tools (see test_manual_skills.py).
+        self.data = copy.deepcopy(self.profiles)
+        self.data[path] = {**copy.deepcopy(ASSESSMENT), 'skills': []}
+        response = self.client.get('/api/career/top-jobs', params={'candidate_id': candidate_id})
+        self.assertEqual(response.status_code, 422, response.text)
+        self.assertIn('NO_RECOGNISED_SKILLS', response.json()['detail'])
 
     def test_fixed_component2_identity_and_url_variants_do_not_block_prediction(self):
         candidate_id = ASSESSMENT['candidate_id']

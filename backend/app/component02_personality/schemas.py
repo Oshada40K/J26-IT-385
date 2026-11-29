@@ -91,6 +91,7 @@ class AssessResponse(BaseModel):
     sources: dict = Field(description="Each source's own scoring result")
     notes: list[str]
     fusion_version: str
+    saved_for_candidate: str | None = Field(default=None, description="Candidate ID the result was saved for (signed-in CV session)")
 
 
 class QuestionnaireScoreResponse(BaseModel):

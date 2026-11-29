@@ -91,13 +91,16 @@ def _shared(a, b, have):
 
 
 def compute_transition(soft_input, tech_input, result, target_code):
-    session = insights._Session(soft_input, tech_input)
-    _, raw, scores = session.score(session.levels)
-    ranks = session.ranks(raw, scores)
+    if "_state" in result:                       # experience mode: evidence scores, no CV tools
+        scores, ranks, have = result["_state"]["scores"], result["_state"]["ranks"], set()
+    else:
+        session = insights._Session(soft_input, tech_input)
+        _, raw, scores = session.score(session.levels)
+        ranks = session.ranks(raw, scores)
+        have = {k for k, v in session.levels.items() if v > 0}
     start = insights._job_index(result["best_job"]["onet_soc_code"])
     goal = insights._job_index(target_code)
     path = [start] if start == goal else _route(start, goal)
-    have = {k for k, v in session.levels.items() if v > 0}
     links = graph()["neighbours"]
 
     def node(i):
