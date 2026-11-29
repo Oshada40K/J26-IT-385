@@ -129,7 +129,7 @@ PROJECT_LEVELS = {
     "Advanced": ("Realistic capstone", "Make it realistic: add error handling, automated tests and deployment or monitoring, "
                                        "and document your design trade-offs."),
 }
-# Courses in learning_resources.csv that the C4 author reviewed as unsuitable for this skill catalogue. They are
+# Courses and certifications in learning_resources.csv that the C4 author reviewed as unsuitable for this skill catalogue. They are
 # removed when the analyzer loads the resources, so no part of C4 (lesson courses, "More resources", the roadmap's
 # resources) ever recommends them. Drafted with an AI assistant and reviewed by the C4 author.
 EXCLUDED_RESOURCES = {
@@ -142,6 +142,10 @@ EXCLUDED_RESOURCES = {
     "RS00536": "mostly PHP and SQL, not a JavaScript course", "RS00537": "mostly PHP and SQL, not a JavaScript course",
     "RS00619": "React Native (mobile apps), not HTML and CSS", "RS00622": "mobile development, not HTML and CSS",
     "RS00568": "data-analytics foundations, not SQL", "RS00569": "data-analytics foundations, not SQL",
+    "RS00559": "not in English (Portuguese)", "RS00560": "not in English (Portuguese)",
+    "RS00561": "not in English (Indonesian)", "RS00562": "not in English (Indonesian)",
+    "RS00563": "not in English (Indonesian)",
+    "RS00564": "not in English (Spanish), and a cybersecurity certificate, not SQL",
 }
 
 # Learner profile (see learner_profile): the system's resource-type order for each profile level. In

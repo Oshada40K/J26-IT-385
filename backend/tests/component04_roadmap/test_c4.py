@@ -382,9 +382,9 @@ class C4Tests(unittest.TestCase):
         from app.component04_roadmap.analysis import EXCLUDED_RESOURCES
         eng = service.engine()
         raw = pd.read_csv(Path(__file__).parents[2] / "app" / "component04_roadmap" / "inputs" / "learning_resources.csv")
-        self.assertEqual(len(EXCLUDED_RESOURCES), 19)
+        self.assertEqual(len(EXCLUDED_RESOURCES), 25)
         self.assertEqual(set(raw.resource_id) & set(EXCLUDED_RESOURCES), set(EXCLUDED_RESOURCES))   # all are real ids
-        self.assertEqual(set(raw[raw.resource_id.isin(EXCLUDED_RESOURCES)].resource_type), {"course"})
+        self.assertEqual(set(raw[raw.resource_id.isin(EXCLUDED_RESOURCES)].resource_type), {"course", "certification"})
         self.assertFalse(set(eng.res.resource_id) & set(EXCLUDED_RESOURCES))
         methods = [["online_courses"], ["video_tutorials", "reading"], []]
         for sid in sorted(set(raw.skill_id)):
