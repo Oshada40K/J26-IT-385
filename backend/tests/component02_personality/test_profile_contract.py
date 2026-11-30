@@ -51,6 +51,7 @@ class ProfileContractTests(unittest.TestCase):
                          {"questionnaire", "behavioural", "divergence", "flagged", "direction"})
         self.assertEqual(profile["fusion_version"], assessed["fusion_version"])
         self.assertEqual(len(profile["soft_skills"]), 18)               # existing fields unchanged
+        self.assertEqual(profile["evidence"]["CON"], assessed["explanations"]["CON"]["top_evidence"])
 
     def test_questionnaire_only_profile_has_no_consistency(self):
         _, profile = self.saved_profile({"questionnaire": self.questionnaire})

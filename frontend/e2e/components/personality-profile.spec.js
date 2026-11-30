@@ -300,5 +300,15 @@ test.describe('Component 02 - Personality analysis', () => {
     for (const trait of TRAITS) {
       await expect(page.getByRole('meter', { name: new RegExp(`^${trait} combined: \\d+ out of 100$`) })).toBeVisible()
     }
+
+    // SHAP evidence: every trait explains itself with at least three of the student's own answers.
+    const why = page.locator('.personality-why')
+    await expect(why).toHaveCount(TRAITS.length)
+    for (let i = 0; i < TRAITS.length; i++) {
+      await why.nth(i).getByText('Why this score?').click()
+      expect(await why.nth(i).locator('li').count()).toBeGreaterThanOrEqual(3)
+    }
+    await expect(why.first().locator('li').first()).toContainText(/Questionnaire|Scenario|Writing/)
+    await page.locator('.personality-final-trait').first().screenshot({ path: 'test-results/personality-why.png' })
   })
 })

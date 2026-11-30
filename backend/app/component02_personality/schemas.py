@@ -94,6 +94,8 @@ class AssessResponse(BaseModel):
     notes: list[str]
     fusion_version: str
     scale: str = Field(description="What the 0-1 numbers in traits, behavioural and consistency mean")
+    explanations: dict = Field(description="Per trait: top_evidence ranked across sources (SHAP), source_weights, "
+                                           "and each source's breakdown (see explain.py)")
     saved_for_candidate: str | None = Field(default=None, description="Candidate ID the result was saved for (signed-in CV session)")
 
 

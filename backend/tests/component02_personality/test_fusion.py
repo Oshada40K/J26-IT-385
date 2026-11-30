@@ -92,6 +92,12 @@ class FakePredictor:
     def predict(self, answers):
         return {t: 0.5 for t in TRAITS}
 
+    def predict_explained(self, answers):
+        ex = {"answers": [{"index": k, "effect": 0.1, "words": [{"word": "plan", "effect": 0.1}]} for k in range(len(answers))],
+              "groups": {"words_used": 0.2, "words_not_used": 0.0, "meaning": -0.3, "style": 0.05},
+              "style": [{"feature": "achievement_ratio", "label": "Achievement words", "effect": 0.05}]}
+        return self.predict(answers), {t: ex for t in TRAITS}
+
 
 class AssessApiTests(unittest.TestCase):
     client = TestClient(app)
@@ -117,6 +123,10 @@ class AssessApiTests(unittest.TestCase):
         # all answers "3": the self-report reference is the questionnaire's percentile, not its 0.5 level
         q = data["sources"]["questionnaire"]["percentiles"]
         self.assertEqual(data["consistency"]["per_trait"]["OPN"]["questionnaire"], q["OPN"])
+        for t in TRAITS:                                    # explanations: >= 3 ranked pieces of evidence
+            top = data["explanations"][t]["top_evidence"]
+            self.assertGreaterEqual(len(top), 3)
+            self.assertEqual({i["source"] for i in top} - {"questionnaire", "situational_judgement", "text"}, set())
 
     def test_empty_request_returns_422(self):
         self.assertEqual(self.client.post("/api/personality/assess", json={}).status_code, 422)

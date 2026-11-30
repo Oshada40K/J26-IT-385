@@ -56,6 +56,9 @@ def questionnaire_norms(path: Path) -> dict:
     df = df[items.notna().all(axis=1) & items.isin(range(lo, hi + 1)).all(axis=1)]
 
     tables, n_items = {}, {}
+    # Average KEYED answer per statement: the baseline for explaining each answer (explain.py).
+    item_means = {i["id"]: round(float((df[column[i["id"]]] if i["key"] == 1 else lo + hi - df[column[i["id"]]]).mean()), 4)
+                  for i in instrument["items"]}
     for t in TRAITS:
         trait_items = [i for i in instrument["items"] if i["trait"] == t]
         keyed = sum(df[column[i["id"]]] if i["key"] == 1 else lo + hi - df[column[i["id"]]] for i in trait_items)
@@ -71,7 +74,7 @@ def questionnaire_norms(path: Path) -> dict:
         "source": "Open-Source Psychometrics Project, IPIP-FFM data (8 Nov 2018), openpsychometrics.org",
         "rows_in_file": total, "n": len(df), "filter": "IPC == 1 and all 50 items answered 1-5",
         "items_per_trait": n_items, "min_keyed_sum": {t: lo * n_items[t] for t in TRAITS},
-        "percentile_by_keyed_sum": tables,
+        "percentile_by_keyed_sum": tables, "item_means": item_means,
     }
 
 
@@ -150,22 +153,25 @@ percentile.
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--ipip", type=Path, required=True, help="IPIP-FFM data-final.csv (tab separated)")
-    ap.add_argument("--essays", type=Path, required=True, help="essays.csv")
-    ap.add_argument("--cache", type=Path, required=True, help="folder for the Sentence-BERT embedding cache")
+    ap.add_argument("--essays", type=Path, help="essays.csv (omit to rebuild only the questionnaire part)")
+    ap.add_argument("--cache", type=Path, help="folder for the Sentence-BERT embedding cache")
     args = ap.parse_args()
     warnings.filterwarnings("ignore", category=UserWarning)
 
     q = questionnaire_norms(args.ipip)
     print(f"questionnaire norms from {q['n']} respondents", flush=True)
-    text, metrics = text_norms(args.essays, args.cache)
+    if args.essays:
+        text, metrics = text_norms(args.essays, args.cache)
+        write_report(metrics, text["n"])
+    else:                                        # keep the existing (slow to build) text reference
+        text = json.loads(NORMS_PATH.read_text(encoding="utf-8"))["text"]
     NORMS_PATH.write_text(json.dumps({
         "version": "1.0", "built": date.today().isoformat(),
         "note": "Reference distributions that put questionnaire and text scores on one percentile scale. "
                 "Rebuild with calibration/build_norms.py if the instrument or the text model changes.",
         "questionnaire": q, "text": text,
     }, indent=1), encoding="utf-8")
-    write_report(metrics, text["n"])
-    print(f"wrote {NORMS_PATH} and {REPORT_PATH}")
+    print(f"wrote {NORMS_PATH}")
 
 
 if __name__ == "__main__":

@@ -351,9 +351,41 @@ function SavedForCareers({ candidateId }) {
   </section>
 }
 
+// One piece of evidence behind a trait (explain.py), described in the student's own terms.
+function evidenceText(e, answered) {
+  if (e.kind === 'statement') return <>You answered <strong>{e.answer}</strong> to “{e.text}”</>
+  if (e.kind === 'scenario') return <>{e.topic}: you chose “{e.choice_text}”</>
+  if (e.kind === 'answer') {
+    const q = answered[e.answer_index]
+    return <>Your answer about <strong>{q ? q.label.toLowerCase() : 'your work'}</strong>{e.words?.length ? <> (words such as {e.words.map(w => `“${w}”`).join(', ')})</> : null}</>
+  }
+  if (e.kind === 'style') return <>Your writing style: {e.label.charAt(0).toLowerCase() + e.label.slice(1)}</>
+  return e.label
+}
+
+const EVIDENCE_SOURCE = { questionnaire: 'Questionnaire', situational_judgement: 'Scenario', text: 'Writing' }
+
+function TraitEvidence({ trait, explanation, answered }) {
+  const items = explanation?.top_evidence ?? []
+  if (!items.length) return null
+  const largest = Math.max(...items.map(e => e.impact)) || 1
+  return <details className="personality-why">
+    <summary>Why this score?</summary>
+    <p className="muted">The answers that moved your {trait.name} score most, strongest first. ↑ raises the score, ↓ lowers it.</p>
+    <ol>
+      {items.map((e, i) => <li key={i}>
+        <span className={`personality-why-direction is-${e.direction}`} aria-label={e.direction === 'raises' ? 'Raises the score' : 'Lowers the score'}>{e.direction === 'raises' ? '↑' : '↓'}</span>
+        <span className="personality-why-text"><small>{EVIDENCE_SOURCE[e.source]}</small>{evidenceText(e, answered)}</span>
+        <span className="personality-why-bar" aria-hidden="true"><span style={{ width: `${Math.max(8, Math.round(100 * e.impact / largest))}%` }} /></span>
+      </li>)}
+    </ol>
+  </details>
+}
+
 function FinalProfile({ draft }) {
   // Only send the parts that were completed and scored.
   const texts = QUESTIONS.map(q => draft.text[q.id] || '').filter(a => a.trim())
+  const answered = QUESTIONS.filter(q => (draft.text[q.id] || '').trim())     // same order as texts
   const payload = {
     questionnaire: draft.questionnaire ? draft.likert : null,
     sjt: draft.sjt ? draft.choices : null,
@@ -427,6 +459,7 @@ function FinalProfile({ draft }) {
               ? `You describe yourself as more ${trait.more} than your responses show.`
               : `Your responses show you as more ${trait.more} than you describe yourself.`}</>}
           </p>}
+          <TraitEvidence trait={trait} explanation={result.explanations?.[trait.code]} answered={answered} />
         </div>
       })}
       {result.notes.map(n => <p key={n} className="personality-warning">{n}</p>)}

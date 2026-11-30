@@ -150,3 +150,18 @@
 .personality-next > div { flex: 1 1 320px; }
 .personality-next-icon { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 12px; color: var(--color-primary); background: var(--color-primary-soft); }
 .personality-next { border-color: color-mix(in srgb, var(--color-primary) 45%, transparent); }
+
+/* "Why this score?": SHAP evidence per trait (explain.py) */
+.personality-why { margin-top: 10px; font-size: 12px; }
+.personality-why summary { cursor: pointer; color: var(--component-accent); font-weight: 600; width: fit-content; }
+.personality-why summary:focus-visible { outline: 3px solid var(--color-primary); outline-offset: 2px; border-radius: 4px; }
+.personality-why > p { margin: 8px 0; }
+.personality-why ol { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.personality-why li { display: grid; grid-template-columns: 18px minmax(0, 1fr) 72px; align-items: center; gap: 10px; }
+.personality-why-direction { font-weight: 700; text-align: center; }
+.personality-why-direction.is-raises { color: var(--color-primary); }
+.personality-why-direction.is-lowers { color: var(--color-text-secondary); }
+.personality-why-text { line-height: 1.45; color: var(--color-text); }
+.personality-why-text small { display: block; color: var(--color-text-secondary); font-size: 10px; font-weight: 700; letter-spacing: .5px; text-transform: uppercase; }
+.personality-why-bar { height: 6px; border-radius: 999px; background: var(--color-background); overflow: hidden; }
+.personality-why-bar span { display: block; height: 100%; border-radius: inherit; background: var(--component-accent); }

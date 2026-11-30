@@ -8,7 +8,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from datetime import datetime, timezone
 
-from . import fusion, norms, profile_store, psychometric, sjt, soft_skill_mapping
+from . import explain, fusion, norms, profile_store, psychometric, sjt, soft_skill_mapping
 from .schemas import (AssessRequest, AssessResponse, QuestionnaireResponse, QuestionnaireScoreRequest,
                       QuestionnaireScoreResponse, SjtResponse, SjtScoreRequest, SjtScoreResponse,
                       TextTraitRequest, TextTraitResponse)
@@ -101,7 +101,7 @@ def score_sjt(body: SjtScoreRequest):
 @router.post("/assess", response_model=AssessResponse,
              summary="Score all sources and return the fused profile with the Personality Consistency Score")
 def assess(body: AssessRequest, credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)] = None):
-    sources = {}
+    sources, text_explanation = {}, None
     try:
         if body.questionnaire:
             sources["questionnaire"] = psychometric.score_responses(body.questionnaire, psychometric.load_instrument())
@@ -109,10 +109,11 @@ def assess(body: AssessRequest, credentials: Annotated[HTTPAuthorizationCredenti
             sources["situational_judgement"] = sjt.score_responses(body.sjt, sjt.load_key())
         if body.answers and any(a.strip() for a in body.answers):
             from .text_trait import get_predictor
-            p_high = get_predictor().predict(body.answers)
+            p_high, text_explanation = get_predictor().predict_explained(body.answers)
             sources["text"] = {"traits": p_high, "percentiles": norms.text_percentiles(p_high),
                                "word_count": sum(len(a.split()) for a in body.answers)}
         result = fusion.combine(sources.get("questionnaire"), sources.get("situational_judgement"), sources.get("text"))
+        result["explanations"] = explain.build(result, body.questionnaire, body.sjt, text_explanation)
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
     response = AssessResponse(**result, sources=sources, trait_names=TRAIT_NAMES,
@@ -124,6 +125,7 @@ def assess(body: AssessRequest, credentials: Annotated[HTTPAuthorizationCredenti
                                        "traits": response.traits, "confidence": response.confidence,
                                        "consistency": response.consistency, "behavioural": response.behavioural,
                                        "fusion_version": response.fusion_version, "scale": response.scale,
+                                       "evidence": {t: e["top_evidence"] for t, e in response.explanations.items()},
                                        "sources": sorted(sources), "generated_at": response.generated_at,
                                        "soft_skills": soft_skill_mapping.soft_skills(response.traits),
                                        "mapping_version": soft_skill_mapping.MAPPING_VERSION})
@@ -154,7 +156,9 @@ def candidate_profile(candidate_id: str, credentials: Annotated[HTTPAuthorizatio
             "score_meaning": "Soft-skill levels 1-5 ESTIMATED from the Big Five result (see soft_skill_mapping.py).",
             # None when only the questionnaire was done, or for results saved before consistency was stored.
             "consistency": _consistency_summary(saved.get("consistency")),
-            "fusion_version": saved.get("fusion_version"), "scale": saved.get("scale")}
+            "fusion_version": saved.get("fusion_version"), "scale": saved.get("scale"),
+            # Ranked answers behind each trait (proposal 4.1); None for results saved before explanations.
+            "evidence": saved.get("evidence")}
 
 
 def _consistency_summary(consistency):
