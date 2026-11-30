@@ -274,6 +274,16 @@ test.describe('Component 02 - Personality analysis', () => {
     await expect(stage(page, 'Situational judgement')).toContainText('Done')
   })
 
+  test('explains difficult words without changing the statement', async ({ page }) => {
+    await page.goto('/component02')
+    const item = page.locator('#likert-E1')                    // "I am the life of the party."
+    await expect(item.locator('legend')).toContainText('I am the life of the party.')
+    await expect(item.locator('.personality-likert-hint')).toHaveText(/life of the party = /)
+    await expect(item).toHaveAttribute('aria-describedby', 'likert-hint-E1')
+    await expect(page.locator('#likert-E3 .personality-likert-hint')).toHaveCount(0)   // plain statement: no hint
+    await page.locator('form').screenshot({ path: 'test-results/personality-hints.png' })
+  })
+
   test('requires at least 80 words in every answer before analysing writing', async ({ page }) => {
     await page.goto('/component02')
     await stage(page, 'Behavioural answers').click()

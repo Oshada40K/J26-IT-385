@@ -33,6 +33,7 @@
 .personality-likert { margin: 0; padding: 16px 0; border: 0; border-bottom: 1px solid var(--color-border); min-width: 0; }
 .personality-likert legend { display: flex; gap: 10px; align-items: baseline; float: left; width: 100%; margin-bottom: 12px; padding: 0; font-weight: 600; }
 .personality-likert-number { flex-shrink: 0; min-width: 22px; color: var(--component-accent); font: 11px var(--font-mono); }
+.personality-likert-hint { clear: both; margin: -6px 0 10px 32px; color: var(--color-text-secondary); font-size: 12px; font-style: italic; }
 .personality-likert-options { clear: both; display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
 .personality-likert-options label { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; padding: 6px 8px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); font-size: 11px; line-height: 1.25; text-align: center; cursor: pointer; transition: background var(--motion), border-color var(--motion); }
 .personality-likert-options label:hover { background: var(--component-soft); }

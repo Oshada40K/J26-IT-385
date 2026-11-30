@@ -24,6 +24,7 @@ class TextTraitResponse(BaseModel):
 class QuestionnaireItem(BaseModel):
     id: str
     text: str
+    hint: str | None = Field(None, description="Plain-English explanation of difficult words, if any")
 
 
 class QuestionnaireResponse(BaseModel):

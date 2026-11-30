@@ -212,8 +212,11 @@ function Questionnaire({ answers, onAnswer, onScored, canReset, onReset }) {
       <span style={{ width: `${(answered / data.items.length) * 100}%` }} />
     </div>
     <p className="personality-progress-label muted">Page {page + 1} of {pages} · {answered} of {data.items.length} answered</p>
-    {shown.map((item, i) => <fieldset key={item.id} id={`likert-${item.id}`} className="personality-likert">
+    {shown.map((item, i) => <fieldset key={item.id} id={`likert-${item.id}`} className="personality-likert"
+      aria-describedby={item.hint ? `likert-hint-${item.id}` : undefined}>
       <legend><span className="personality-likert-number">{pageStart(page) + i + 1}</span>{item.text}</legend>
+      {/* Explains difficult words; the statement itself stays in its original wording. */}
+      {item.hint && <p id={`likert-hint-${item.id}`} className="personality-likert-hint">{item.hint}</p>}
       <div className="personality-likert-options">
         {data.scale_labels.map((label, index) => <label key={label} className={answers[item.id] === index + 1 ? 'is-selected' : ''}>
           <input type="radio" name={item.id} value={index + 1} checked={answers[item.id] === index + 1} onChange={() => choose(item.id, index + 1)} disabled={loading} />

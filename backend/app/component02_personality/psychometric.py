@@ -23,11 +23,14 @@ def load_instrument(path: Path = CONFIG_PATH) -> dict:
 
 
 def presented_items(instrument: dict) -> list[dict]:
-    """Items in the order the student sees them, attention checks inserted. No keying info."""
+    """Items in the order the student sees them, attention checks inserted. No keying info.
+
+    Difficult words have an optional plain-English ``hint``; the statement text itself is never changed.
+    """
     checks = {c["after"]: c for c in instrument["attention_checks"]}
     out = []
     for item in instrument["items"]:
-        out.append({"id": item["id"], "text": item["text"]})
+        out.append({"id": item["id"], "text": item["text"], **({"hint": item["hint"]} if item.get("hint") else {})})
         if item["id"] in checks:
             out.append({"id": checks[item["id"]]["id"], "text": checks[item["id"]]["text"]})
     return out
