@@ -24,7 +24,7 @@
     {"id": "A3", "trait": "AGR", "key": -1, "text": "I insult people."},
     {"id": "C3", "trait": "CON", "key": 1, "text": "I pay attention to details."},
     {"id": "O3", "trait": "OPN", "key": 1, "text": "I have a vivid imagination.", "hint": "vivid imagination = imagining things in a very clear and detailed way"},
-    {"id": "E4", "trait": "EXT", "key": -1, "text": "I keep in the background."},
+    {"id": "E4", "trait": "EXT", "key": -1, "text": "I keep in the background.", "hint": "keep in the background = stay quiet and avoid attention in groups"},
     {"id": "N4", "trait": "NEU", "key": -1, "text": "I seldom feel blue.", "hint": "seldom = rarely · feel blue = feel sad"},
     {"id": "A4", "trait": "AGR", "key": 1, "text": "I sympathize with others' feelings."},
     {"id": "C4", "trait": "CON", "key": -1, "text": "I make a mess of things."},
