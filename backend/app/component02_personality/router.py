@@ -20,6 +20,22 @@ router = APIRouter(prefix="/api/personality", tags=["Personality Profile"])
 _bearer = HTTPBearer(auto_error=False)
 
 
+WRITING_CONFIG = Path(__file__).parent / "config" / "writing.json"
+
+
+def check_writing(answers: list[str]) -> list[str]:
+    """FR-02: every open-ended answer needs a minimum length (config/writing.json). Returns the answers."""
+    rules = json.loads(WRITING_CONFIG.read_text(encoding="utf-8"))
+    given = [a for a in answers if a and a.strip()]
+    if len(given) < rules["min_answers"]:
+        raise HTTPException(422, f"Please answer all {rules['min_answers']} questions.")
+    short = [i + 1 for i, a in enumerate(given) if len(a.split()) < rules["min_words_per_answer"]]
+    if short:
+        raise HTTPException(422, f"Each answer needs at least {rules['min_words_per_answer']} words "
+                                 f"(too short: answer {', '.join(map(str, short))}).")
+    return given
+
+
 def _current_cv(candidate_id):
     """Assessment ID of the candidate's latest CV (Component 1), or None."""
     from ..component01_skill import repository as skill_repository
@@ -51,11 +67,12 @@ def text_traits(body: TextTraitRequest):
     # Imported here so the app still starts if the model's packages are missing.
     from .text_trait import get_predictor
 
+    answers = check_writing(body.answers)
     try:
-        traits = get_predictor().predict(body.answers)
+        traits = get_predictor().predict(answers)
     except ValueError as exc:  # fewer than 20 words
         raise HTTPException(422, str(exc)) from exc
-    words = sum(len(a.split()) for a in body.answers)
+    words = sum(len(a.split()) for a in answers)
     return TextTraitResponse(word_count=words, traits=traits, percentiles=norms.text_percentiles(traits),
                              trait_names=TRAIT_NAMES)
 
@@ -109,9 +126,10 @@ def assess(body: AssessRequest, credentials: Annotated[HTTPAuthorizationCredenti
             sources["situational_judgement"] = sjt.score_responses(body.sjt, sjt.load_key())
         if body.answers and any(a.strip() for a in body.answers):
             from .text_trait import get_predictor
-            p_high, text_explanation = get_predictor().predict_explained(body.answers)
+            answers = check_writing(body.answers)
+            p_high, text_explanation = get_predictor().predict_explained(answers)
             sources["text"] = {"traits": p_high, "percentiles": norms.text_percentiles(p_high),
-                               "word_count": sum(len(a.split()) for a in body.answers)}
+                               "word_count": sum(len(a.split()) for a in answers)}
         result = fusion.combine(sources.get("questionnaire"), sources.get("situational_judgement"), sources.get("text"))
         result["explanations"] = explain.build(result, body.questionnaire, body.sjt, text_explanation)
     except ValueError as exc:

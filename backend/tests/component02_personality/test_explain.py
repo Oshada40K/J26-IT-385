@@ -95,7 +95,7 @@ class RealTextModelTests(unittest.TestCase):
 
         texts = ["I always plan my week and finish my assignments before the deadline with my team.",
                  "When things go wrong I feel stressed and worried, but I talk to friends and try again."]
-        with patch.object(SbertBlock, "_encode_chunks", fake_encode):
+        with patch.object(SbertBlock, "_encode_chunks", fake_encode), patch.object(SbertBlock, "_get_model", lambda self: None):
             probs, ex = get_predictor().predict_explained(texts)
         for t in TRAITS:
             logit = np.log(probs[t] / (1 - probs[t]))

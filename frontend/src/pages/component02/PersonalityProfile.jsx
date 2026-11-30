@@ -7,7 +7,9 @@ import { cached, hasCached, peek } from '../../api/resourceCache.js'
 import { analyseTextAnswers, assessProfile, getQuestionnaire, getScenarios, scoreQuestionnaire, scoreScenarios } from './personalityApi.js'
 import './PersonalityProfile.css'
 
-const MIN_WORDS = 20 // the backend rejects shorter text
+// Proposal Table 4 / FR-02: about 80-150 words per answer. Must match backend config/writing.json.
+const MIN_WORDS_PER_ANSWER = 80
+const SUGGESTED_MAX_WORDS = 150
 const MAX_PAGE_SIZE = 8 // pages are balanced, so 52 statements become 7 pages of 7-8
 const DRAFT_KEY = 'careernova-personality-draft'
 
@@ -28,7 +30,7 @@ const TRAITS = [
 
 const STAGES = [
   { id: 'questionnaire', name: 'Big Five questionnaire', detail: '52 statements (2 attention checks) · about 6 minutes', ready: true },
-  { id: 'writing', name: 'Behavioural answers', detail: 'Short written answers about how you work', ready: true },
+  { id: 'writing', name: 'Behavioural answers', detail: `Four written answers about how you work · ${MIN_WORDS_PER_ANSWER}–${SUGGESTED_MAX_WORDS} words each`, ready: true },
   { id: 'sjt', name: 'Situational judgement', detail: 'Realistic workplace scenarios', ready: true },
   { id: 'final', name: 'Your profile', detail: 'Combined result and consistency', ready: true },
 ]
@@ -301,7 +303,9 @@ function Scenarios({ answers, onAnswer, onScored, canReset, onReset }) {
 function Writing({ answers, onAnswer, onScored, canReset, onReset }) {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
-  const totalWords = QUESTIONS.reduce((sum, q) => sum + countWords(answers[q.id] || ''), 0)
+  const counts = QUESTIONS.map(q => countWords(answers[q.id] || ''))
+  const longEnough = counts.filter(n => n >= MIN_WORDS_PER_ANSWER).length
+  const allLongEnough = longEnough === QUESTIONS.length
 
   async function submit(event) {
     event.preventDefault()
@@ -323,16 +327,18 @@ function Writing({ answers, onAnswer, onScored, canReset, onReset }) {
       <h2 id="personality-writing-title" tabIndex={-1}>Behavioural answers</h2>
       <ResetPart part="Behavioural answers" disabled={!canReset || loading} onReset={reset} />
     </div>
-    <p className="muted">Answer in your own words with real examples. There are no right or wrong answers. Aim for 80–150 words per question.</p>
+    <p className="muted">Answer in your own words with real examples. There are no right or wrong answers. Write at least {MIN_WORDS_PER_ANSWER} words for each question ({MIN_WORDS_PER_ANSWER}–{SUGGESTED_MAX_WORDS} is ideal): longer answers give a more reliable result.</p>
     {QUESTIONS.map((q, i) => <label key={q.id} className="personality-question">
       <span className="personality-question-label"><span className="step-number">0{i + 1}</span>{q.label}</span>
       <span className="personality-question-prompt">{q.prompt}</span>
-      <textarea rows={4} value={answers[q.id] || ''} disabled={loading} onChange={e => onAnswer(q.id, e.target.value)} />
-      <small className="muted">{countWords(answers[q.id] || '')} words</small>
+      <textarea rows={6} value={answers[q.id] || ''} disabled={loading} onChange={e => onAnswer(q.id, e.target.value)} />
+      <small className={counts[i] < MIN_WORDS_PER_ANSWER ? 'personality-hint' : 'muted'}>{counts[i]} words · {counts[i] < MIN_WORDS_PER_ANSWER
+        ? `${MIN_WORDS_PER_ANSWER - counts[i]} more needed`
+        : counts[i] > SUGGESTED_MAX_WORDS ? 'more than enough' : 'good length'}</small>
     </label>)}
     <div className="personality-submit">
-      <span className={totalWords >= MIN_WORDS ? 'muted' : 'personality-hint'}>{totalWords} words in total{totalWords < MIN_WORDS && ` · at least ${MIN_WORDS} needed`}</span>
-      <button type="submit" className="button-ai" disabled={totalWords < MIN_WORDS || loading}>{loading ? <><Spinner />Analysing…</> : <>Analyse my answers <Icon name="spark" size={16} /></>}</button>
+      <span className={allLongEnough ? 'muted' : 'personality-hint'}>{longEnough} of {QUESTIONS.length} answers have at least {MIN_WORDS_PER_ANSWER} words</span>
+      <button type="submit" className="button-ai" disabled={!allLongEnough || loading}>{loading ? <><Spinner />Analysing…</> : <>Analyse my answers <Icon name="spark" size={16} /></>}</button>
     </div>
     {loading && <AILoader size="sm" variant="personality" label="Analysing your answers. The first analysis can take up to a minute while the language model loads."
       messages={['Evaluating Your Personality…', 'Reading your written answers…', 'The first run can take up to a minute…']} />}

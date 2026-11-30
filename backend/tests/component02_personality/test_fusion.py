@@ -27,6 +27,14 @@ def writing(levels, words=300):
     return source(levels, word_count=words)
 
 
+# 89 words: just above the 80-word minimum per answer.
+LONG_ANSWER = ("When I face a difficult problem in a project I first try to understand exactly what is being asked. "
+               "Then I break the work into smaller parts and decide which part to start with. I search for examples, "
+               "read the documentation and try a simple version before building the full solution. If I get stuck I "
+               "write down what I have already tried and ask a classmate or my lecturer for a different view. "
+               "Finally I test each part carefully and note what I would do differently next time.")
+assert len(LONG_ANSWER.split()) >= 80
+
 TRUE_PROFILE = {"OPN": 0.6, "CON": 0.5, "EXT": 0.4, "AGR": 0.55, "NEU": 0.5}
 
 
@@ -108,7 +116,7 @@ class AssessApiTests(unittest.TestCase):
         answers = {i["id"]: 3 for i in q}
         answers.update({"AC1": 4, "AC2": 1})
         return {"questionnaire": answers, "sjt": {x["id"]: "A" for x in s},
-                "answers": ["I like to plan my work carefully and finish tasks early with my team every week."] * 2}
+                "answers": [LONG_ANSWER] * 4}
 
     def test_full_assessment_returns_profile_and_consistency(self):
         with patch("app.component02_personality.text_trait.get_predictor", return_value=FakePredictor()):
@@ -130,6 +138,26 @@ class AssessApiTests(unittest.TestCase):
 
     def test_empty_request_returns_422(self):
         self.assertEqual(self.client.post("/api/personality/assess", json={}).status_code, 422)
+
+    def test_each_written_answer_needs_80_words(self):
+        """FR-02 / proposal Table 4: about 80-150 words per answer (config/writing.json)."""
+        body = self.body()
+        body["answers"][2] = "I stay calm and fix it."                 # far too short
+        with patch("app.component02_personality.text_trait.get_predictor", return_value=FakePredictor()):
+            res = self.client.post("/api/personality/assess", json=body)
+            self.assertEqual(res.status_code, 422)
+            self.assertIn("at least 80 words", res.json()["detail"])
+            self.assertIn("answer 3", res.json()["detail"])
+            text_only = self.client.post("/api/personality/text-traits", json={"answers": body["answers"]})
+            self.assertEqual(text_only.status_code, 422)
+
+    def test_all_four_questions_must_be_answered(self):
+        body = self.body()
+        body["answers"] = body["answers"][:3]
+        with patch("app.component02_personality.text_trait.get_predictor", return_value=FakePredictor()):
+            res = self.client.post("/api/personality/assess", json=body)
+        self.assertEqual(res.status_code, 422)
+        self.assertIn("all 4 questions", res.json()["detail"])
 
 
 if __name__ == "__main__":

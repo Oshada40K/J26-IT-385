@@ -7,11 +7,8 @@ from pydantic import BaseModel, Field
 class TextTraitRequest(BaseModel):
     answers: list[str] = Field(
         ..., min_length=1,
-        description="The student's open-ended answers. They are joined into one text (at least 20 words).",
-        examples=[[
-            "When my team disagrees, I usually listen to everyone first and then suggest a plan we can all accept.",
-            "I like to finish my assignments early because last-minute deadlines make me anxious and stressed.",
-        ]],
+        description="The student's open-ended answers, one per question; each needs at least 80 words "
+                    "(config/writing.json). They are joined into one text.",
     )
 
 
@@ -77,7 +74,7 @@ class SjtScoreResponse(BaseModel):
 class AssessRequest(BaseModel):
     questionnaire: dict[str, int] | None = Field(None, description="IPIP-50 answers, item id -> 1..5")
     sjt: dict[str, str] | None = Field(None, description="Scenario id -> chosen option id")
-    answers: list[str] | None = Field(None, description="Open-ended written answers (at least 20 words in total)")
+    answers: list[str] | None = Field(None, description="Open-ended written answers, one per question, at least 80 words each")
 
 
 class AssessResponse(BaseModel):

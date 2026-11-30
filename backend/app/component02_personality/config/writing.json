@@ -1,0 +1,7 @@
+{
+  "version": "1.0",
+  "note": "Open-ended answers (proposal Table 4, FR-02): approximately 80-150 words per response. The text model was trained on ~650-word essays, so short answers are scored less reliably. The page (PersonalityProfile.jsx, MIN_WORDS_PER_ANSWER) must use the same minimum.",
+  "min_answers": 4,
+  "min_words_per_answer": 80,
+  "suggested_max_words_per_answer": 150
+}
