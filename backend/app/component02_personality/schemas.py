@@ -20,6 +20,7 @@ class TextTraitResponse(BaseModel):
     score_meaning: str = "Probability that the trait is high (0-1), from free-text answers only"
     word_count: int
     traits: dict[str, float] = Field(description="OPN, CON, EXT, AGR, NEU -> P(high trait)")
+    percentiles: dict[str, float] = Field(description="P(high) as a percentile (0-1) of the model's scores on the Essays texts")
     trait_names: dict[str, str]
 
 
@@ -80,9 +81,10 @@ class AssessRequest(BaseModel):
 
 
 class AssessResponse(BaseModel):
-    schema_version: str = "c2-profile-0.1"
+    schema_version: str = "c2-profile-0.2"
     generated_at: str
-    score_meaning: str = "Fused Big Five profile, 0-1 per trait (confidence-weighted questionnaire + behaviour)"
+    score_meaning: str = ("Fused Big Five profile, 0-1 per trait (confidence-weighted questionnaire + behaviour). "
+                          "Questionnaire and text are percentiles against a reference sample; see `scale`.")
     traits: dict[str, float]
     trait_names: dict[str, str]
     consistency: dict | None = Field(description="Personality Consistency Score; None until questionnaire and behaviour are both present")
@@ -91,6 +93,7 @@ class AssessResponse(BaseModel):
     sources: dict = Field(description="Each source's own scoring result")
     notes: list[str]
     fusion_version: str
+    scale: str = Field(description="What the 0-1 numbers in traits, behavioural and consistency mean")
     saved_for_candidate: str | None = Field(default=None, description="Candidate ID the result was saved for (signed-in CV session)")
 
 
@@ -98,6 +101,7 @@ class QuestionnaireScoreResponse(BaseModel):
     source: str = "questionnaire"
     score_meaning: str = "Trait level from 0 (lowest possible) to 1 (highest possible), IPIP-50 keyed means"
     traits: dict[str, float]
+    percentiles: dict[str, float] = Field(description="Percentile (0-1) among ~1M IPIP-FFM respondents; used by fusion")
     raw_means: dict[str, float] = Field(description="Keyed item mean per trait on the 1-5 scale")
     attention_passed: bool
     valid: bool

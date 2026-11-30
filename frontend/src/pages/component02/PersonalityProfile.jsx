@@ -406,7 +406,8 @@ function FinalProfile({ draft }) {
 
     <section className="card">
       <h2>Your combined Big Five profile</h2>
-      <p className="muted">Each trait combines how you describe yourself with how you responded in scenarios and writing, weighted by how reliable each part is.</p>
+      <p className="muted">Each trait combines how you describe yourself with how you responded in scenarios and writing, weighted by how reliable each part is.
+        Your questionnaire and writing are compared with a large reference group (70 means higher than about 70% of people), so the two can be compared fairly.</p>
       {TRAITS.map(trait => {
         const value = result.traits[trait.code]
         const pt = c?.per_trait[trait.code]

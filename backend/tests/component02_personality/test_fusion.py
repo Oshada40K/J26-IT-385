@@ -73,6 +73,15 @@ class FusionTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             fusion.combine()
 
+    def test_compares_percentiles_not_raw_scores(self):
+        """A questionnaire level and a text probability are different scales; fusion must use percentiles."""
+        q = {**questionnaire({"CON": 0.9}), "percentiles": {t: 0.5 for t in TRAITS}}
+        w = {**writing({"CON": 0.5}), "percentiles": {t: 0.5 for t in TRAITS}}
+        r = fusion.combine(q, None, w)
+        self.assertEqual(r["consistency"]["score"], 1.0)
+        self.assertEqual(r["consistency"]["per_trait"]["CON"]["questionnaire"], 0.5)
+        self.assertEqual(r["traits"]["CON"], 0.5)
+
     def test_bands(self):
         self.assertEqual(fusion.band_for(0.8, CFG)["label"], "High")
         self.assertEqual(fusion.band_for(0.6, CFG)["label"], "Moderate")
@@ -103,6 +112,11 @@ class AssessApiTests(unittest.TestCase):
         self.assertEqual(set(data["traits"]), set(TRAITS))
         self.assertEqual(set(data["sources"]), {"questionnaire", "situational_judgement", "text"})
         self.assertTrue(0 <= data["consistency"]["score"] <= 1)
+        self.assertIn("percentiles", data["sources"]["questionnaire"])
+        self.assertIn("percentiles", data["sources"]["text"])
+        # all answers "3": the self-report reference is the questionnaire's percentile, not its 0.5 level
+        q = data["sources"]["questionnaire"]["percentiles"]
+        self.assertEqual(data["consistency"]["per_trait"]["OPN"]["questionnaire"], q["OPN"])
 
     def test_empty_request_returns_422(self):
         self.assertEqual(self.client.post("/api/personality/assess", json={}).status_code, 422)

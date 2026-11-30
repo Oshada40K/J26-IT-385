@@ -8,7 +8,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from datetime import datetime, timezone
 
-from . import fusion, profile_store, psychometric, sjt, soft_skill_mapping
+from . import fusion, norms, profile_store, psychometric, sjt, soft_skill_mapping
 from .schemas import (AssessRequest, AssessResponse, QuestionnaireResponse, QuestionnaireScoreRequest,
                       QuestionnaireScoreResponse, SjtResponse, SjtScoreRequest, SjtScoreResponse,
                       TextTraitRequest, TextTraitResponse)
@@ -56,7 +56,8 @@ def text_traits(body: TextTraitRequest):
     except ValueError as exc:  # fewer than 20 words
         raise HTTPException(422, str(exc)) from exc
     words = sum(len(a.split()) for a in body.answers)
-    return TextTraitResponse(word_count=words, traits=traits, trait_names=TRAIT_NAMES)
+    return TextTraitResponse(word_count=words, traits=traits, percentiles=norms.text_percentiles(traits),
+                             trait_names=TRAIT_NAMES)
 
 
 @router.get("/questionnaire", response_model=QuestionnaireResponse,
@@ -108,7 +109,8 @@ def assess(body: AssessRequest, credentials: Annotated[HTTPAuthorizationCredenti
             sources["situational_judgement"] = sjt.score_responses(body.sjt, sjt.load_key())
         if body.answers and any(a.strip() for a in body.answers):
             from .text_trait import get_predictor
-            sources["text"] = {"traits": get_predictor().predict(body.answers),
+            p_high = get_predictor().predict(body.answers)
+            sources["text"] = {"traits": p_high, "percentiles": norms.text_percentiles(p_high),
                                "word_count": sum(len(a.split()) for a in body.answers)}
         result = fusion.combine(sources.get("questionnaire"), sources.get("situational_judgement"), sources.get("text"))
     except ValueError as exc:

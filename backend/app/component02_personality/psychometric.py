@@ -2,13 +2,16 @@
 
 Items, keying and attention checks live in config/ipip50.json, so the instrument can be
 changed without code changes. Scores are the mean of the keyed 1-5 answers per trait,
-rescaled to 0-1 (0 = lowest possible, 1 = highest possible).
+rescaled to 0-1 (0 = lowest possible, 1 = highest possible). Each score is also given as a
+percentile against a large reference sample (norms.py), the scale fusion compares sources on.
 """
 import json
 from functools import lru_cache
 from pathlib import Path
 
 import numpy as np
+
+from . import norms
 
 TRAITS = ["OPN", "CON", "EXT", "AGR", "NEU"]
 CONFIG_PATH = Path(__file__).parent / "config" / "ipip50.json"
@@ -50,6 +53,8 @@ def score_responses(responses: dict[str, int], instrument: dict) -> dict:
         keyed[item["trait"]].append(v if item["key"] == 1 else lo + hi - v)  # reverse-keyed items
     raw_means = {t: float(np.mean(vals)) for t, vals in keyed.items()}
     traits = {t: round((m - lo) / (hi - lo), 4) for t, m in raw_means.items()}
+    # Same scale as the text model (see norms.py); fusion and the consistency score use this one.
+    percentiles = {t: norms.questionnaire_percentile(t, sum(vals), len(vals)) for t, vals in keyed.items()}
 
     failed = [c["id"] for c in instrument["attention_checks"] if responses[c["id"]] != c["expected"]]
     item_answers = [responses[i["id"]] for i in instrument["items"]]
@@ -60,6 +65,7 @@ def score_responses(responses: dict[str, int], instrument: dict) -> dict:
         warnings.append("The same option was chosen for every statement, so these answers may not be reliable.")
     return {
         "traits": traits,
+        "percentiles": percentiles,
         "raw_means": {t: round(m, 3) for t, m in raw_means.items()},
         "attention_passed": not failed,
         "valid": not warnings,
