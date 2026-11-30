@@ -122,6 +122,8 @@ def assess(body: AssessRequest, credentials: Annotated[HTTPAuthorizationCredenti
     if candidate and all(response.traits.get(t) is not None for t in ("OPN", "CON", "EXT", "AGR", "NEU")):
         profile_store.save(candidate, {"assessment_id": _current_cv(candidate),
                                        "traits": response.traits, "confidence": response.confidence,
+                                       "consistency": response.consistency, "behavioural": response.behavioural,
+                                       "fusion_version": response.fusion_version, "scale": response.scale,
                                        "sources": sorted(sources), "generated_at": response.generated_at,
                                        "soft_skills": soft_skill_mapping.soft_skills(response.traits),
                                        "mapping_version": soft_skill_mapping.MAPPING_VERSION})
@@ -131,7 +133,9 @@ def assess(body: AssessRequest, credentials: Annotated[HTTPAuthorizationCredenti
 
 @router.get("/profile/{candidate_id}", summary="The candidate's own soft-skill profile (from their saved assessment)",
             description=("Schema 1.0 soft-skill profile for Component 03, estimated from the candidate's saved Big Five "
-                         "result. Requires the candidate's Component 1 access token. 404 until an assessment is saved."))
+                         "result, with the Personality Consistency Score so Component 03 can decide how much to trust it. "
+                         "Requires the candidate's Component 1 access token. 404 until an assessment is saved. "
+                         "See component02_personality/INTEGRATION.md."))
 def candidate_profile(candidate_id: str, credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)] = None):
     owner = _candidate(credentials)
     if not owner:
@@ -147,4 +151,18 @@ def candidate_profile(candidate_id: str, credentials: Annotated[HTTPAuthorizatio
     return {"schema_version": "1.0", "candidate_id": candidate_id, "soft_skills": saved["soft_skills"],
             "source": "component02_assessment", "traits": saved["traits"], "assessment_sources": saved["sources"],
             "generated_at": saved["generated_at"], "mapping_version": saved["mapping_version"],
-            "score_meaning": "Soft-skill levels 1-5 ESTIMATED from the Big Five result (see soft_skill_mapping.py)."}
+            "score_meaning": "Soft-skill levels 1-5 ESTIMATED from the Big Five result (see soft_skill_mapping.py).",
+            # None when only the questionnaire was done, or for results saved before consistency was stored.
+            "consistency": _consistency_summary(saved.get("consistency")),
+            "fusion_version": saved.get("fusion_version"), "scale": saved.get("scale")}
+
+
+def _consistency_summary(consistency):
+    """The Personality Consistency Score in the shape Component 03 reads (see INTEGRATION.md)."""
+    if not consistency:
+        return None
+    return {"score": consistency["score"], "band": consistency["band"]["label"],
+            "meaning": consistency["band"]["meaning"], "flagged_traits": consistency["flagged_traits"],
+            "flag_threshold": consistency["threshold"],
+            "per_trait": {t: {k: p[k] for k in ("questionnaire", "behavioural", "divergence", "flagged", "direction")}
+                          for t, p in consistency["per_trait"].items()}}
