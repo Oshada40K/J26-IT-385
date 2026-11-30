@@ -72,10 +72,18 @@ class SjtScoreResponse(BaseModel):
     trait_names: dict[str, str]
 
 
+class StudyParticipation(BaseModel):
+    consent: bool = Field(..., description="The student ticked the consent statement (config/study.json)")
+    consent_version: str = Field(..., description="Version of the information the student agreed to")
+    study_id: str | None = Field(None, description="Study ID from an earlier submission, so a retake replaces it")
+    context: dict[str, str] = Field(default_factory=dict, description="Background question id -> chosen option")
+
+
 class AssessRequest(BaseModel):
     questionnaire: dict[str, int] | None = Field(None, description="IPIP-50 answers, item id -> 1..5")
     sjt: dict[str, str] | None = Field(None, description="Scenario id -> chosen option id")
     answers: list[str] | None = Field(None, description="Open-ended written answers, one per question, at least 80 words each")
+    study: StudyParticipation | None = Field(None, description="Research participation; answers are saved only with consent")
 
 
 class AssessResponse(BaseModel):
@@ -95,6 +103,8 @@ class AssessResponse(BaseModel):
     explanations: dict = Field(description="Per trait: top_evidence ranked across sources (SHAP), source_weights, "
                                            "and each source's breakdown (see explain.py)")
     saved_for_candidate: str | None = Field(default=None, description="Candidate ID the result was saved for (signed-in CV session)")
+    study_id: str | None = Field(default=None, description="Random study ID the answers were saved under (research participants)")
+    study_status: str | None = Field(default=None, description="saved | not_collecting | consent_outdated (None: not taking part)")
 
 
 class QuestionnaireScoreResponse(BaseModel):

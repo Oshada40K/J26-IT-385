@@ -1,0 +1,22 @@
+{
+  "version": "0.1-draft",
+  "status": "DRAFT for supervisor and ethics review. Set \"open\" to true only after institutional ethics approval (proposal 3.2).",
+  "open": false,
+  "title": "Take part in the research study (optional)",
+  "summary": "This personality analysis is part of an undergraduate research project at SLIIT (J26-IT-385). You can use it without taking part. If you agree, your answers are saved anonymously to test how well the system works.",
+  "points": [
+    "Taking part is voluntary. Saying no does not change your results or your access to the system.",
+    "We save your questionnaire answers, scenario choices, written answers, the profile the system produced, and your answers to three background questions.",
+    "We do not save your name, email address or account. Your answers are stored under a random study ID.",
+    "Please do not write names or other identifying details in your written answers.",
+    "Your answers are used only for this research project and are reported only as group results.",
+    "You can withdraw at any time before the analysis is completed: use 'Withdraw from the study' on this page, or give your study ID to the researcher."
+  ],
+  "contact": "Researcher: Herath H.M.N.T (IT23288676), supervised by Dr. Kaushalya Dissanayake, SLIIT.",
+  "agree_label": "I have read this information and I agree to take part",
+  "context_questions": [
+    {"id": "year_of_study", "label": "Year of study", "options": ["Year 1", "Year 2", "Year 3", "Year 4", "Graduated", "Other"]},
+    {"id": "degree_programme", "label": "Degree programme", "options": ["Information Technology", "Software Engineering", "Computer Science", "Data Science", "Cyber Security", "Interactive Media", "Computer Systems and Network Engineering", "Information Systems Engineering", "Other computing degree", "Non-computing degree"]},
+    {"id": "work_experience", "label": "Previous work or internship experience", "options": ["None", "Internship", "Part-time job", "Full-time job", "More than one of these"]}
+  ]
+}

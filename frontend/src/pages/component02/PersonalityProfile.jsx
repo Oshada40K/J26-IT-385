@@ -4,7 +4,7 @@ import Icon from '../../components/Icon.jsx'
 import { setPersonalityChoice } from '../home/personalityChoice.js'
 import { AILoader, ErrorState, PageLoader, ReloadButton, SkeletonDashboard, SkeletonForm, Spinner } from '../../components/loading/index.js'
 import { cached, hasCached, peek } from '../../api/resourceCache.js'
-import { analyseTextAnswers, assessProfile, getQuestionnaire, getScenarios, scoreQuestionnaire, scoreScenarios } from './personalityApi.js'
+import { analyseTextAnswers, assessProfile, getQuestionnaire, getScenarios, getStudy, scoreQuestionnaire, scoreScenarios, withdrawStudy } from './personalityApi.js'
 import './PersonalityProfile.css'
 
 // Proposal Table 4 / FR-02: about 80-150 words per answer. Must match backend config/writing.json.
@@ -349,6 +349,71 @@ function Writing({ answers, onAnswer, onScored, canReset, onReset }) {
   </form>
 }
 
+// Research participation (proposal 3.2): optional informed consent + three background questions.
+// The choice lives in the session draft, not localStorage, so on a shared lab computer the next
+// student never inherits someone else's study ID.
+function StudyConsent({ info, study, onChange }) {
+  const [agreed, setAgreed] = useState(false)
+  const [context, setContext] = useState(study?.context ?? {})
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const decided = study?.decision && (study.decision === 'no' || study.version === info.version)
+  const complete = info.context_questions.every(q => context[q.id])
+
+  async function withdraw() {
+    setBusy(true)
+    setError('')
+    try {
+      if (study.studyId) await withdrawStudy(study.studyId)
+      onChange({ decision: 'no' })
+    } catch (err) {
+      if (err.status === 404) onChange({ decision: 'no' })      // nothing was saved yet
+      else setError(err.message)
+    } finally { setBusy(false) }
+  }
+
+  if (decided) return <section className="card personality-study is-compact" aria-label="Research participation">
+    <p>{study.decision === 'yes'
+      ? <>You are <strong>taking part</strong> in the research study. Your answers are saved anonymously when you open Your profile.
+        {study.studyId && <> Your study ID: <code>{study.studyId}</code> (keep it if you may want to withdraw later).</>}</>
+      : <>You are <strong>not taking part</strong> in the research study. Nothing is saved for research.</>}</p>
+    <div className="personality-study-actions">
+      {/* Once answers are saved, the only way out is withdrawing (which deletes them), never a silent "No". */}
+      {!(study.decision === 'yes' && study.studyId) &&
+        <button type="button" className="button button-secondary" disabled={busy} onClick={() => onChange({ ...study, decision: null })}>Change</button>}
+      {study.decision === 'yes' && <button type="button" className="button button-secondary" disabled={busy} onClick={withdraw}>Withdraw from the study</button>}
+    </div>
+    {error && <p className="error-message" role="alert">{error}</p>}
+  </section>
+
+  return <section className="card personality-study" aria-labelledby="personality-study-title">
+    <h2 id="personality-study-title">{info.title}</h2>
+    <p className="muted">{info.summary}</p>
+    <details>
+      <summary>Read the full information</summary>
+      <ul>{info.points.map(p => <li key={p}>{p}</li>)}</ul>
+      <p className="muted">{info.contact}</p>
+    </details>
+    <div className="personality-study-context">
+      {info.context_questions.map(q => <label key={q.id}><span>{q.label}</span>
+        <select value={context[q.id] ?? ''} onChange={e => setContext(c => ({ ...c, [q.id]: e.target.value }))}>
+          <option value="" disabled>Choose…</option>
+          {q.options.map(o => <option key={o}>{o}</option>)}
+        </select>
+      </label>)}
+    </div>
+    <label className="personality-study-agree">
+      <input type="checkbox" checked={agreed} onChange={e => setAgreed(e.target.checked)} /> {info.agree_label}
+    </label>
+    <div className="personality-study-actions">
+      <button type="button" className="button-ai" disabled={!agreed || !complete}
+        onClick={() => onChange({ decision: 'yes', version: info.version, context, studyId: study?.studyId ?? null })}>Take part</button>
+      <button type="button" className="button button-secondary" onClick={() => onChange({ decision: 'no' })}>No thanks</button>
+    </div>
+    {agreed && !complete && <p className="personality-hint">Answer the three background questions to take part.</p>}
+  </section>
+}
+
 // Shown when the profile was saved for the student's CV: Career prediction now uses it.
 function SavedForCareers({ candidateId }) {
   useEffect(() => { setPersonalityChoice(candidateId, 'fill') }, [candidateId])
@@ -391,7 +456,7 @@ function TraitEvidence({ trait, explanation, answered }) {
   </details>
 }
 
-function FinalProfile({ draft }) {
+function FinalProfile({ draft, studyInfo, onStudySaved }) {
   // Only send the parts that were completed and scored.
   const texts = QUESTIONS.map(q => draft.text[q.id] || '').filter(a => a.trim())
   const answered = QUESTIONS.filter(q => (draft.text[q.id] || '').trim())     // same order as texts
@@ -400,8 +465,13 @@ function FinalProfile({ draft }) {
     sjt: draft.sjt ? draft.choices : null,
     answers: draft.writing ? texts : null,
   }
+  // Research participation travels with the request (only after consent, with the current information version).
+  const s = draft.study
+  const study = studyInfo?.open && s?.decision === 'yes' && s.version === studyInfo.version
+    ? { consent: true, consent_version: s.version, context: s.context, study_id: s.studyId ?? null } : null
   // The same answers always give the same profile, so a revisit reuses it; "Recalculate" asks again.
-  const cacheKey = `c02:assess:${JSON.stringify(payload)}`
+  // The study ID is left out of the key: saving it after the first request must not trigger a second one.
+  const cacheKey = `c02:assess:${JSON.stringify({ ...payload, study: study && { ...study, study_id: undefined } })}`
   const [result, setResult] = useState(() => peek(cacheKey) ?? null)
   const [fresh] = useState(() => !hasCached(cacheKey))
   const [loading, setLoading] = useState(() => !hasCached(cacheKey))
@@ -413,7 +483,10 @@ function FinalProfile({ draft }) {
     let active = true
     setLoading(true)
     setError('')
-    cached(cacheKey, () => assessProfile(payload)).then(r => { if (active) setResult(r) })
+    cached(cacheKey, () => assessProfile({ ...payload, study })).then(r => {
+      if (r.study_id && r.study_id !== s?.studyId) onStudySaved(r.study_id)
+      if (active) setResult(r)
+    })
       .catch(err => { if (active) setError(err.message) })
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
@@ -427,6 +500,10 @@ function FinalProfile({ draft }) {
   const used = Object.keys(result.sources).map(s => SOURCE_LABELS[s]).join(', ')
   return <div className={`personality-final ${fresh ? 'fx-stagger' : ''}`} aria-busy={loading}>
     {result.saved_for_candidate && <SavedForCareers candidateId={result.saved_for_candidate} />}
+    {result.study_status === 'saved' && <p className="card personality-study is-compact" role="status">
+      Your answers are saved anonymously for the research study under ID <code>{result.study_id}</code>. Thank you for taking part.</p>}
+    {result.study_status === 'consent_outdated' && <p className="personality-warning" role="alert">
+      The study information has changed. Please read it again and confirm above if you still want to take part.</p>}
     <section className="card personality-pcs">
       <div>
         <p className="eyebrow">PERSONALITY CONSISTENCY SCORE</p>
@@ -494,6 +571,10 @@ export default function PersonalityProfile() {
   const reset = (field, part) => () => update({ [field]: {}, [part]: null })
   const hasAnswers = (field, part) => Boolean(draft[part]) || Object.values(draft[field]).some(v => String(v).trim())
 
+  const [studyInfo, setStudyInfo] = useState(() => peek('c02:study') ?? null)
+  useEffect(() => { cached('c02:study', getStudy).then(setStudyInfo).catch(() => setStudyInfo(null)) }, [])
+  const setStudy = study => update({ study })
+
   const { questionnaire, writing, sjt } = draft
   const sources = [questionnaire, sjt, writing].filter(Boolean).length
 
@@ -524,9 +605,11 @@ export default function PersonalityProfile() {
       })}
     </nav>
 
+    {studyInfo?.open && <StudyConsent key={draft.study?.decision ?? 'undecided'} info={studyInfo} study={draft.study} onChange={setStudy} />}
+
     {/* The profile comes first in the DOM so it sits above the form on one-column layouts;
         on wide screens CSS places it in the right column. */}
-    {draft.stage === 'final' && sources ? <FinalProfile draft={draft} /> : <div className="personality-layout">
+    {draft.stage === 'final' && sources ? <FinalProfile draft={draft} studyInfo={studyInfo} onStudySaved={studyId => setDraft(prev => ({ ...prev, study: { ...prev.study, studyId } }))} /> : <div className="personality-layout">
       <section className="card personality-results" aria-live="polite">
         <h2>Your profile so far</h2>
         {!sources ? <div className="personality-empty">

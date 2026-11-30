@@ -274,6 +274,47 @@ test.describe('Component 02 - Personality analysis', () => {
     await expect(stage(page, 'Situational judgement')).toContainText('Done')
   })
 
+  test('research participation is optional and needs consent plus the background questions', async ({ page }) => {
+    await page.goto('/component02')
+    const card = page.getByRole('region', { name: /Take part in the research study/ })
+    await expect(card).toBeVisible()
+    await card.getByText('Read the full information').click()
+    await expect(card.getByText(/We do not save your name, email address or account/)).toBeVisible()
+    const takePart = card.getByRole('button', { name: 'Take part' })
+    await expect(takePart).toBeDisabled()
+    await card.getByRole('checkbox').check()
+    await expect(takePart).toBeDisabled()                                  // background questions still missing
+    await card.getByRole('combobox', { name: 'Year of study' }).selectOption('Year 3')
+    await card.getByRole('combobox', { name: 'Degree programme' }).selectOption('Information Technology')
+    await card.getByRole('combobox', { name: 'Previous work or internship experience' }).selectOption('Internship')
+    await card.screenshot({ path: 'test-results/personality-consent.png' })
+    await takePart.click()
+    await expect(page.getByText(/You are taking part in the research study/)).toBeVisible()
+    await page.reload()                                                    // the choice is kept for this session
+    await expect(page.getByText(/You are taking part in the research study/)).toBeVisible()
+  })
+
+  test('saves a participant anonymously and lets them withdraw', async ({ page }) => {
+    await page.goto('/component02')
+    const card = page.getByRole('region', { name: /Take part in the research study/ })
+    await card.getByRole('checkbox').check()
+    await card.getByRole('combobox', { name: 'Year of study' }).selectOption('Year 4')
+    await card.getByRole('combobox', { name: 'Degree programme' }).selectOption('Software Engineering')
+    await card.getByRole('combobox', { name: 'Previous work or internship experience' }).selectOption('None')
+    await card.getByRole('button', { name: 'Take part' }).click()
+    await completeQuestionnaire(page)
+    await stage(page, 'Your profile').click()
+    const saved = page.getByRole('status').filter({ hasText: 'saved anonymously for the research study' })
+    await expect(saved).toBeVisible({ timeout: TEXT_MODEL_TIMEOUT })
+    const studyId = (await saved.locator('code').textContent()).trim()
+    expect(studyId).toMatch(/^S-[0-9A-F]{12}$/)
+    const participation = page.getByRole('region', { name: 'Research participation' })
+    await expect(participation.getByText(studyId)).toBeVisible()
+    await expect(participation.getByRole('button', { name: 'Change' })).toHaveCount(0)   // only withdrawal once saved
+    await participation.getByRole('button', { name: 'Withdraw from the study' }).click()
+    await expect(page.getByText(/You are not taking part in the research study/)).toBeVisible()
+  })
+
   test('explains difficult words without changing the statement', async ({ page }) => {
     await page.goto('/component02')
     const item = page.locator('#likert-E1')                    // "I am the life of the party."

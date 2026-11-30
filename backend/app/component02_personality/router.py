@@ -8,7 +8,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from datetime import datetime, timezone
 
-from . import explain, fusion, norms, profile_store, psychometric, sjt, soft_skill_mapping
+from . import explain, fusion, norms, profile_store, psychometric, sjt, soft_skill_mapping, study_store
 from .schemas import (AssessRequest, AssessResponse, QuestionnaireResponse, QuestionnaireScoreRequest,
                       QuestionnaireScoreResponse, SjtResponse, SjtScoreRequest, SjtScoreResponse,
                       TextTraitRequest, TextTraitResponse)
@@ -118,7 +118,8 @@ def score_sjt(body: SjtScoreRequest):
 @router.post("/assess", response_model=AssessResponse,
              summary="Score all sources and return the fused profile with the Personality Consistency Score")
 def assess(body: AssessRequest, credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)] = None):
-    sources, text_explanation = {}, None
+    sources, text_explanation, answers = {}, None, None
+    _check_context(body.study)
     try:
         if body.questionnaire:
             sources["questionnaire"] = psychometric.score_responses(body.questionnaire, psychometric.load_instrument())
@@ -148,7 +149,52 @@ def assess(body: AssessRequest, credentials: Annotated[HTTPAuthorizationCredenti
                                        "soft_skills": soft_skill_mapping.soft_skills(response.traits),
                                        "mapping_version": soft_skill_mapping.MAPPING_VERSION})
         response.saved_for_candidate = candidate
+    if body.study and body.study.consent:
+        response.study_status, response.study_id = _save_study(body, answers, response)
     return response
+
+
+# ------------------------------------------------------------------ research participation (proposal 3.2)
+@router.get("/study", summary="Research participation information, consent text and background questions")
+def study_information():
+    cfg = study_store.load_config()
+    return {"open": study_store.is_open(), **{k: cfg[k] for k in (
+        "version", "title", "summary", "points", "contact", "agree_label", "context_questions")}}
+
+
+@router.delete("/study/{study_id}", summary="Withdraw from the study: deletes everything saved under this study ID")
+def withdraw_from_study(study_id: str):
+    if not study_store.withdraw(study_id):
+        raise HTTPException(404, "No saved answers under this study ID.")
+    return {"study_id": study_id, "withdrawn": True}
+
+
+def _check_context(study):
+    """Background answers must be one of the listed options (no free text, so nothing identifying)."""
+    if not (study and study.consent):
+        return
+    questions = {q["id"]: q["options"] for q in study_store.load_config()["context_questions"]}
+    bad = [k for k, v in study.context.items() if k not in questions or v not in questions[k]]
+    if bad:
+        raise HTTPException(422, f"Unknown background answer: {', '.join(bad)}")
+
+
+def _save_study(body, answers, response):
+    cfg = study_store.load_config()
+    if not study_store.is_open():
+        return "not_collecting", None
+    if body.study.consent_version != cfg["version"]:
+        return "consent_outdated", None              # the information changed: the student must agree again
+    record = {
+        "context": body.study.context,
+        "versions": {"instrument": psychometric.load_instrument()["version"], "sjt_key": sjt.load_key()["version"],
+                     "fusion": response.fusion_version, "norms": norms.load_norms()["built"]},
+        "questionnaire": body.questionnaire, "sjt": body.sjt, "answers": answers,
+        "result": {"traits": response.traits, "behavioural": response.behavioural, "confidence": response.confidence,
+                   "consistency": response.consistency, "sources": response.sources,
+                   "evidence": {t: e["top_evidence"] for t, e in response.explanations.items()}},
+    }
+    return "saved", study_store.save(body.study.study_id, cfg["version"], record)
 
 
 @router.get("/profile/{candidate_id}", summary="The candidate's own soft-skill profile (from their saved assessment)",
