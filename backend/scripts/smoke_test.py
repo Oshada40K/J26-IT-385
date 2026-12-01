@@ -43,7 +43,9 @@ def verify(base_url):
     assert all(set(job) == {'ranking', 'job', 'score'} for job in top['jobs'])
     assert all(0 <= job['score'] <= 100 for job in top['jobs'])
     assert [job['score'] for job in top['jobs']] == sorted((job['score'] for job in top['jobs']), reverse=True)
-    assert set(explanation) == {'candidate_id', 'onet_version', 'model_type', 'score_meaning', 'eligible_occupations', 'explanation'}
+    # The documented fields must be there; Component 3 may add more (e.g. key_reasons, skills_to_learn).
+    required = {'candidate_id', 'onet_version', 'model_type', 'score_meaning', 'eligible_occupations', 'explanation'}
+    assert required <= set(explanation), f'/api/career/explanation lacks {sorted(required - set(explanation))}'
     assert isinstance(explanation['explanation'], str) and explanation['explanation']
     assert get(base_url, '/api/roadmap/test')['status'] == 'working'
     schema = get(base_url, '/openapi.json')
