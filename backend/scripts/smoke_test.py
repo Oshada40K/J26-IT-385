@@ -2,7 +2,8 @@
 import json
 import sys
 import time
-from urllib.error import HTTPError, URLError
+from http.client import HTTPException
+from urllib.error import HTTPError
 from urllib.request import urlopen
 
 
@@ -19,7 +20,9 @@ def verify(base_url):
         try:
             if get(base_url, '/health') == {'status': 'healthy'}:
                 break
-        except (URLError, TimeoutError, ValueError):
+        # Not ready yet. While the app starts, Docker's port proxy may accept and then reset the
+        # connection (ConnectionResetError), so every connection-level error means "try again".
+        except (OSError, HTTPException, ValueError):
             pass
         if time.monotonic() >= deadline:
             raise RuntimeError('Backend did not become healthy within 180 seconds')
