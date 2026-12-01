@@ -1,8 +1,9 @@
 """Component 2 - Personality Profiling and Consistency Verification (J26-IT-385).
 
-This package currently holds the behavioural *text* trait estimators (T_beh from
-free-text responses). The psychometric scorer, SJT encoder, fusion and
-consistency modules will be added as separate modules.
+This sub-package holds the behavioural *text* trait estimator (T_beh from the
+written answers): feature blocks, training, inference and its SHAP explanations.
+The questionnaire scorer, scenario key, fusion and consistency score are the
+modules one level up (psychometric.py, sjt.py, fusion.py, explain.py).
 """
 
 TRAITS = ["OPN", "CON", "EXT", "AGR", "NEU"]

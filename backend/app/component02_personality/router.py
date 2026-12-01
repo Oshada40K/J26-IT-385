@@ -24,11 +24,19 @@ WRITING_CONFIG = Path(__file__).parent / "config" / "writing.json"
 
 
 def check_writing(answers: list[str]) -> list[str]:
-    """FR-02: every open-ended answer needs a minimum length (config/writing.json). Returns the answers."""
+    """FR-02: every open-ended answer needs a minimum length, and a maximum protects the server (config/writing.json).
+    Returns the non-empty answers."""
     rules = json.loads(WRITING_CONFIG.read_text(encoding="utf-8"))
     given = [a for a in answers if a and a.strip()]
     if len(given) < rules["min_answers"]:
         raise HTTPException(422, f"Please answer all {rules['min_answers']} questions.")
+    if len(given) > rules["max_answers"]:
+        raise HTTPException(422, f"Please send only the {rules['max_answers']} answers.")
+    long = [i + 1 for i, a in enumerate(given)
+            if len(a.split()) > rules["max_words_per_answer"] or len(a) > rules["max_characters_per_answer"]]
+    if long:
+        raise HTTPException(422, f"Each answer can have at most {rules['max_words_per_answer']} words "
+                                 f"(too long: answer {', '.join(map(str, long))}).")
     short = [i + 1 for i, a in enumerate(given) if len(a.split()) < rules["min_words_per_answer"]]
     if short:
         raise HTTPException(422, f"Each answer needs at least {rules['min_words_per_answer']} words "

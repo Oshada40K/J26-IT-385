@@ -159,6 +159,25 @@ class AssessApiTests(unittest.TestCase):
         self.assertEqual(res.status_code, 422)
         self.assertIn("all 4 questions", res.json()["detail"])
 
+    def test_answers_have_a_maximum_length(self):
+        """Very long answers are refused before the language model runs (config/writing.json)."""
+        body = self.body()
+        body["answers"][1] = " ".join([LONG_ANSWER] * 5)                # about 445 words
+        predictor = FakePredictor()
+        with patch("app.component02_personality.text_trait.get_predictor", return_value=predictor):
+            res = self.client.post("/api/personality/assess", json=body)
+            self.assertEqual(res.status_code, 422)
+            self.assertIn("at most 400 words", res.json()["detail"])
+            self.assertIn("answer 2", res.json()["detail"])
+            body["answers"][1] = "word" + "s" * 4100                     # one huge "word": the character cap
+            self.assertEqual(self.client.post("/api/personality/text-traits", json={"answers": body["answers"]}).status_code, 422)
+            body["answers"] = self.body()["answers"] + [LONG_ANSWER]     # a fifth answer
+            res = self.client.post("/api/personality/assess", json=body)
+            self.assertEqual(res.status_code, 422)
+            self.assertIn("only the 4 answers", res.json()["detail"])
+            body["answers"] = [" ".join([LONG_ANSWER] * 4)] * 4          # about 356 words each: allowed
+            self.assertEqual(self.client.post("/api/personality/assess", json=body).status_code, 200)
+
 
 if __name__ == "__main__":
     unittest.main()

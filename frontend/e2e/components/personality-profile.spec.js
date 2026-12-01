@@ -338,6 +338,13 @@ test.describe('Component 02 - Personality analysis', () => {
     await page.getByRole('textbox', { name: /Problem solving/ }).fill(ANSWERS.problem)
     await expect(page.getByText('4 of 4 answers have at least 80 words')).toBeVisible()
     await expect(page.getByRole('button', { name: 'Analyse my answers' })).toBeEnabled()
+    // ...and at most 400 (protects the server; backend config/writing.json).
+    await page.getByRole('textbox', { name: /Problem solving/ }).fill('word '.repeat(410))
+    await expect(page.getByText('410 words · 10 over the 400-word limit, please shorten')).toBeVisible()
+    await expect(page.getByText('1 answer is longer than 400 words')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Analyse my answers' })).toBeDisabled()
+    await page.getByRole('textbox', { name: /Problem solving/ }).fill(ANSWERS.problem)
+    await expect(page.getByRole('button', { name: 'Analyse my answers' })).toBeEnabled()
   })
 
   // The text model is CPU-heavy: on a 4-core laptop, two browsers plus two analyses at once starved the

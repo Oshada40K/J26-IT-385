@@ -10,6 +10,9 @@ import './PersonalityProfile.css'
 // Proposal Table 4 / FR-02: about 80-150 words per answer. Must match backend config/writing.json.
 const MIN_WORDS_PER_ANSWER = 80
 const SUGGESTED_MAX_WORDS = 150
+// Limits that protect the server; must match backend config/writing.json.
+const MAX_WORDS_PER_ANSWER = 400
+const MAX_CHARACTERS_PER_ANSWER = 4000
 const MAX_PAGE_SIZE = 8 // pages are balanced, so 52 statements become 7 pages of 7-8
 const DRAFT_KEY = 'careernova-personality-draft'
 
@@ -309,6 +312,7 @@ function Writing({ answers, onAnswer, onScored, canReset, onReset }) {
   const counts = QUESTIONS.map(q => countWords(answers[q.id] || ''))
   const longEnough = counts.filter(n => n >= MIN_WORDS_PER_ANSWER).length
   const allLongEnough = longEnough === QUESTIONS.length
+  const tooLong = counts.filter(n => n > MAX_WORDS_PER_ANSWER).length
 
   async function submit(event) {
     event.preventDefault()
@@ -330,18 +334,21 @@ function Writing({ answers, onAnswer, onScored, canReset, onReset }) {
       <h2 id="personality-writing-title" tabIndex={-1}>Behavioural answers</h2>
       <ResetPart part="Behavioural answers" disabled={!canReset || loading} onReset={reset} />
     </div>
-    <p className="muted">Answer in your own words with real examples. There are no right or wrong answers. Write at least {MIN_WORDS_PER_ANSWER} words for each question ({MIN_WORDS_PER_ANSWER}–{SUGGESTED_MAX_WORDS} is ideal): longer answers give a more reliable result.</p>
+    <p className="muted">Answer in your own words with real examples. There are no right or wrong answers. Write at least {MIN_WORDS_PER_ANSWER} words for each question ({MIN_WORDS_PER_ANSWER}–{SUGGESTED_MAX_WORDS} is ideal, at most {MAX_WORDS_PER_ANSWER}): longer answers give a more reliable result.</p>
     {QUESTIONS.map((q, i) => <label key={q.id} className="personality-question">
       <span className="personality-question-label"><span className="step-number">0{i + 1}</span>{q.label}</span>
       <span className="personality-question-prompt">{q.prompt}</span>
-      <textarea rows={6} value={answers[q.id] || ''} disabled={loading} onChange={e => onAnswer(q.id, e.target.value)} />
-      <small className={counts[i] < MIN_WORDS_PER_ANSWER ? 'personality-hint' : 'muted'}>{counts[i]} words · {counts[i] < MIN_WORDS_PER_ANSWER
+      <textarea rows={6} value={answers[q.id] || ''} disabled={loading} maxLength={MAX_CHARACTERS_PER_ANSWER} onChange={e => onAnswer(q.id, e.target.value)} />
+      <small className={counts[i] < MIN_WORDS_PER_ANSWER || counts[i] > MAX_WORDS_PER_ANSWER ? 'personality-hint' : 'muted'}>{counts[i]} words · {counts[i] < MIN_WORDS_PER_ANSWER
         ? `${MIN_WORDS_PER_ANSWER - counts[i]} more needed`
-        : counts[i] > SUGGESTED_MAX_WORDS ? 'more than enough' : 'good length'}</small>
+        : counts[i] > MAX_WORDS_PER_ANSWER ? `${counts[i] - MAX_WORDS_PER_ANSWER} over the ${MAX_WORDS_PER_ANSWER}-word limit, please shorten`
+          : counts[i] > SUGGESTED_MAX_WORDS ? 'more than enough' : 'good length'}</small>
     </label>)}
     <div className="personality-submit">
-      <span className={allLongEnough ? 'muted' : 'personality-hint'}>{longEnough} of {QUESTIONS.length} answers have at least {MIN_WORDS_PER_ANSWER} words</span>
-      <button type="submit" className="button-ai" disabled={!allLongEnough || loading}>{loading ? <><Spinner />Analysing…</> : <>Analyse my answers <Icon name="spark" size={16} /></>}</button>
+      <span className={allLongEnough && !tooLong ? 'muted' : 'personality-hint'}>{tooLong
+        ? `${tooLong} answer${tooLong > 1 ? 's are' : ' is'} longer than ${MAX_WORDS_PER_ANSWER} words`
+        : `${longEnough} of ${QUESTIONS.length} answers have at least ${MIN_WORDS_PER_ANSWER} words`}</span>
+      <button type="submit" className="button-ai" disabled={!allLongEnough || tooLong > 0 || loading}>{loading ? <><Spinner />Analysing…</> : <>Analyse my answers <Icon name="spark" size={16} /></>}</button>
     </div>
     {loading && <AILoader size="sm" variant="personality" label="Analysing your answers. The first analysis can take up to a minute while the language model loads."
       messages={['Evaluating Your Personality…', 'Reading your written answers…', 'The first run can take up to a minute…']} />}
