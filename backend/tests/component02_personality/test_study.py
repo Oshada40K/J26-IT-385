@@ -20,6 +20,8 @@ class StudyTests(unittest.TestCase):
         self.env = patch.dict(os.environ, {
             "PERSONALITY_STUDY_DATABASE_PATH": str(Path(self.temp.name) / "study.sqlite3"),
             "PERSONALITY_DATABASE_PATH": str(Path(self.temp.name) / "p.sqlite3"),
+            # Never the real Component 1 database: in the Docker image it is read-only for the test user.
+            "SKILL_DATABASE_PATH": str(Path(self.temp.name) / "skills.sqlite3"),
             "PERSONALITY_STUDY_OPEN": "1"})
         self.env.start()
         self.client = TestClient(app)
@@ -63,7 +65,8 @@ class StudyTests(unittest.TestCase):
         self.assertEqual(study_store.all_records(), [])
 
     def test_consent_saves_answers_under_a_random_id_without_identity(self):
-        with patch("app.component01_skill.repository.candidate_for_token", lambda token: "cand-secret"):
+        with patch("app.component01_skill.repository.candidate_for_token", lambda token: "cand-secret"), \
+                patch("app.component01_skill.repository.latest_assessment", lambda cid: {"assessment_id": "cv-1"}):
             data = self.assess(self.study(), headers={"Authorization": "Bearer good"})
         self.assertEqual(data["study_status"], "saved")
         self.assertRegex(data["study_id"], r"^S-[0-9A-F]{12}$")
