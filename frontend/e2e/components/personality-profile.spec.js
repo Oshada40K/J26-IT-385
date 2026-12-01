@@ -5,11 +5,20 @@ const TRAITS = ['Openness', 'Conscientiousness', 'Extraversion', 'Agreeableness'
 // The first text analysis loads a language model on the backend (about a minute when cold).
 const TEXT_MODEL_TIMEOUT = 150_000
 
+// Each answer needs at least 80 words (backend config/writing.json).
 const ANSWERS = {
-  problem: 'I break a difficult problem into smaller parts, research each part carefully, try a simple version first and then test my ideas step by step until the solution works.',
-  team: 'In a team I usually organise the tasks, keep everyone informed about progress, and help teammates who are stuck so that we finish the project together on time.',
-  challenge: 'When our demo failed the day before the deadline I stayed calm, found the bug with my teammate, and we wrote down what went wrong so it would not happen again.',
-  learning: 'I like to learn something new by reading the official documentation, watching a short tutorial and then building a small hands-on project to practise what I learned.',
+  problem: 'I break a difficult problem into smaller parts, research each part carefully, try a simple version first and then test my ideas step by step until the solution works. '
+    + 'Before I start I make sure I understand exactly what is being asked, so I read the brief twice and write down the main goal in one sentence. '
+    + 'If I get stuck for a long time I explain the problem to a friend, because saying it out loud often shows me the step I missed.',
+  team: 'In a team I usually organise the tasks, keep everyone informed about progress, and help teammates who are stuck so that we finish the project together on time. '
+    + 'At the first meeting I like to agree on who does what and when we will check in again. '
+    + 'I listen to different opinions before we decide, and when two people disagree I try to find the part they both agree on so we can move forward without hurt feelings. I also thank people for their work.',
+  challenge: 'When our demo failed the day before the deadline I stayed calm, found the bug with my teammate, and we wrote down what went wrong so it would not happen again. '
+    + 'At first I felt worried, but I reminded myself that panicking would only waste time. '
+    + 'We split the remaining work, tested every feature again that evening and presented a working version the next day. Afterwards we added a checklist to our process, and since then we always run a full test two days before any deadline.',
+  learning: 'I like to learn something new by reading the official documentation, watching a short tutorial and then building a small hands-on project to practise what I learned. '
+    + 'I take short notes in my own words and come back to them a few days later to check that I still remember the main ideas. '
+    + 'When something does not make sense I look for a second explanation from a different source, or I ask someone who already uses the tool every day.',
 }
 
 const stage = (page, name) => page.getByRole('navigation', { name: 'Assessment stages' }).getByRole('button', { name: new RegExp(name) })
@@ -252,7 +261,7 @@ test.describe('Component 02 - Personality analysis', () => {
     await page.getByRole('button', { name: 'Reset Behavioural answers' }).click()
     await page.getByRole('alertdialog').getByRole('button', { name: 'Reset' }).click()
     for (const box of await page.getByRole('textbox').all()) await expect(box).toHaveValue('')
-    await expect(page.getByText('0 words in total · at least 20 needed')).toBeVisible()
+    await expect(page.getByText('0 of 4 answers have at least 80 words')).toBeVisible()
 
     await page.reload()
     await expect(page.getByRole('textbox', { name: /Problem solving/ })).toHaveValue('')
@@ -265,40 +274,121 @@ test.describe('Component 02 - Personality analysis', () => {
     await expect(stage(page, 'Situational judgement')).toContainText('Done')
   })
 
-  test('requires at least 20 words before analysing writing', async ({ page }) => {
+  test('research participation is optional and needs consent plus the background questions', async ({ page }) => {
+    await page.goto('/component02')
+    const card = page.getByRole('region', { name: /Take part in the research study/ })
+    await expect(card).toBeVisible()
+    await card.getByText('Read the full information').click()
+    await expect(card.getByText(/We do not save your name, email address or account/)).toBeVisible()
+    const takePart = card.getByRole('button', { name: 'Take part' })
+    await expect(takePart).toBeDisabled()
+    await card.getByRole('checkbox').check()
+    await expect(takePart).toBeDisabled()                                  // background questions still missing
+    await card.getByRole('combobox', { name: 'Year of study' }).selectOption('Year 3')
+    await card.getByRole('combobox', { name: 'Degree programme' }).selectOption('Information Technology')
+    await card.getByRole('combobox', { name: 'Previous work or internship experience' }).selectOption('Internship')
+    await card.screenshot({ path: 'test-results/personality-consent.png' })
+    await takePart.click()
+    await expect(page.getByText(/You are taking part in the research study/)).toBeVisible()
+    await page.reload()                                                    // the choice is kept for this session
+    await expect(page.getByText(/You are taking part in the research study/)).toBeVisible()
+  })
+
+  test('saves a participant anonymously and lets them withdraw', async ({ page }) => {
+    await page.goto('/component02')
+    const card = page.getByRole('region', { name: /Take part in the research study/ })
+    await card.getByRole('checkbox').check()
+    await card.getByRole('combobox', { name: 'Year of study' }).selectOption('Year 4')
+    await card.getByRole('combobox', { name: 'Degree programme' }).selectOption('Software Engineering')
+    await card.getByRole('combobox', { name: 'Previous work or internship experience' }).selectOption('None')
+    await card.getByRole('button', { name: 'Take part' }).click()
+    await completeQuestionnaire(page)
+    await stage(page, 'Your profile').click()
+    const saved = page.getByRole('status').filter({ hasText: 'saved anonymously for the research study' })
+    await expect(saved).toBeVisible({ timeout: TEXT_MODEL_TIMEOUT })
+    const studyId = (await saved.locator('code').textContent()).trim()
+    expect(studyId).toMatch(/^S-[0-9A-F]{12}$/)
+    const participation = page.getByRole('region', { name: 'Research participation' })
+    await expect(participation.getByText(studyId)).toBeVisible()
+    await expect(participation.getByRole('button', { name: 'Change' })).toHaveCount(0)   // only withdrawal once saved
+    await participation.getByRole('button', { name: 'Withdraw from the study' }).click()
+    await expect(page.getByText(/You are not taking part in the research study/)).toBeVisible()
+  })
+
+  test('explains difficult words without changing the statement', async ({ page }) => {
+    await page.goto('/component02')
+    const item = page.locator('#likert-E1')                    // "I am the life of the party."
+    await expect(item.locator('legend')).toContainText('I am the life of the party.')
+    await expect(item.locator('.personality-likert-hint')).toHaveText(/life of the party = /)
+    await expect(item).toHaveAttribute('aria-describedby', 'likert-hint-E1')
+    await expect(page.locator('#likert-E3 .personality-likert-hint')).toHaveCount(0)   // plain statement: no hint
+    await page.locator('form').screenshot({ path: 'test-results/personality-hints.png' })
+  })
+
+  test('requires at least 80 words in every answer before analysing writing', async ({ page }) => {
     await page.goto('/component02')
     await stage(page, 'Behavioural answers').click()
     await page.getByRole('textbox', { name: /Problem solving/ }).fill('I plan carefully.')
-    await expect(page.getByText('3 words in total · at least 20 needed')).toBeVisible()
+    await expect(page.getByText('3 words · 77 more needed')).toBeVisible()
+    await page.getByRole('textbox', { name: /Teamwork/ }).fill(ANSWERS.team)
+    await page.getByRole('textbox', { name: /Handling challenges/ }).fill(ANSWERS.challenge)
+    await page.getByRole('textbox', { name: /Learning style/ }).fill(ANSWERS.learning)
+    await expect(page.getByText('3 of 4 answers have at least 80 words')).toBeVisible()
     await expect(page.getByRole('button', { name: 'Analyse my answers' })).toBeDisabled()
+    await page.getByRole('textbox', { name: /Problem solving/ }).fill(ANSWERS.problem)
+    await expect(page.getByText('4 of 4 answers have at least 80 words')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Analyse my answers' })).toBeEnabled()
+    // ...and at most 400 (protects the server; backend config/writing.json).
+    await page.getByRole('textbox', { name: /Problem solving/ }).fill('word '.repeat(410))
+    await expect(page.getByText('410 words · 10 over the 400-word limit, please shorten')).toBeVisible()
+    await expect(page.getByText('1 answer is longer than 400 words')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Analyse my answers' })).toBeDisabled()
+    await page.getByRole('textbox', { name: /Problem solving/ }).fill(ANSWERS.problem)
+    await expect(page.getByRole('button', { name: 'Analyse my answers' })).toBeEnabled()
   })
 
-  test('analyses written answers', async ({ page }) => {
-    test.setTimeout(TEXT_MODEL_TIMEOUT + 60_000)
-    await page.goto('/component02')
-    await completeWriting(page)
-    await expect(page.getByRole('meter', { name: /^Openness from writing/ })).toBeVisible({ timeout: TEXT_MODEL_TIMEOUT })
-    await expectMeters(page, 'writing')
-  })
+  // The text model is CPU-heavy: on a 4-core laptop, two browsers plus two analyses at once starved the
+  // model load (213 s instead of ~40 s). These two tests run one after another; the rest stay parallel.
+  test.describe('writing model', () => {
+    test.describe.configure({ mode: 'serial' })
 
-  test('combines all three parts into a profile with a consistency score', async ({ page }) => {
-    test.setTimeout(2 * TEXT_MODEL_TIMEOUT + 60_000)
-    await completeQuestionnaire(page)
-    await expectMeters(page, 'questionnaire')
-    await completeScenarios(page)
-    await expectMeters(page, 'scenario choices')
-    await completeWriting(page)
-    await expect(page.getByRole('meter', { name: /^Openness from writing/ })).toBeVisible({ timeout: TEXT_MODEL_TIMEOUT })
+    test('analyses written answers', async ({ page }) => {
+      test.setTimeout(TEXT_MODEL_TIMEOUT + 60_000)
+      await page.goto('/component02')
+      await completeWriting(page)
+      await expect(page.getByRole('meter', { name: /^Openness from writing/ })).toBeVisible({ timeout: TEXT_MODEL_TIMEOUT })
+      await expectMeters(page, 'writing')
+    })
 
-    await expect(page.getByText('All three parts are complete.')).toBeVisible()
-    await page.getByRole('button', { name: 'See my combined profile' }).click()
+    test('combines all three parts into a profile with a consistency score', async ({ page }) => {
+      test.setTimeout(2 * TEXT_MODEL_TIMEOUT + 60_000)
+      await completeQuestionnaire(page)
+      await expectMeters(page, 'questionnaire')
+      await completeScenarios(page)
+      await expectMeters(page, 'scenario choices')
+      await completeWriting(page)
+      await expect(page.getByRole('meter', { name: /^Openness from writing/ })).toBeVisible({ timeout: TEXT_MODEL_TIMEOUT })
 
-    await expect(page.getByText('PERSONALITY CONSISTENCY SCORE')).toBeVisible({ timeout: TEXT_MODEL_TIMEOUT })
-    await expect(page.locator('.personality-pcs-score strong')).toHaveText(/^\d{1,3}$/)
-    await expect(page.locator('.personality-band')).toHaveText(/^(High|Moderate|Low)$/)
-    await expect(page.getByText('Based on')).toBeVisible()
-    for (const trait of TRAITS) {
-      await expect(page.getByRole('meter', { name: new RegExp(`^${trait} combined: \\d+ out of 100$`) })).toBeVisible()
-    }
+      await expect(page.getByText('All three parts are complete.')).toBeVisible()
+      await page.getByRole('button', { name: 'See my combined profile' }).click()
+
+      await expect(page.getByText('PERSONALITY CONSISTENCY SCORE')).toBeVisible({ timeout: TEXT_MODEL_TIMEOUT })
+      await expect(page.locator('.personality-pcs-score strong')).toHaveText(/^\d{1,3}$/)
+      await expect(page.locator('.personality-band')).toHaveText(/^(High|Moderate|Low)$/)
+      await expect(page.getByText('Based on')).toBeVisible()
+      for (const trait of TRAITS) {
+        await expect(page.getByRole('meter', { name: new RegExp(`^${trait} combined: \\d+ out of 100$`) })).toBeVisible()
+      }
+
+      // SHAP evidence: every trait explains itself with at least three of the student's own answers.
+      const why = page.locator('.personality-why')
+      await expect(why).toHaveCount(TRAITS.length)
+      for (let i = 0; i < TRAITS.length; i++) {
+        await why.nth(i).getByText('Why this score?').click()
+        expect(await why.nth(i).locator('li').count()).toBeGreaterThanOrEqual(3)
+      }
+      await expect(why.first().locator('li').first()).toContainText(/Questionnaire|Scenario|Writing/)
+      await page.locator('.personality-final-trait').first().screenshot({ path: 'test-results/personality-why.png' })
+    })
   })
 })

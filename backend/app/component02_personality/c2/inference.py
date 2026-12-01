@@ -29,8 +29,21 @@ class TextTraitPredictor:
 
     def predict(self, responses: list[str] | str) -> dict[str, float]:
         """Score ONE student. Several open-ended answers are joined into one text."""
-        text = responses if isinstance(responses, str) else " ".join(r.strip() for r in responses if r)
+        return self.predict_explained(responses, explain=False)[0]
+
+    def predict_explained(self, responses: list[str] | str, explain: bool = True) -> tuple[dict[str, float], dict | None]:
+        """P(high) per trait and, with ``explain``, the SHAP explanation (c2/explain_text.py).
+
+        The text is transformed once (Sentence-BERT is the slow part), then used for both.
+        Answer indices in the explanation refer to ``responses`` in the order given.
+        """
+        parts = [responses] if isinstance(responses, str) else [r.strip() for r in responses if r]
+        text = " ".join(parts)
         if len(text.split()) < 20:
             raise ValueError("Need at least 20 words of free text for a reliable estimate.")
-        probs = self.model.predict_proba([text]).iloc[0]
-        return {t: round(float(probs[t]), 4) for t in TRAITS}
+        X = self.model.transform([text])
+        probs = {t: round(float(self.model.classifiers[t].predict_proba(X)[0, 1]), 4) for t in TRAITS}
+        if not explain:
+            return probs, None
+        from .explain_text import explain as explain_text
+        return probs, explain_text(self.model, X, parts)

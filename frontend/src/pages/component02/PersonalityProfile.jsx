@@ -4,10 +4,15 @@ import Icon from '../../components/Icon.jsx'
 import { setPersonalityChoice } from '../home/personalityChoice.js'
 import { AILoader, ErrorState, PageLoader, ReloadButton, SkeletonDashboard, SkeletonForm, Spinner } from '../../components/loading/index.js'
 import { cached, hasCached, peek } from '../../api/resourceCache.js'
-import { analyseTextAnswers, assessProfile, getQuestionnaire, getScenarios, scoreQuestionnaire, scoreScenarios } from './personalityApi.js'
+import { analyseTextAnswers, assessProfile, getQuestionnaire, getScenarios, getStudy, scoreQuestionnaire, scoreScenarios, withdrawStudy } from './personalityApi.js'
 import './PersonalityProfile.css'
 
-const MIN_WORDS = 20 // the backend rejects shorter text
+// Proposal Table 4 / FR-02: about 80-150 words per answer. Must match backend config/writing.json.
+const MIN_WORDS_PER_ANSWER = 80
+const SUGGESTED_MAX_WORDS = 150
+// Limits that protect the server; must match backend config/writing.json.
+const MAX_WORDS_PER_ANSWER = 400
+const MAX_CHARACTERS_PER_ANSWER = 4000
 const MAX_PAGE_SIZE = 8 // pages are balanced, so 52 statements become 7 pages of 7-8
 const DRAFT_KEY = 'careernova-personality-draft'
 
@@ -28,7 +33,7 @@ const TRAITS = [
 
 const STAGES = [
   { id: 'questionnaire', name: 'Big Five questionnaire', detail: '52 statements (2 attention checks) · about 6 minutes', ready: true },
-  { id: 'writing', name: 'Behavioural answers', detail: 'Short written answers about how you work', ready: true },
+  { id: 'writing', name: 'Behavioural answers', detail: `Four written answers about how you work · ${MIN_WORDS_PER_ANSWER}–${SUGGESTED_MAX_WORDS} words each`, ready: true },
   { id: 'sjt', name: 'Situational judgement', detail: 'Realistic workplace scenarios', ready: true },
   { id: 'final', name: 'Your profile', detail: 'Combined result and consistency', ready: true },
 ]
@@ -210,8 +215,11 @@ function Questionnaire({ answers, onAnswer, onScored, canReset, onReset }) {
       <span style={{ width: `${(answered / data.items.length) * 100}%` }} />
     </div>
     <p className="personality-progress-label muted">Page {page + 1} of {pages} · {answered} of {data.items.length} answered</p>
-    {shown.map((item, i) => <fieldset key={item.id} id={`likert-${item.id}`} className="personality-likert">
+    {shown.map((item, i) => <fieldset key={item.id} id={`likert-${item.id}`} className="personality-likert"
+      aria-describedby={item.hint ? `likert-hint-${item.id}` : undefined}>
       <legend><span className="personality-likert-number">{pageStart(page) + i + 1}</span>{item.text}</legend>
+      {/* Explains difficult words; the statement itself stays in its original wording. */}
+      {item.hint && <p id={`likert-hint-${item.id}`} className="personality-likert-hint">{item.hint}</p>}
       <div className="personality-likert-options">
         {data.scale_labels.map((label, index) => <label key={label} className={answers[item.id] === index + 1 ? 'is-selected' : ''}>
           <input type="radio" name={item.id} value={index + 1} checked={answers[item.id] === index + 1} onChange={() => choose(item.id, index + 1)} disabled={loading} />
@@ -301,7 +309,10 @@ function Scenarios({ answers, onAnswer, onScored, canReset, onReset }) {
 function Writing({ answers, onAnswer, onScored, canReset, onReset }) {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
-  const totalWords = QUESTIONS.reduce((sum, q) => sum + countWords(answers[q.id] || ''), 0)
+  const counts = QUESTIONS.map(q => countWords(answers[q.id] || ''))
+  const longEnough = counts.filter(n => n >= MIN_WORDS_PER_ANSWER).length
+  const allLongEnough = longEnough === QUESTIONS.length
+  const tooLong = counts.filter(n => n > MAX_WORDS_PER_ANSWER).length
 
   async function submit(event) {
     event.preventDefault()
@@ -323,21 +334,91 @@ function Writing({ answers, onAnswer, onScored, canReset, onReset }) {
       <h2 id="personality-writing-title" tabIndex={-1}>Behavioural answers</h2>
       <ResetPart part="Behavioural answers" disabled={!canReset || loading} onReset={reset} />
     </div>
-    <p className="muted">Answer in your own words with real examples. There are no right or wrong answers. Aim for 80–150 words per question.</p>
+    <p className="muted">Answer in your own words with real examples. There are no right or wrong answers. Write at least {MIN_WORDS_PER_ANSWER} words for each question ({MIN_WORDS_PER_ANSWER}–{SUGGESTED_MAX_WORDS} is ideal, at most {MAX_WORDS_PER_ANSWER}): longer answers give a more reliable result.</p>
     {QUESTIONS.map((q, i) => <label key={q.id} className="personality-question">
       <span className="personality-question-label"><span className="step-number">0{i + 1}</span>{q.label}</span>
       <span className="personality-question-prompt">{q.prompt}</span>
-      <textarea rows={4} value={answers[q.id] || ''} disabled={loading} onChange={e => onAnswer(q.id, e.target.value)} />
-      <small className="muted">{countWords(answers[q.id] || '')} words</small>
+      <textarea rows={6} value={answers[q.id] || ''} disabled={loading} maxLength={MAX_CHARACTERS_PER_ANSWER} onChange={e => onAnswer(q.id, e.target.value)} />
+      <small className={counts[i] < MIN_WORDS_PER_ANSWER || counts[i] > MAX_WORDS_PER_ANSWER ? 'personality-hint' : 'muted'}>{counts[i]} words · {counts[i] < MIN_WORDS_PER_ANSWER
+        ? `${MIN_WORDS_PER_ANSWER - counts[i]} more needed`
+        : counts[i] > MAX_WORDS_PER_ANSWER ? `${counts[i] - MAX_WORDS_PER_ANSWER} over the ${MAX_WORDS_PER_ANSWER}-word limit, please shorten`
+          : counts[i] > SUGGESTED_MAX_WORDS ? 'more than enough' : 'good length'}</small>
     </label>)}
     <div className="personality-submit">
-      <span className={totalWords >= MIN_WORDS ? 'muted' : 'personality-hint'}>{totalWords} words in total{totalWords < MIN_WORDS && ` · at least ${MIN_WORDS} needed`}</span>
-      <button type="submit" className="button-ai" disabled={totalWords < MIN_WORDS || loading}>{loading ? <><Spinner />Analysing…</> : <>Analyse my answers <Icon name="spark" size={16} /></>}</button>
+      <span className={allLongEnough && !tooLong ? 'muted' : 'personality-hint'}>{tooLong
+        ? `${tooLong} answer${tooLong > 1 ? 's are' : ' is'} longer than ${MAX_WORDS_PER_ANSWER} words`
+        : `${longEnough} of ${QUESTIONS.length} answers have at least ${MIN_WORDS_PER_ANSWER} words`}</span>
+      <button type="submit" className="button-ai" disabled={!allLongEnough || tooLong > 0 || loading}>{loading ? <><Spinner />Analysing…</> : <>Analyse my answers <Icon name="spark" size={16} /></>}</button>
     </div>
     {loading && <AILoader size="sm" variant="personality" label="Analysing your answers. The first analysis can take up to a minute while the language model loads."
       messages={['Evaluating Your Personality…', 'Reading your written answers…', 'The first run can take up to a minute…']} />}
     {error && <p className="error-message" role="alert">{error}</p>}
   </form>
+}
+
+// Research participation (proposal 3.2): optional informed consent + three background questions.
+// The choice lives in the session draft, not localStorage, so on a shared lab computer the next
+// student never inherits someone else's study ID.
+function StudyConsent({ info, study, onChange }) {
+  const [agreed, setAgreed] = useState(false)
+  const [context, setContext] = useState(study?.context ?? {})
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const decided = study?.decision && (study.decision === 'no' || study.version === info.version)
+  const complete = info.context_questions.every(q => context[q.id])
+
+  async function withdraw() {
+    setBusy(true)
+    setError('')
+    try {
+      if (study.studyId) await withdrawStudy(study.studyId)
+      onChange({ decision: 'no' })
+    } catch (err) {
+      if (err.status === 404) onChange({ decision: 'no' })      // nothing was saved yet
+      else setError(err.message)
+    } finally { setBusy(false) }
+  }
+
+  if (decided) return <section className="card personality-study is-compact" aria-label="Research participation">
+    <p>{study.decision === 'yes'
+      ? <>You are <strong>taking part</strong> in the research study. Your answers are saved anonymously when you open Your profile.
+        {study.studyId && <> Your study ID: <code>{study.studyId}</code> (keep it if you may want to withdraw later).</>}</>
+      : <>You are <strong>not taking part</strong> in the research study. Nothing is saved for research.</>}</p>
+    <div className="personality-study-actions">
+      {/* Once answers are saved, the only way out is withdrawing (which deletes them), never a silent "No". */}
+      {!(study.decision === 'yes' && study.studyId) &&
+        <button type="button" className="button button-secondary" disabled={busy} onClick={() => onChange({ ...study, decision: null })}>Change</button>}
+      {study.decision === 'yes' && <button type="button" className="button button-secondary" disabled={busy} onClick={withdraw}>Withdraw from the study</button>}
+    </div>
+    {error && <p className="error-message" role="alert">{error}</p>}
+  </section>
+
+  return <section className="card personality-study" aria-labelledby="personality-study-title">
+    <h2 id="personality-study-title">{info.title}</h2>
+    <p className="muted">{info.summary}</p>
+    <details>
+      <summary>Read the full information</summary>
+      <ul>{info.points.map(p => <li key={p}>{p}</li>)}</ul>
+      <p className="muted">{info.contact}</p>
+    </details>
+    <div className="personality-study-context">
+      {info.context_questions.map(q => <label key={q.id}><span>{q.label}</span>
+        <select value={context[q.id] ?? ''} onChange={e => setContext(c => ({ ...c, [q.id]: e.target.value }))}>
+          <option value="" disabled>Choose…</option>
+          {q.options.map(o => <option key={o}>{o}</option>)}
+        </select>
+      </label>)}
+    </div>
+    <label className="personality-study-agree">
+      <input type="checkbox" checked={agreed} onChange={e => setAgreed(e.target.checked)} /> {info.agree_label}
+    </label>
+    <div className="personality-study-actions">
+      <button type="button" className="button-ai" disabled={!agreed || !complete}
+        onClick={() => onChange({ decision: 'yes', version: info.version, context, studyId: study?.studyId ?? null })}>Take part</button>
+      <button type="button" className="button button-secondary" onClick={() => onChange({ decision: 'no' })}>No thanks</button>
+    </div>
+    {agreed && !complete && <p className="personality-hint">Answer the three background questions to take part.</p>}
+  </section>
 }
 
 // Shown when the profile was saved for the student's CV: Career prediction now uses it.
@@ -351,16 +432,53 @@ function SavedForCareers({ candidateId }) {
   </section>
 }
 
-function FinalProfile({ draft }) {
+// One piece of evidence behind a trait (explain.py), described in the student's own terms.
+function evidenceText(e, answered) {
+  if (e.kind === 'statement') return <>You answered <strong>{e.answer}</strong> to “{e.text}”</>
+  if (e.kind === 'scenario') return <>{e.topic}: you chose “{e.choice_text}”</>
+  if (e.kind === 'answer') {
+    const q = answered[e.answer_index]
+    return <>Your answer about <strong>{q ? q.label.toLowerCase() : 'your work'}</strong>{e.words?.length ? <> (words such as {e.words.map(w => `“${w}”`).join(', ')})</> : null}</>
+  }
+  if (e.kind === 'style') return <>Your writing style: {e.label.charAt(0).toLowerCase() + e.label.slice(1)}</>
+  return e.label
+}
+
+const EVIDENCE_SOURCE = { questionnaire: 'Questionnaire', situational_judgement: 'Scenario', text: 'Writing' }
+
+function TraitEvidence({ trait, explanation, answered }) {
+  const items = explanation?.top_evidence ?? []
+  if (!items.length) return null
+  const largest = Math.max(...items.map(e => e.impact)) || 1
+  return <details className="personality-why">
+    <summary>Why this score?</summary>
+    <p className="muted">The answers that moved your {trait.name} score most, strongest first. ↑ raises the score, ↓ lowers it.</p>
+    <ol>
+      {items.map((e, i) => <li key={i}>
+        <span className={`personality-why-direction is-${e.direction}`} aria-label={e.direction === 'raises' ? 'Raises the score' : 'Lowers the score'}>{e.direction === 'raises' ? '↑' : '↓'}</span>
+        <span className="personality-why-text"><small>{EVIDENCE_SOURCE[e.source]}</small>{evidenceText(e, answered)}</span>
+        <span className="personality-why-bar" aria-hidden="true"><span style={{ width: `${Math.max(8, Math.round(100 * e.impact / largest))}%` }} /></span>
+      </li>)}
+    </ol>
+  </details>
+}
+
+function FinalProfile({ draft, studyInfo, onStudySaved }) {
   // Only send the parts that were completed and scored.
   const texts = QUESTIONS.map(q => draft.text[q.id] || '').filter(a => a.trim())
+  const answered = QUESTIONS.filter(q => (draft.text[q.id] || '').trim())     // same order as texts
   const payload = {
     questionnaire: draft.questionnaire ? draft.likert : null,
     sjt: draft.sjt ? draft.choices : null,
     answers: draft.writing ? texts : null,
   }
+  // Research participation travels with the request (only after consent, with the current information version).
+  const s = draft.study
+  const study = studyInfo?.open && s?.decision === 'yes' && s.version === studyInfo.version
+    ? { consent: true, consent_version: s.version, context: s.context, study_id: s.studyId ?? null } : null
   // The same answers always give the same profile, so a revisit reuses it; "Recalculate" asks again.
-  const cacheKey = `c02:assess:${JSON.stringify(payload)}`
+  // The study ID is left out of the key: saving it after the first request must not trigger a second one.
+  const cacheKey = `c02:assess:${JSON.stringify({ ...payload, study: study && { ...study, study_id: undefined } })}`
   const [result, setResult] = useState(() => peek(cacheKey) ?? null)
   const [fresh] = useState(() => !hasCached(cacheKey))
   const [loading, setLoading] = useState(() => !hasCached(cacheKey))
@@ -372,7 +490,10 @@ function FinalProfile({ draft }) {
     let active = true
     setLoading(true)
     setError('')
-    cached(cacheKey, () => assessProfile(payload)).then(r => { if (active) setResult(r) })
+    cached(cacheKey, () => assessProfile({ ...payload, study })).then(r => {
+      if (r.study_id && r.study_id !== s?.studyId) onStudySaved(r.study_id)
+      if (active) setResult(r)
+    })
       .catch(err => { if (active) setError(err.message) })
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
@@ -386,6 +507,10 @@ function FinalProfile({ draft }) {
   const used = Object.keys(result.sources).map(s => SOURCE_LABELS[s]).join(', ')
   return <div className={`personality-final ${fresh ? 'fx-stagger' : ''}`} aria-busy={loading}>
     {result.saved_for_candidate && <SavedForCareers candidateId={result.saved_for_candidate} />}
+    {result.study_status === 'saved' && <p className="card personality-study is-compact" role="status">
+      Your answers are saved anonymously for the research study under ID <code>{result.study_id}</code>. Thank you for taking part.</p>}
+    {result.study_status === 'consent_outdated' && <p className="personality-warning" role="alert">
+      The study information has changed. Please read it again and confirm above if you still want to take part.</p>}
     <section className="card personality-pcs">
       <div>
         <p className="eyebrow">PERSONALITY CONSISTENCY SCORE</p>
@@ -406,7 +531,8 @@ function FinalProfile({ draft }) {
 
     <section className="card">
       <h2>Your combined Big Five profile</h2>
-      <p className="muted">Each trait combines how you describe yourself with how you responded in scenarios and writing, weighted by how reliable each part is.</p>
+      <p className="muted">Each trait combines how you describe yourself with how you responded in scenarios and writing, weighted by how reliable each part is.
+        Your questionnaire and writing are compared with a large reference group (70 means higher than about 70% of people), so the two can be compared fairly.</p>
       {TRAITS.map(trait => {
         const value = result.traits[trait.code]
         const pt = c?.per_trait[trait.code]
@@ -426,6 +552,7 @@ function FinalProfile({ draft }) {
               ? `You describe yourself as more ${trait.more} than your responses show.`
               : `Your responses show you as more ${trait.more} than you describe yourself.`}</>}
           </p>}
+          <TraitEvidence trait={trait} explanation={result.explanations?.[trait.code]} answered={answered} />
         </div>
       })}
       {result.notes.map(n => <p key={n} className="personality-warning">{n}</p>)}
@@ -450,6 +577,10 @@ export default function PersonalityProfile() {
   // Clears a part's answers and its scored result; the effect above also saves this to sessionStorage.
   const reset = (field, part) => () => update({ [field]: {}, [part]: null })
   const hasAnswers = (field, part) => Boolean(draft[part]) || Object.values(draft[field]).some(v => String(v).trim())
+
+  const [studyInfo, setStudyInfo] = useState(() => peek('c02:study') ?? null)
+  useEffect(() => { cached('c02:study', getStudy).then(setStudyInfo).catch(() => setStudyInfo(null)) }, [])
+  const setStudy = study => update({ study })
 
   const { questionnaire, writing, sjt } = draft
   const sources = [questionnaire, sjt, writing].filter(Boolean).length
@@ -481,9 +612,11 @@ export default function PersonalityProfile() {
       })}
     </nav>
 
+    {studyInfo?.open && <StudyConsent key={draft.study?.decision ?? 'undecided'} info={studyInfo} study={draft.study} onChange={setStudy} />}
+
     {/* The profile comes first in the DOM so it sits above the form on one-column layouts;
         on wide screens CSS places it in the right column. */}
-    {draft.stage === 'final' && sources ? <FinalProfile draft={draft} /> : <div className="personality-layout">
+    {draft.stage === 'final' && sources ? <FinalProfile draft={draft} studyInfo={studyInfo} onStudySaved={studyId => setDraft(prev => ({ ...prev, study: { ...prev.study, studyId } }))} /> : <div className="personality-layout">
       <section className="card personality-results" aria-live="polite">
         <h2>Your profile so far</h2>
         {!sources ? <div className="personality-empty">

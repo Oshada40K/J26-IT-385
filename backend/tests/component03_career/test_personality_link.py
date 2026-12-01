@@ -67,7 +67,8 @@ class PersonalityMappingTests(career_tests.CareerIntegrationTests):
 class PersonalityStoreTests(career_tests.CareerIntegrationTests):
     def test_assess_saves_for_signed_in_candidate_and_profile_endpoint(self):
         with tempfile.TemporaryDirectory() as temp, patch.dict(os.environ, {'PERSONALITY_DATABASE_PATH': str(Path(temp) / 'p.sqlite3')}), \
-                patch('app.component01_skill.repository.candidate_for_token', lambda token: 'cand-x' if token == 'good' else None):
+                patch('app.component01_skill.repository.candidate_for_token', lambda token: 'cand-x' if token == 'good' else None), \
+                patch('app.component01_skill.repository.latest_assessment', lambda cid: {'assessment_id': 'cv-1'}):
             client = TestClient(app)
             answers = {item['id']: 4 for item in client.get('/api/personality/questionnaire').json()['items']}
             anonymous = client.post('/api/personality/assess', json={'questionnaire': answers})
