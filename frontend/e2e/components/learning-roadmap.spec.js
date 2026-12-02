@@ -388,7 +388,7 @@ test.describe('Component 04 - Learning roadmap', () => {
 
     const BANKS = ['Programming Fundamentals', 'Python', 'SQL', 'Git', 'Object-Oriented Programming',
       'Data Structures and Algorithms', 'HTML and CSS', 'JavaScript', 'Java', 'Linux', 'Networking Fundamentals',
-      'Cloud Computing Fundamentals']
+      'Cloud Computing Fundamentals', 'Docker', 'REST API Design', 'AWS']
     const claimed = page.locator('article.c4r-skill').filter({ has: page.getByRole('button', { name: '+ Add proof' }) })
     const names = await claimed.locator('h3').allInnerTexts()
     if (!names.length) {

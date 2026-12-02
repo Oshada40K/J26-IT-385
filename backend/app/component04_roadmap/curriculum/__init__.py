@@ -10,7 +10,8 @@ lessons can be checked with the same rules.
 """
 import re
 
-from . import cloud, dsa, git, html_css, java, javascript, linux, networking, oop, programming_fundamentals, python, sql
+from . import (aws, cloud, docker, dsa, git, html_css, java, javascript, linux, networking, oop, programming_fundamentals,
+               python, rest_api, sql)
 from .enrichment import ENRICHMENT
 from ..delivery import DELIVERY_TYPES
 
@@ -18,7 +19,8 @@ STAGES = ("Beginner", "Intermediate", "Advanced")
 QUESTION_TYPES = ("single", "multi", "short")
 REQUIRED_TOPIC_KEYS = ("id", "title", "stage", "requires", "objective", "main_idea", "explanation", "foundation", "challenge",
                        "example", "key_ideas", "mistakes", "practice", "practical", "next_link", "quiz", "diagnostic")
-MODULES = (programming_fundamentals, python, sql, git, oop, dsa, html_css, javascript, java, linux, networking, cloud)
+MODULES = (programming_fundamentals, python, sql, git, oop, dsa, html_css, javascript, java, linux, networking, cloud,
+           rest_api, aws, docker)
 
 
 class CurriculumError(ValueError):
@@ -100,7 +102,8 @@ EXERCISE_TYPES = ("predict_output", "fill_blank", "find_bug", "order_steps")
 EXERCISE_LANGUAGES = ("python", "sql", "javascript", "java", "html", "css", "bash", "shell", "text")
 RUNNABLE_LANGUAGES = ("python", "sql", "javascript", "java", "shell")   # checked by running the code in the tests (node /
     # java for JavaScript / Java, GNU bash for the Linux lessons' shell); html, css, bash (Git lessons) and text by structure
-    # only (batch-2 text exercises with a computable answer are proven in tests/component04_roadmap/test_batch2_proofs.py)
+    # only (batch-2 and batch-3 text exercises with a computable answer are proven in tests/component04_roadmap/
+    # test_batch2_proofs.py and test_batch3_proofs.py)
 BLANK = "____"
 
 

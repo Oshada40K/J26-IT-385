@@ -150,8 +150,8 @@ class LearningApiTests(unittest.TestCase):
                                           json={"skill_id": "SK001", "kind": "quiz"}).status_code, 422)
         self.assertEqual(self.client.get(f"/api/roadmap/learning/{aid}/activity", headers=headers,
                                          params={"skill_id": "SK001", "kind": "nope"}).status_code, 400)
-        # SK028 AWS is in the roadmap with no curated lessons (SK015 Linux became curated in batch 2): no AI key -> 503
-        self.assertEqual(self.client.post(f"/api/roadmap/learning/{aid}/generate/SK028", headers=headers).status_code, 503)
+        # SK018 React is in the roadmap with no curated lessons (AWS became curated in batch 3): no AI key -> 503
+        self.assertEqual(self.client.post(f"/api/roadmap/learning/{aid}/generate/SK018", headers=headers).status_code, 503)
         self.assertEqual(self.client.post(f"/api/roadmap/learning/{aid}/generate/SK004", headers=headers).status_code, 409)
 
 

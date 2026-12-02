@@ -696,6 +696,219 @@ ENRICHMENT = {
         video=dict(youtube_id="AvcTpQri-5M", title="how elastic load balancers and auto scaling keep your app running smoothly",
                    channel="ByteMonk", checked_on="2026-11-29", author_must_watch=True,
                    why="Explains how load balancers and auto scaling keep an application available under changing load.")),
+    # ------------------------------------------------------------------ Docker (SK030), lesson batch 3
+    "docker-b1": dict(
+        from_zero="An image is a recipe card printed in a cookbook (the registry); a container is one dish cooked from it. You "
+                  "can cook many dishes from one card, and eating a dish does not change the card.",
+        memory_trick="Image = class, container = object. No tag? It is :latest, which is just a name.",
+        career_hack="Interviewers often ask 'image or container?'. Answer in one sentence each, then add that containers share "
+                    "the host kernel and VMs do not.",
+        recall=[dict(q="What is the difference between an image and a container?",
+                     a="The image is the read-only package; a container is a running copy of it with its own writable layer."),
+                dict(q="Which image does docker run nginx use?", a="docker.io/library/nginx:latest.")],
+        video=dict(youtube_id="cjXI-yxqGTI", title="Containers vs VMs: What's the difference?",
+                   channel="IBM Technology", checked_on="2026-12-03", author_must_watch=True,
+                   why="A vendor-neutral comparison of containers and virtual machines, the idea behind Docker.")),
+    "docker-b2": dict(
+        from_zero="Renting a bike: you take one out (run), check which bikes are out (ps), read its trip log (logs), adjust the "
+                  "seat while it is out (exec), park it (stop) and hand it back (rm).",
+        memory_trick="Run, Peek, Log, Enter, Stop, Remove: run, ps, logs, exec, stop, rm.",
+        career_hack="When asked how you debug a failing container, say: docker ps -a for the status, docker logs for the error, "
+                    "then docker exec to look inside.",
+        recall=[dict(q="How do you see containers that have stopped?", a="docker ps -a."),
+                dict(q="What is the difference between docker stop and docker rm?", a="stop ends the container but keeps it; rm deletes it.")],
+        video=dict(youtube_id="pfO9kt2v3Pc",
+                   title="Just enough Docker Part 4: Essential Container Operations - list, logs, exec, cp, inspect, stop, rm",
+                   channel="School of Devops", checked_on="2026-12-03", author_must_watch=True,
+                   why="Walks through listing, logging, exec-ing into, stopping and removing containers.")),
+    "docker-i1": dict(
+        from_zero="A stack of pancakes: change the third pancake and every pancake on top of it must be made again, while the "
+                  "ones below stay. Dockerfile layers work the same way.",
+        memory_trick="Rarely changes at the top, often changes at the bottom.",
+        career_hack="If asked how you would speed up a slow Docker build, explain the cache rule and say you copy the dependency "
+                    "list and install before copying the code.",
+        recall=[dict(q="When is a cached layer no longer used?",
+                     a="From the first instruction that changed (or whose copied files changed): it and every later step are rebuilt."),
+                dict(q="RUN or CMD: which one starts the app in the container?", a="CMD. RUN only runs during the build.")],
+        video=dict(youtube_id="_nMpndIyaBU", title="Docker Crash Course #8 - Layer Caching",
+                   channel="Net Ninja", checked_on="2026-12-03", author_must_watch=True,
+                   why="Shows how Docker reuses cached layers and why the order of Dockerfile instructions matters.")),
+    "docker-i2": dict(
+        from_zero="A flat in a big building: the number on the street door (host port) leads to a room inside (container port), "
+                  "and a storage unit in the basement (a volume) is still yours after you move out of the flat.",
+        memory_trick="Outside:inside for -p and -v. On one network, call containers by name.",
+        career_hack="'Connection refused between containers' is a classic question: explain that localhost is the container "
+                    "itself and the fix is the other container's name on a shared network.",
+        recall=[dict(q="In -p 8080:80, which number is the container port?", a="80; 8080 is the port on the host."),
+                dict(q="What survives docker rm: the writable layer or a named volume?", a="The named volume.")],
+        video=dict(youtube_id="A-ab9YrvriA", title="Docker: Port and Volume Mapping",
+                   channel="AgentOps Show", checked_on="2026-12-03", author_must_watch=True,
+                   why="Explains publishing ports and mapping volumes when running containers.")),
+    "docker-i3": dict(
+        from_zero="A band's set list: who plays (services), which instruments (images), who starts first (depends_on), and "
+                  "everyone in one rehearsal room where they call each other by name (the network).",
+        memory_trick="One file, one command, one network.",
+        career_hack="When asked about depends_on, add that it only waits for the start, and that you use a healthcheck to wait "
+                    "until the database is ready.",
+        recall=[dict(q="How does one Compose service reach another?", a="By its service name, on the project's network."),
+                dict(q="What does docker compose down keep?", a="Named volumes (unless you add -v).")],
+        video=dict(youtube_id="mqUUGNpRH4Q",
+                   title="Docker Compose Tutorial for Beginners | Ultimate Guide to Multi-Container Apps (2025)",
+                   channel="Code for Tech Solutions", checked_on="2026-12-03", author_must_watch=True,
+                   why="A beginner walkthrough of writing a compose file and running a multi-container app.")),
+    "docker-a1": dict(
+        from_zero="You cook in a full kitchen, but you deliver only the lunch box, not the oven and the pans. A multi-stage "
+                  "build ships only what is needed to eat.",
+        memory_trick="Build fat, ship thin, run as nobody, pin the tag.",
+        career_hack="Quote a before-and-after size (for example 1.1GB to 48MB) and the security reason (fewer packages, "
+                    "non-root) when you talk about images you built.",
+        recall=[dict(q="Which stage of a multi-stage Dockerfile becomes the image?", a="The last one."),
+                dict(q="Name two ways to make an image safer.",
+                     a="For example a non-root USER, a slim pinned base image, .env in .dockerignore, or scanning the image.")],
+        video=dict(youtube_id="70x5-DlGWe0", title="How to Reduce Docker Image Size by 90% Using Multi-Stage Builds",
+                   channel="LearnITGuide Tutorials", checked_on="2026-12-03", author_must_watch=True,
+                   why="Demonstrates shrinking an image with a multi-stage build.")),
+    # ------------------------------------------------------------------ REST API Design (SK021), lesson batch 3
+    "rest-b1": dict(
+        from_zero="An HTTP message is a letter: the first line on the envelope says what you want and where (the request "
+                  "line), the labels say how to read it (headers), and then comes the letter itself (the body).",
+        memory_trick="Line, labels, blank, body.",
+        career_hack="'What happens when you type a URL?' is a common interview question. Describe the request line, the Host "
+                    "header and the status line of the response.",
+        recall=[dict(q="What are the parts of an HTTP request, in order?",
+                     a="The request line, the headers, an empty line and the body (if any)."),
+                dict(q="What does the first digit of a status code tell you?",
+                     a="Its class: 2 success, 3 redirection, 4 client error, 5 server error.")],
+        video=dict(youtube_id="S7bOp3FHkVI", title="HTTP Request & Response Explained | Headers, Status Codes & Cookies",
+                   channel="CommunicationNetworks", checked_on="2026-12-03", author_must_watch=True,
+                   why="Explains the parts of HTTP requests and responses, including headers and status codes.")),
+    "rest-b2": dict(
+        from_zero="A library: /books is the shelf and /books/12 is one book. You read a book (GET), add a new one (POST), "
+                  "replace it (PUT), correct one page (PATCH) or take it away (DELETE).",
+        memory_trick="Nouns in the path, verbs in the method.",
+        career_hack="Explain idempotency with the lift button: pressing it twice does not call two lifts (PUT, DELETE), but "
+                    "ordering a pizza twice brings two pizzas (POST).",
+        recall=[dict(q="Which common methods are idempotent?", a="GET, PUT and DELETE (also HEAD and OPTIONS); POST is not."),
+                dict(q="Where does the action go in a REST API?", a="In the HTTP method, not in the path.")],
+        video=dict(youtube_id="lsMQRaeKNDk", title="What is a REST API?",
+                   channel="IBM Technology", checked_on="2026-12-03", author_must_watch=True,
+                   why="A short, vendor-neutral explanation of resources, URIs and HTTP methods in REST.")),
+    "rest-i1": dict(
+        from_zero="A parcel-tracking message: 'delivered' (2xx), 'wrong address, please fix it' (4xx), or 'our van broke "
+                  "down, not your fault' (5xx).",
+        memory_trick="4xx: you. 5xx: us. 401: who are you? 403: not you.",
+        career_hack="Interviewers love '401 or 403?'. 401 means not authenticated; 403 means authenticated but not allowed.",
+        recall=[dict(q="Which code and header follow a successful create?", a="201 Created with a Location header."),
+                dict(q="Why should bad input not return 500?",
+                     a="It is the client's mistake (4xx); 500 hides that and raises server alarms.")],
+        video=dict(youtube_id="iUwvGvShySI", title="Most useful HTTP status codes for API responses",
+                   channel="QA Unlocked", checked_on="2026-12-03", author_must_watch=True,
+                   why="Goes through the status codes an API uses most and when to return each.")),
+    "rest-i2": dict(
+        from_zero="A shop catalogue: the section you open (the path), 'only books, cheapest first' (filter and sort), and page "
+                  "2 of the list (pagination).",
+        memory_trick="Path picks, query filters, body carries. offset = (page - 1) x limit.",
+        career_hack="Compare offset and cursor pagination when asked about big lists: offset is simple, cursors stay correct "
+                    "when data changes.",
+        recall=[dict(q="Which items are on page 3 with limit 10?", a="Items 21 to 30 (offset 20)."),
+                dict(q="Name two rules of JSON that break when copied from code.", a="Double quotes only; no trailing commas.")],
+        video=dict(youtube_id="mvlzhBgGS4s",
+                   title="API Pagination - Offset and Cursor Pagination Explained - Backend Engineering",
+                   channel="Caleb Curry", checked_on="2026-12-03", author_must_watch=True,
+                   why="Compares offset and cursor pagination for API list endpoints.")),
+    "rest-a1": dict(
+        from_zero="A concert: the ticket check at the gate is authentication (who are you?), and the colour of your wristband "
+                  "decides whether you may enter the VIP area (authorisation).",
+        memory_trick="401: who are you? 403: not you. 429: slow down.",
+        career_hack="Separate authentication and authorisation in one sentence each, and mention HTTPS, token expiry and rate "
+                    "limits: it shows you think about security by default.",
+        recall=[dict(q="A known user tries an action their role does not allow. Which code?", a="403 Forbidden."),
+                dict(q="Why must API keys never be in the URL?", a="URLs are saved in logs and browser history, so the key leaks.")],
+        video=dict(youtube_id="XpEyRVEOFuU", title="Intro to API Authentication Types Oauth, token HTTP Basic",
+                   channel="Cisco DevNet", checked_on="2026-12-03", author_must_watch=True,
+                   why="An introduction to common API authentication types: HTTP Basic, tokens and OAuth.")),
+    "rest-a2": dict(
+        from_zero="A library card stamped with the edition number: 'give me the book only if there is a newer edition' "
+                  "(If-None-Match), and 'replace my copy only if it is still edition 3' (If-Match).",
+        memory_trick="None-Match saves bytes; Match saves edits. max-age counts seconds.",
+        career_hack="'How do you avoid charging a customer twice?' Answer: an idempotency key on the POST, so a retry returns "
+                    "the first result.",
+        recall=[dict(q="What does a stale If-Match ETag give?", a="412 Precondition Failed."),
+                dict(q="What does 304 Not Modified tell the client?", a="Its saved copy is still current; no body is sent.")],
+        video=dict(youtube_id="TgZnpp5wJWU", title="HTTP Caching with E-Tags -  (Explained by Example)",
+                   channel="Hussein Nasser", checked_on="2026-12-03", author_must_watch=True,
+                   why="Explains ETags and conditional requests for HTTP caching with an example.")),
+    # ------------------------------------------------------------------ AWS (SK028), lesson batch 3
+    "aws-b1": dict(
+        from_zero="An ARN is a full postal address: country (partition), city (region), building (account), flat (the "
+                  "resource). A region is a city; its availability zones are separate buildings in it.",
+        memory_trick="Region = city, AZ = region + a letter, ARN = the full address.",
+        career_hack="Say which region you would choose for a project and give two reasons (latency, data rules, price, "
+                    "services). Mention MFA on the root user.",
+        recall=[dict(q="What are the six parts of an ARN?", a="arn, partition, service, region, account id, resource."),
+                dict(q="Is eu-west-1b a region or an availability zone?", a="An availability zone of the region eu-west-1.")],
+        video=dict(youtube_id="Fi1KaVrWYTE",
+                   title="AWS Global Infrastructure Explained in 3 Minutes: Regions, Availability Zones and Edge Locations",
+                   channel="Tiny Technical Tutorials", checked_on="2026-12-03", author_must_watch=True,
+                   why="A short overview of AWS regions, availability zones and edge locations.")),
+    "aws-b2": dict(
+        from_zero="An IAM policy is a door-access list written in a fixed form: which doors (Resource), what you may do there "
+                  "(Action), allowed or not (Effect), and 'never this room' lines that beat everything else.",
+        memory_trick="E-A-R: Effect, Action, Resource. Default deny, Allow grants, Deny wins.",
+        career_hack="Explain how you find the minimum permissions: start with none, add what the app calls, and check what is "
+                    "really used with Access Analyzer.",
+        recall=[dict(q="What are the three required parts of a policy statement?", a="Effect, Action and Resource."),
+                dict(q="How should a Lambda function get its permissions?", a="Through its execution role, not stored keys.")],
+        video=dict(youtube_id="Ey9waqflzI4", title="AWS IAM: Users, Groups, Roles, and Policies",
+                   channel="Data Science Garage", checked_on="2026-12-03", author_must_watch=True,
+                   why="Introduces IAM users, groups, roles and policies on AWS.")),
+    "aws-i1": dict(
+        from_zero="Renting a car: you pick the model (instance type), a daily rate, a yearly contract or a cheap stand-by deal "
+                  "that can be cancelled at short notice (On-Demand, commitment, Spot), and a guest list for the garage "
+                  "(the security group).",
+        memory_trick="Type = size, pricing = contract, security group = guest list.",
+        career_hack="When you propose an instance, name its pricing model and the saving, and say that SSH is limited to one "
+                    "range or replaced by Session Manager.",
+        recall=[dict(q="Which pricing model can be interrupted?", a="Spot."),
+                dict(q="What does 'stateful' mean for a security group?", a="Replies to allowed traffic are allowed back automatically.")],
+        video=dict(youtube_id="nLta1v0FjjA", title="Amazon EC2 Explained | Instance Types, Security Groups & Pricing (AWS Basics)",
+                   channel="Arya Desai", checked_on="2026-12-03", author_must_watch=True,
+                   why="Covers EC2 instance types, security groups and pricing models.")),
+    "aws-i2": dict(
+        from_zero="A warehouse of labelled boxes: the label is the key, the front shelves cost more than the back store "
+                  "(storage classes), and the doors are locked unless you hand out a timed pass (a presigned URL).",
+        memory_trick="Bucket, key, class, lock.",
+        career_hack="Mention Block Public Access, versioning and presigned URLs whenever S3 comes up: public buckets are a "
+                    "well-known cause of data leaks.",
+        recall=[dict(q="Are there real folders in S3?", a="No: a 'folder' is only a key prefix."),
+                dict(q="How do you share one private file safely?", a="With a presigned URL that expires.")],
+        video=dict(youtube_id="mt32JEAxrA4",
+                   title="AWS S3 - Bucket, Objects, Versioning, Bucket Policy, LifeCycle, Storage Classes (DEMO)",
+                   channel="knowledgeindia - LearnCloud", checked_on="2026-12-03", author_must_watch=True,
+                   why="A demo of buckets, objects, versioning, bucket policies, lifecycle rules and storage classes.")),
+    "aws-i3": dict(
+        from_zero="A food truck that only opens when a customer arrives (Lambda), a host who takes the orders at the window "
+                  "(API Gateway), and a wall of lockers where each box is opened by its number (DynamoDB).",
+        memory_trick="Gateway greets, Lambda thinks, DynamoDB remembers; RDS when you need SQL.",
+        career_hack="Say when you would NOT use Lambda (jobs over 15 minutes, constant heavy load). It shows you understand the "
+                    "trade-offs, not only the hype.",
+        recall=[dict(q="How is Lambda compute billed?", a="In GB-seconds: memory x duration x number of runs (plus requests)."),
+                dict(q="When do you choose RDS over DynamoDB?", a="When you need SQL, joins and transactions across tables.")],
+        video=dict(youtube_id="jrZRKZCWNXA", title="How to Build Serverless API with Lambda and API Gateway?",
+                   channel="Cloud Guru", checked_on="2026-12-03", author_must_watch=True,
+                   why="Builds a small serverless API with API Gateway, Lambda and DynamoDB.")),
+    "aws-a1": dict(
+        from_zero="A smoke alarm that rings only after three readings in a row (a CloudWatch alarm), and building plans that "
+                  "an inspector approves before anyone builds (a CloudFormation change set).",
+        memory_trick="Balance, scale, watch, template.",
+        career_hack="In system-design questions, name the AWS parts (ALB, ASG over two AZs, CloudWatch alarms) and say that "
+                    "changes go through reviewed change sets, never by hand.",
+        recall=[dict(q="What does 'M out of N datapoints' mean for an alarm?",
+                     a="The alarm fires when at least M of the last N datapoints breach the threshold."),
+                dict(q="What happens before a CloudFormation change set is executed?", a="Someone reviews the planned changes.")],
+        video=dict(youtube_id="2gT1dvbppg8", title="AWS CloudFormation for Beginners",
+                   channel="Digital Cloud Training", checked_on="2026-12-03", author_must_watch=True,
+                   why="Introduces CloudFormation templates and deploying a first stack.")),
 }
 
 # ---------------------------------------------------------------------------------------------- interactive exercises
@@ -2151,6 +2364,435 @@ EXERCISES = {
              fix="Three zones all down: 1% x 1% x 1% = 0.0001% of the time",
              hint="0.01 x 0.01 x 0.01 as a percentage.",
              explanation="0.01 x 0.01 x 0.01 = 0.000001, which is 0.0001%, not 0.001%."),
+    ],
+    # ------------------------------------------------------------------ lesson batch 3: Docker, REST API Design, AWS
+    # Docker is never run and no test calls the internet or AWS: computable answers are proven on the fixed text in
+    # tests/component04_roadmap/test_batch3_proofs.py (REST requests are replayed against a reference test app written to
+    # the lessons' rules, counted as calculation); the rest is structure only.
+    "docker-b1": [
+        dict(id="docker-b1-e1", type="predict_output", language="text",
+             prompt="Which full image reference does this command use?", code="docker run python",
+             options=["docker.io/library/python:latest", "docker.io/python:newest", "python:3.12 (the newest Python)",
+                      "library/python:stable"], answer=0,
+             hint="No registry and no tag were given. Which defaults does Docker add?",
+             explanation="Docker adds the default registry docker.io, the library/ namespace for official images and the tag latest."),
+        dict(id="docker-b1-e2", type="fill_blank", language="text", prompt="Complete the sentence.",
+             code="A running instance of an image is called a ____.", answers=["container"], ignore_case=True,
+             hint="You start one with docker run.",
+             explanation="The image is the package; each container is a running copy of it."),
+        dict(id="docker-b1-e3", type="find_bug", language="text",
+             prompt="These lines compare containers with virtual machines. Which line is wrong?",
+             lines=["A container shares the host's kernel", "A virtual machine runs its own operating system and kernel",
+                    "Each container boots its own kernel when it starts", "Containers usually start in seconds"], answer=2,
+             fix="Each container uses the host's kernel, so there is nothing to boot",
+             hint="What do containers share with the host?",
+             explanation="Containers are isolated processes on the host's kernel; only virtual machines boot their own kernel."),
+    ],
+    "docker-b2": [
+        dict(id="docker-b2-e1", type="predict_output", language="text",
+             prompt="This is the output of docker ps -a. Which container has stopped?",
+             code="CONTAINER ID   IMAGE         COMMAND                  STATUS                     NAMES\n"
+                  "3f2a9c1b7d10   nginx:1.27    \"/docker-entrypoint.…\"   Up 2 hours                 web\n"
+                  "8b41e0c2aa57   postgres:16   \"docker-entrypoint.s…\"   Exited (1) 5 minutes ago   db\n"
+                  "c09d7e3f1b22   redis:7       \"docker-entrypoint.s…\"   Up 2 hours                 cache",
+             options=["db", "web", "cache", "None of them"], answer=0,
+             hint="Read the STATUS column.",
+             explanation="db's status is Exited (1): it stopped with an error. web and cache are Up."),
+        dict(id="docker-b2-e2", type="fill_blank", language="bash", prompt="Complete the command that follows the output of web.",
+             code="docker ____ -f web", answers=["logs"],
+             hint="The command that shows what the program printed.",
+             explanation="docker logs -f web prints the container's output and keeps following new lines."),
+        dict(id="docker-b2-e3", type="order_steps", language="bash",
+             prompt="Put the life cycle of the container web in order.",
+             lines=["docker pull nginx:1.27", "docker run -d --name web nginx:1.27", "docker ps", "docker logs web",
+                    "docker stop web", "docker rm web"],
+             hint="Download, start, check, read, stop, clean up.",
+             explanation="The image is pulled, a container is started and checked, its logs are read, and it is stopped "
+                         "before it is removed."),
+    ],
+    "docker-i1": [
+        dict(id="docker-i1-e1", type="predict_output", language="text",
+             prompt="You change only app.py and build this Dockerfile again. Which steps are NOT taken from the cache?",
+             code="FROM python:3.12-slim\nWORKDIR /app\nCOPY . .\nRUN pip install -r requirements.txt\n"
+                  "CMD [\"python\", \"app.py\"]",
+             options=["COPY . . and every step after it, including the slow pip install", "Only COPY . .",
+                      "Only RUN pip install -r requirements.txt", "None: everything comes from the cache"], answer=0,
+             hint="COPY . . copies app.py. What happens to every step after the first changed one?",
+             explanation="COPY . . copies the changed app.py, so the cache stops there and every later step, including "
+                         "pip install, runs again."),
+        dict(id="docker-i1-e2", type="find_bug", language="text",
+             prompt="Every time app.py changes, this build reinstalls every package. Which line causes it?",
+             lines=["FROM python:3.12-slim", "WORKDIR /app", "COPY . .", "RUN pip install -r requirements.txt",
+                    "COPY app.py .", "CMD [\"python\", \"app.py\"]"], answer=2,
+             fix="COPY requirements.txt .",
+             hint="Which files does the install step really need?",
+             explanation="Copying everything before pip install makes the install depend on every file. Copy only "
+                         "requirements.txt first; then a code change only reruns COPY app.py ."),
+        dict(id="docker-i1-e3", type="fill_blank", language="text",
+             prompt="Complete the last line so that the container runs the app when it starts.",
+             code="FROM python:3.12-slim\nWORKDIR /app\nCOPY . .\n____ [\"python\", \"app.py\"]", answers=["CMD"],
+             ignore_case=True,
+             hint="Not RUN: that runs during the build.",
+             explanation="CMD sets the command each container runs when it starts."),
+    ],
+    "docker-i2": [
+        dict(id="docker-i2-e1", type="predict_output", language="text",
+             prompt="nginx listens on port 80 inside the container. Which address opens it from a browser on the same PC?",
+             code="docker run -d --name site -p 8081:80 nginx:1.27",
+             options=["http://localhost:8081", "http://localhost:80", "http://site:8081", "http://localhost:8180"], answer=0,
+             hint="-p is host:container.",
+             explanation="-p 8081:80 sends requests to port 8081 on your PC to port 80 in the container."),
+        dict(id="docker-i2-e2", type="predict_output", language="text",
+             prompt="What does the last command print?",
+             code="docker run --name a -v notes:/data alpine sh -c \"echo hi > /data/n.txt\"\n"
+                  "docker rm a\n"
+                  "docker run --rm -v notes:/data alpine cat /data/n.txt",
+             options=["hi", "Nothing: the file was deleted with container a", "An error: the volume was deleted", "notes"],
+             answer=0,
+             hint="Where was the file written: in the container's own layer or in the volume?",
+             explanation="The file was written into the named volume notes, which survives docker rm and is attached to "
+                         "the new container."),
+        dict(id="docker-i2-e3", type="find_bug", language="bash",
+             prompt="The api container cannot reach the database. Which line is wrong?",
+             lines=["docker network create shop-net",
+                    "docker run -d --name db --network shop-net -e POSTGRES_PASSWORD=secret postgres:16",
+                    "docker run -d --name api --network shop-net -e DB_HOST=localhost -p 8000:8000 shop-api:1.0",
+                    "docker run -d --name web --network shop-net -p 8080:80 shop-web:1.0"], answer=2,
+             fix="docker run -d --name api --network shop-net -e DB_HOST=db -p 8000:8000 shop-api:1.0",
+             hint="Inside the api container, what does localhost mean?",
+             explanation="localhost is the api container itself. On shop-net the database is reached by its name, db."),
+    ],
+    "docker-i3": [
+        dict(id="docker-i3-e1", type="predict_output", language="text",
+             prompt="In which order does Compose start these services?",
+             code="services:\n  web:\n    image: shop-web:1.0\n    depends_on: [api]\n"
+                  "  api:\n    image: shop-api:1.0\n    depends_on: [db]\n"
+                  "  db:\n    image: postgres:16",
+             options=["db, api, web", "web, api, db", "api, db, web", "All at exactly the same time"], answer=0,
+             hint="A service starts after the services it depends on.",
+             explanation="web depends on api and api depends on db, so db starts first and web last."),
+        dict(id="docker-i3-e2", type="find_bug", language="text",
+             prompt="The api service cannot reach its database. Which line is wrong?",
+             lines=["services:", "  api:", "    image: shop-api:1.0", "    environment:",
+                    "      DATABASE_URL: postgres://shop:secret@localhost:5432/shop", "  db:", "    image: postgres:16"],
+             answer=4, fix="      DATABASE_URL: postgres://shop:secret@db:5432/shop",
+             hint="How do Compose services address each other?",
+             explanation="In the api container localhost is the api itself; the database is reached by its service name db."),
+        dict(id="docker-i3-e3", type="order_steps", language="text",
+             prompt="Put the steps to run and stop a Compose app in order.",
+             lines=["Write compose.yaml with the api and db services", "docker compose up -d", "docker compose ps",
+                    "docker compose logs api", "docker compose down"],
+             hint="Describe it, start it, check it, read the logs, stop it.",
+             explanation="The file comes first; up starts everything, ps and logs check it, and down stops it."),
+    ],
+    "docker-a1": [
+        dict(id="docker-a1-e1", type="predict_output", language="text",
+             prompt="Which base image does the final image of this multi-stage build use?",
+             code="FROM node:20 AS build\nWORKDIR /src\nCOPY package*.json ./\nRUN npm ci\nCOPY . .\nRUN npm run build\n\n"
+                  "FROM nginx:1.27-alpine\nCOPY --from=build /src/dist /usr/share/nginx/html",
+             options=["nginx:1.27-alpine", "node:20", "Both node:20 and nginx:1.27-alpine", "build"], answer=0,
+             hint="Which stage becomes the image?",
+             explanation="Only the last stage becomes the image; it starts from nginx:1.27-alpine and copies the built files."),
+        dict(id="docker-a1-e2", type="predict_output", language="text",
+             prompt="About how many times smaller is the multi-stage image? (Docker shows sizes in decimal units: 1GB = 1000MB.)",
+             code="REPOSITORY   TAG      IMAGE ID       CREATED          SIZE\n"
+                  "shop-web     single   4c1e2a9b0f11   10 minutes ago   1.1GB\n"
+                  "shop-web     multi    9d0b7e6c3a22   2 minutes ago    48.3MB",
+             options=["About 23 times", "About 2 times", "About 230 times", "About 11 times"], answer=0,
+             hint="1.1GB is 1100MB. Divide by 48.3.",
+             explanation="1100 / 48.3 is about 22.8, so the image is about 23 times smaller."),
+        dict(id="docker-a1-e3", type="find_bug", language="text",
+             prompt="This .dockerignore should keep the secrets file .env out of the build. Which line is wrong?",
+             lines=["node_modules", ".git", "*.log", "env", "dist"], answer=3, fix=".env",
+             hint="Compare the pattern with the file name exactly.",
+             explanation="env does not match the file .env, so the secrets would still be sent. The pattern must be .env."),
+    ],
+    "rest-b1": [
+        dict(id="rest-b1-e1", type="predict_output", language="text",
+             prompt="What are the status code and the body format of this response?",
+             code="HTTP/1.1 404 Not Found\nContent-Type: application/json\nContent-Length: 58\n\n"
+                  "{\"title\": \"Not Found\", \"status\": 404, \"detail\": \"No book\"}",
+             options=["404, JSON", "200, JSON", "404, HTML", "1.1, JSON"], answer=0,
+             hint="The status line gives the code; Content-Type gives the format.",
+             explanation="The status line says 404 Not Found, and Content-Type says the body is JSON."),
+        dict(id="rest-b1-e2", type="fill_blank", language="text",
+             prompt="Complete the header. The body is plain ASCII text, so one character is one byte.",
+             code="POST /api/orders HTTP/1.1\nHost: shop.example\nContent-Type: application/json\nContent-Length: ____\n\n"
+                  "{\"item\": \"pen\", \"qty\": 2}", answers=["25"],
+             hint="Count every character of the body, including quotes, spaces and braces.",
+             explanation="The body {\"item\": \"pen\", \"qty\": 2} is 25 bytes long."),
+        dict(id="rest-b1-e3", type="order_steps", language="text",
+             prompt="Put the parts of this HTTP request in order.",
+             lines=["Request line: POST /api/orders HTTP/1.1", "Headers: Host, Content-Type and Content-Length",
+                    "An empty line", "Body: {\"item\": \"pen\", \"qty\": 2}"],
+             hint="What tells the server where the headers end?",
+             explanation="The request line comes first, then the headers; an empty line ends them, and the body follows."),
+    ],
+    "rest-b2": [
+        dict(id="rest-b2-e1", type="predict_output", language="text", prompt="Which request creates a new order?",
+             code="The shop's API has the collection /api/orders. The server chooses each new order's id.",
+             options=["POST /api/orders", "GET /api/createOrder", "PUT /api/orders/new", "DELETE /api/orders"], answer=0,
+             hint="Create something in a collection when the server picks the id.",
+             explanation="POST to the collection creates a new item; no verb belongs in the path."),
+        dict(id="rest-b2-e2", type="predict_output", language="text",
+             prompt="The API starts with 2 users (ids 1 and 2). How many users does the last GET return?",
+             code="POST /api/users     {\"name\": \"Ama\"}\n"
+                  "POST /api/users     {\"name\": \"Ama\"}     (the same request sent again)\n"
+                  "PUT  /api/users/7   {\"name\": \"Ben\"}\n"
+                  "PUT  /api/users/7   {\"name\": \"Ben\"}     (the same request sent again)\n"
+                  "GET  /api/users",
+             options=["5", "4", "6", "3"], answer=0,
+             hint="Which of the two methods is idempotent?",
+             explanation="Each POST creates a new user (2 more); PUT /api/users/7 creates user 7 once and the repeat changes "
+                         "nothing. 2 + 2 + 1 = 5."),
+        dict(id="rest-b2-e3", type="find_bug", language="text",
+             prompt="Which line of this endpoint table breaks the REST conventions?",
+             lines=["GET /api/books - list the books", "GET /api/books/12 - read book 12",
+                    "POST /api/books/delete/12 - delete book 12", "PATCH /api/books/12 - change some fields of book 12"],
+             answer=2, fix="DELETE /api/books/12 - delete book 12",
+             hint="Where should the action be: in the path or in the method?",
+             explanation="The action belongs in the method: DELETE /api/books/12."),
+    ],
+    "rest-i1": [
+        dict(id="rest-i1-e1", type="predict_output", language="text",
+             prompt="The body is valid. What is the status line of the response?",
+             code="POST /api/products HTTP/1.1\nHost: shop.example\nContent-Type: application/json\n\n"
+                  "{\"name\": \"Lamp\", \"price\": 2000}",
+             options=["HTTP/1.1 201 Created", "HTTP/1.1 200 OK", "HTTP/1.1 204 No Content", "HTTP/1.1 302 Found"], answer=0,
+             hint="Something new was made.",
+             explanation="A successful create returns 201 Created, with a Location header for the new product."),
+        dict(id="rest-i1-e2", type="predict_output", language="text",
+             prompt="Products 1, 2 and 3 exist. What is the status line of the response?",
+             code="GET /api/products/999 HTTP/1.1\nHost: shop.example",
+             options=["HTTP/1.1 404 Not Found", "HTTP/1.1 200 OK", "HTTP/1.1 500 Internal Server Error",
+                      "HTTP/1.1 400 Bad Request"], answer=0,
+             hint="Nothing exists at that URI.",
+             explanation="There is no product 999, so the answer is 404 Not Found."),
+        dict(id="rest-i1-e3", type="find_bug", language="text",
+             prompt="Which line of this status-code table is wrong?",
+             lines=["200 OK - the request worked and the body has the result",
+                    "201 Created - a new resource was made; Location says where",
+                    "204 No Content - it worked and there is no body",
+                    "401 Unauthorized - logged in, but not allowed to do this",
+                    "404 Not Found - there is no resource at this URI"], answer=3,
+             fix="403 Forbidden - logged in, but not allowed to do this",
+             hint="401 is about who you are; another code is about what you may do.",
+             explanation="A known user who is not allowed gets 403 Forbidden; 401 means not authenticated."),
+    ],
+    "rest-i2": [
+        dict(id="rest-i2-e1", type="predict_output", language="text",
+             prompt="The API has 95 books with ids 1 to 95, listed by id. Which ids are on this page?",
+             code="GET /api/books?page=2&limit=20 HTTP/1.1\nHost: shop.example",
+             options=["21 to 40", "20 to 40", "41 to 60", "1 to 20"], answer=0,
+             hint="offset = (page - 1) x limit.",
+             explanation="Page 2 starts after (2 - 1) x 20 = 20 items, so it holds ids 21 to 40."),
+        dict(id="rest-i2-e2", type="fill_blank", language="text", prompt="Complete the sentence.",
+             code="A collection of 95 books listed with limit=20 has ____ pages.", answers=["5", "five"], ignore_case=True,
+             hint="Divide and round up.",
+             explanation="95 / 20 = 4.75, rounded up to 5; the last page holds 15 books."),
+        dict(id="rest-i2-e3", type="find_bug", language="text",
+             prompt="This response body is rejected as invalid JSON. Which line is wrong?",
+             lines=["{", "  \"page\": 2,", "  'limit': 20,", "  \"total\": 95,", "  \"items\": []", "}"], answer=2,
+             fix="  \"limit\": 20,",
+             hint="Look at the quotes.",
+             explanation="JSON keys and strings need double quotes; 'limit' uses single quotes."),
+    ],
+    "rest-a1": [
+        dict(id="rest-a1-e1", type="predict_output", language="text",
+             prompt="The token belongs to a user with the viewer role, who may only read orders. What is the status line of "
+                    "the response?",
+             code="DELETE /api/orders/5 HTTP/1.1\nHost: shop.example\nAuthorization: Bearer viewer-token",
+             options=["HTTP/1.1 403 Forbidden", "HTTP/1.1 401 Unauthorized", "HTTP/1.1 204 No Content",
+                      "HTTP/1.1 404 Not Found"], answer=0,
+             hint="The server knows who is calling.",
+             explanation="The token is valid, so the user is authenticated; the role does not allow deleting, so 403."),
+        dict(id="rest-a1-e2", type="predict_output", language="text", prompt="What does request 101 get?",
+             code="Limit: 100 requests per minute, counted in fixed windows that start at second 0 of each minute\n"
+                  "The client sent 100 requests between 0:00 and 0:40\n"
+                  "Request 101 arrives at 0:45",
+             options=["429 Too Many Requests, Retry-After: 15", "429 Too Many Requests, Retry-After: 60", "200 OK",
+                      "503 Service Unavailable, Retry-After: 45"], answer=0,
+             hint="When does the next window start?",
+             explanation="The minute's 100 requests are used up; the next window starts at 1:00, 15 seconds later."),
+        dict(id="rest-a1-e3", type="find_bug", language="text",
+             prompt="Which line of this API security checklist is wrong?",
+             lines=["Send tokens in the Authorization header", "Serve every request over HTTPS",
+                    "Put the API key in the URL query string so it is easy to share", "Let tokens expire",
+                    "Validate every input on the server"], answer=2,
+             fix="Never put API keys in URLs; send them in a header",
+             hint="Where do URLs end up being saved?",
+             explanation="URLs are stored in logs and browser history, so a key in the query string leaks."),
+    ],
+    "rest-a2": [
+        dict(id="rest-a2-e1", type="predict_output", language="text",
+             prompt="Nothing has changed since the first request. What does the second request get?",
+             code="GET /api/products/1 HTTP/1.1                  -> 200 OK, ETag: \"v1\"\n"
+                  "GET /api/products/1 HTTP/1.1  If-None-Match: \"v1\"",
+             options=["304 Not Modified", "200 OK with the full product again", "412 Precondition Failed", "404 Not Found"],
+             answer=0,
+             hint="The ETag sent still matches.",
+             explanation="The saved copy is still current, so the server answers 304 with no body."),
+        dict(id="rest-a2-e2", type="predict_output", language="text", prompt="What does client B's PUT get?",
+             code="Client A: GET /api/products/1                    -> ETag: \"v1\"\n"
+                  "Client B: GET /api/products/1                    -> ETag: \"v1\"\n"
+                  "Client A: PUT /api/products/1  If-Match: \"v1\"    -> 200 OK, ETag: \"v2\"\n"
+                  "Client B: PUT /api/products/1  If-Match: \"v1\"",
+             options=["412 Precondition Failed", "200 OK", "304 Not Modified", "201 Created"], answer=0,
+             hint="Which version is the product at when B saves?",
+             explanation="The product is now v2, so B's If-Match \"v1\" fails and the server refuses with 412."),
+        dict(id="rest-a2-e3", type="fill_blank", language="text",
+             prompt="Complete the header so that the response may be reused for 10 minutes.",
+             code="Cache-Control: max-age=____", answers=["600"],
+             hint="max-age counts seconds.",
+             explanation="10 minutes x 60 seconds = 600."),
+    ],
+    "aws-b1": [
+        dict(id="aws-b1-e1", type="predict_output", language="text", prompt="Which region is this instance in?",
+             code="arn:aws:ec2:eu-west-1:123456789012:instance/i-0abcd1234ef567890",
+             options=["eu-west-1", "123456789012", "ec2", "us-east-1"], answer=0,
+             hint="arn:partition:service:region:account:resource.",
+             explanation="The fourth part of the ARN is the region: eu-west-1."),
+        dict(id="aws-b1-e2", type="predict_output", language="text",
+             prompt="How many zones in this fixed CLI output are available? (A fixed example, not a real account.)",
+             code="aws ec2 describe-availability-zones --region ap-south-1\n"
+                  "{\n  \"AvailabilityZones\": [\n"
+                  "    {\"ZoneName\": \"ap-south-1a\", \"State\": \"available\"},\n"
+                  "    {\"ZoneName\": \"ap-south-1b\", \"State\": \"available\"},\n"
+                  "    {\"ZoneName\": \"ap-south-1c\", \"State\": \"impaired\"}\n  ]\n}",
+             options=["2", "3", "1", "0"], answer=0,
+             hint="Read the State of each zone.",
+             explanation="ap-south-1a and ap-south-1b are available; ap-south-1c is impaired."),
+        dict(id="aws-b1-e3", type="fill_blank", language="text", prompt="Complete the sentence.",
+             code="The identity that created the account and can do everything, which should not be used for daily work, is "
+                  "the ____ user.", answers=["root"], ignore_case=True,
+             hint="It is protected with MFA and kept for rare tasks.",
+             explanation="The root user can do everything, so it is protected and not used day to day."),
+    ],
+    "aws-b2": [
+        dict(id="aws-b2-e1", type="predict_output", language="text",
+             prompt="Using this policy, can the role delete shop-data/reports/1.csv (s3:DeleteObject)?",
+             code="{\n  \"Version\": \"2012-10-17\",\n  \"Statement\": [\n"
+                  "    {\"Effect\": \"Allow\", \"Action\": [\"s3:GetObject\", \"s3:PutObject\", \"s3:DeleteObject\"],\n"
+                  "     \"Resource\": \"arn:aws:s3:::shop-data/reports/*\"},\n"
+                  "    {\"Effect\": \"Deny\", \"Action\": \"s3:DeleteObject\", \"Resource\": \"arn:aws:s3:::shop-data/*\"}\n"
+                  "  ]\n}",
+             options=["Denied: an explicit Deny wins", "Allowed: the first statement allows it",
+                      "Allowed: an Allow and a Deny cancel out", "Denied: nothing allows it"], answer=0,
+             hint="Both statements match. Which effect always wins?",
+             explanation="The Allow and the Deny both match; an explicit Deny overrides any Allow."),
+        dict(id="aws-b2-e2", type="find_bug", language="text",
+             prompt="This policy should let a job read the reports in the shop-data bucket, but every read is denied. Which "
+                    "line is wrong?",
+             lines=["{\"Version\": \"2012-10-17\", \"Statement\": [{", "  \"Effect\": \"Allow\",", "  \"Action\": \"s3:GetObject\",",
+                    "  \"Resource\": \"arn:aws:s3:::shop-data-backup/reports/*\"", "}]}"], answer=3,
+             fix="  \"Resource\": \"arn:aws:s3:::shop-data/reports/*\"",
+             hint="Compare the bucket name with the one the job reads.",
+             explanation="The Resource names the bucket shop-data-backup, so nothing in shop-data is allowed (default deny)."),
+        dict(id="aws-b2-e3", type="fill_blank", language="text", prompt="Complete the action that reads (downloads) objects.",
+             code="\"Action\": \"s3:____\"", answers=["GetObject"], ignore_case=True,
+             hint="Reading an object is 'get'.",
+             explanation="s3:GetObject reads an object; PutObject writes and DeleteObject deletes."),
+    ],
+    "aws-i1": [
+        dict(id="aws-i1-e1", type="predict_output", language="text", prompt="How much does the commitment save per month?",
+             code="On-Demand: $0.05 per hour\n1-year commitment: $0.03 per hour   (made-up prices)\n"
+                  "The instance runs all month: 720 hours",
+             options=["$14.40", "$36.00", "$21.60", "$1.44"], answer=0,
+             hint="Work out both monthly costs, then subtract.",
+             explanation="$0.05 x 720 = $36.00 and $0.03 x 720 = $21.60, so the saving is $14.40."),
+        dict(id="aws-i1-e2", type="predict_output", language="text",
+             prompt="Can someone at 198.51.100.7 connect to this instance with SSH (port 22)?",
+             code="Inbound rules of sg-web\nType    Port  Source\nHTTPS   443   0.0.0.0/0\nSSH     22    203.0.113.0/24",
+             options=["No: SSH is allowed only from 203.0.113.0/24", "Yes: 0.0.0.0/0 allows everyone",
+                      "Yes: security groups allow everything by default", "No: port 22 is always closed on AWS"], answer=0,
+             hint="Which rule covers port 22, and is the address inside its source range?",
+             explanation="Only the SSH rule covers port 22, and 198.51.100.7 is not in 203.0.113.0/24. The 0.0.0.0/0 rule "
+                         "is for port 443 only."),
+        dict(id="aws-i1-e3", type="order_steps", language="text", prompt="Put the steps to launch an EC2 instance in order.",
+             lines=["Choose an AMI (the operating system image)", "Choose the instance type (CPU and memory)",
+                    "Choose or create a key pair", "Choose the subnet and the security group", "Launch the instance",
+                    "Connect to it with SSH or Session Manager"],
+             hint="Follow the launch wizard: what it runs, how big, how you log in, where it lives.",
+             explanation="The image, size, key pair and network are chosen before launching; you connect once it runs."),
+    ],
+    "aws-i2": [
+        dict(id="aws-i2-e1", type="predict_output", language="text",
+             prompt="How many objects have keys that start with the prefix reports/2026/? (Fixed output.)",
+             code="aws s3 ls s3://shop-data/ --recursive\n"
+                  "2026-11-02 09:15:01      20480 reports/2025/12.csv\n"
+                  "2026-11-02 09:15:02      18944 reports/2026/01.csv\n"
+                  "2026-11-02 09:15:02      21504 reports/2026/02.csv\n"
+                  "2026-11-03 10:01:44       5120 reports/2026/summary.json\n"
+                  "2026-11-03 10:02:10       1024 logs/2026-11-03.log",
+             options=["3", "2", "4", "5"], answer=0,
+             hint="The key is the last column.",
+             explanation="reports/2026/01.csv, reports/2026/02.csv and reports/2026/summary.json start with reports/2026/."),
+        dict(id="aws-i2-e2", type="predict_output", language="text",
+             prompt="How much is saved per month by moving the data to the archive class?",
+             code="500 GB stored for one month\nStandard: $0.023 per GB-month\nArchive class: $0.004 per GB-month   (made-up prices)",
+             options=["$9.50", "$11.50", "$2.00", "$95.00"], answer=0,
+             hint="500 x (0.023 - 0.004).",
+             explanation="$11.50 - $2.00 = $9.50 a month."),
+        dict(id="aws-i2-e3", type="find_bug", language="text",
+             prompt="Logs must be archived before they are deleted and kept for at least a year. Which line is wrong?",
+             lines=["Rule for prefix logs/", "Day 0: objects are stored in Standard",
+                    "After 30 days: move to Infrequent Access", "After 90 days: move to the archive class",
+                    "After 60 days: delete the objects"], answer=4, fix="After 365 days: delete the objects",
+             hint="Compare the days of the delete step with the others.",
+             explanation="Deleting after 60 days happens before the 90-day archive step and well before a year; delete after "
+                         "365 days."),
+    ],
+    "aws-i3": [
+        dict(id="aws-i3-e1", type="predict_output", language="text", prompt="What is the monthly compute cost?",
+             code="1,000,000 runs a month\nEach run lasts 0.2 seconds with 512 MB (0.5 GB) of memory\n"
+                  "Price: $0.0000167 per GB-second   (made-up price, free tier ignored)",
+             options=["$1.67", "$16.70", "$0.17", "$3.34"], answer=0,
+             hint="GB-seconds = runs x seconds x GB.",
+             explanation="1,000,000 x 0.2 x 0.5 = 100,000 GB-seconds; x $0.0000167 = $1.67."),
+        dict(id="aws-i3-e2", type="predict_output", language="text", prompt="Which AWS service fits this need best?",
+             code="An online shop's orders, customers and products, with reports that join the three tables and payments "
+                  "that must update several tables in one transaction.",
+             options=["Amazon RDS (a managed relational database)", "Amazon S3", "AWS Lambda", "Amazon DynamoDB with one key"],
+             answer=0,
+             hint="Joins and transactions across tables.",
+             explanation="Joins and multi-table transactions need a relational database, which RDS manages."),
+        dict(id="aws-i3-e3", type="find_bug", language="text",
+             prompt="The table's key is user_id (partition key) + order_date (sort key). Which item, written last, would "
+                    "overwrite an earlier one?",
+             lines=["{\"user_id\": \"u1\", \"order_date\": \"2026-11-01\", \"total\": 1200}",
+                    "{\"user_id\": \"u1\", \"order_date\": \"2026-11-05\", \"total\": 300}",
+                    "{\"user_id\": \"u2\", \"order_date\": \"2026-11-01\", \"total\": 900}",
+                    "{\"user_id\": \"u1\", \"order_date\": \"2026-11-01\", \"total\": 450}"], answer=3,
+             fix="{\"user_id\": \"u1\", \"order_date\": \"2026-11-09\", \"total\": 450}",
+             hint="Look for two items with the same user_id and order_date.",
+             explanation="The last item has the same key as the first (u1, 2026-11-01), so writing it replaces that order."),
+    ],
+    "aws-a1": [
+        dict(id="aws-a1-e1", type="predict_output", language="text", prompt="What is the alarm state after the last datapoint?",
+             code="Alarm: CPUUtilization > 70 for 3 out of 3 datapoints (one datapoint per minute)\n"
+                  "Datapoints, oldest first: 65, 72, 75, 80",
+             options=["ALARM", "OK", "INSUFFICIENT_DATA", "It depends on the region"], answer=0,
+             hint="Look only at the last 3 datapoints.",
+             explanation="The last three datapoints are 72, 75 and 80, all above 70, so the alarm is in ALARM."),
+        dict(id="aws-a1-e2", type="predict_output", language="text",
+             prompt="Which resource does CloudFormation create first?",
+             code="{\n  \"Resources\": {\n"
+                  "    \"WebServer\": {\"Type\": \"AWS::EC2::Instance\",\n"
+                  "                  \"Properties\": {\"SecurityGroupIds\": [{\"Ref\": \"WebSG\"}], \"SubnetId\": {\"Ref\": \"PublicSubnet\"}}},\n"
+                  "    \"WebSG\": {\"Type\": \"AWS::EC2::SecurityGroup\", \"Properties\": {\"VpcId\": {\"Ref\": \"ShopVPC\"}}},\n"
+                  "    \"PublicSubnet\": {\"Type\": \"AWS::EC2::Subnet\", \"Properties\": {\"VpcId\": {\"Ref\": \"ShopVPC\"}}},\n"
+                  "    \"ShopVPC\": {\"Type\": \"AWS::EC2::VPC\", \"Properties\": {\"CidrBlock\": \"10.0.0.0/16\"}}\n"
+                  "  }\n}",
+             options=["ShopVPC", "WebServer", "WebSG", "PublicSubnet"], answer=0,
+             hint="Follow the Ref links: which resource refers to nothing?",
+             explanation="The security group and the subnet refer to ShopVPC, and the server refers to both, so ShopVPC comes "
+                         "first and WebServer last."),
+        dict(id="aws-a1-e3", type="order_steps", language="text",
+             prompt="Put the steps to change a CloudFormation stack safely in order.",
+             lines=["Edit the template", "Validate the template", "Create a change set", "Review the change set",
+                    "Execute the change set", "Watch the stack events"],
+             hint="Nothing changes until the change set has been reviewed and executed.",
+             explanation="Edit and validate the template, create and review the change set, execute it, then watch the events."),
     ],
 }
 

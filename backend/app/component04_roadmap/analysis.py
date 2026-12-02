@@ -157,6 +157,26 @@ EXCLUDED_RESOURCES = {
     "RS00206": "a career page about the network engineer role, not a networking lesson",
     "RS00207": "a career article about the network engineer role, not a networking lesson",
     "RS00208": "a career video about the network engineer role, not a networking lesson",
+    # Lesson batch 3 (Docker SK030, REST API Design SK021, AWS SK028). One rule, the same as above: a resource is
+    # excluded when the skill is only one part of a broader course or certificate (as RS00607), when it is tied to one
+    # framework rather than the skill (as AngularJS), or when it is not a lesson (marketing, career or tracking pages).
+    "RS00243": "the Docker product home page (marketing), not a lesson",
+    "RS00250": "the Docker product home page (marketing, a second copy), not a lesson",
+    "RS00698": "a network-automation course where Docker is only one part, not a Docker course",
+    "RS00701": "a network-automation specialization where Docker is only one part, not a Docker course",
+    "RS00702": "about Ansible and a LAMP / WordPress install, not Docker",
+    "RS00704": "a back-end development capstone where Docker is only one part, not a Docker project",
+    "RS00692": "a DevOps certificate where Docker is only one part, not a Docker course",
+    "RS00693": "a DevOps certificate where Docker is only one part, not a Docker course",
+    "RS00694": "a DevOps certificate where Docker is only one part, not a Docker course",
+    "RS00695": "a DevOps certificate where Docker is only one part, not a Docker course",
+    "RS00696": "a DevOps and software engineering certificate where Docker is only one part, not a Docker course",
+    "RS00697": "a DevOps and software engineering certificate where Docker is only one part, not a Docker course",
+    "RS00181": "an ASP.NET Core Web API tutorial, tied to one framework rather than REST API design",
+    "RS00226": "an ad-tracking link to the AWS training landing page, not a lesson",
+    "RS00672": "about Google Cloud for AWS professionals, not AWS",
+    "RS00678": "a cloud product-management specialization where AWS is only one part, not an AWS course",
+    "RS00679": "a project-management course where AWS is only one part, not an AWS project",
 }
 
 # Learner profile (see learner_profile): the system's resource-type order for each profile level. In
