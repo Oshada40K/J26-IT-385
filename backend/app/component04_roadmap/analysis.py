@@ -204,6 +204,20 @@ EXCLUDED_RESOURCES = {
     "RS00725": "about operating and monitoring on AWS, not CI/CD",
     "RS00368": "a career video about the data engineer role, not a lesson on pipelines",
     "RS00372": "a listing page of articles, not a lesson",
+    # Lesson batch 5 (TypeScript SK005, Kubernetes SK031), the same rule. Kept on purpose: the GKE courses RS00712-715
+    # teach Kubernetes itself through one managed platform (acceptable, like GitHub Actions for CI/CD).
+    "RS00039": "TypeScript settings of the Next.js framework, an unrelated framework, rather than TypeScript itself",
+    "RS00040": "the TypeScript home page, not a lesson",
+    "RS00255": "the Kubernetes home page, not a lesson",
+    "RS00256": "the source code repository of Kubernetes itself, not a lesson or a learner project",
+    "RS00258": "about Docker Swarm, a different orchestrator, not Kubernetes",
+    "RS00705": "a Google Cloud DevOps engineer certificate where Kubernetes is only one part, not a Kubernetes course",
+    "RS00706": "an IBM DevOps engineering certificate where Kubernetes is only one part, not a Kubernetes course",
+    "RS00707": "an IBM DevOps engineering certificate where Kubernetes is only one part (a second copy)",
+    "RS00708": "an IBM DevOps engineering certificate where Kubernetes is only one part (a third copy)",
+    "RS00709": "an IBM DevOps engineering certificate where Kubernetes is only one part (a fourth copy)",
+    "RS00710": "an IBM DevOps and software engineering certificate where Kubernetes is only one part",
+    "RS00716": "a Google Cloud database engineer specialization, not Kubernetes",
 }
 
 # Learner profile (see learner_profile): the system's resource-type order for each profile level. In
