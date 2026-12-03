@@ -5,7 +5,10 @@ Python: every program runs in ONE separate interpreter (python -I, empty tempora
 with its own globals and captured stdout. Its "observed output" is stdout (stripped) or, when it raises, the exception's
 type name (e.g. TypeError), which is how the exercises show errors.
 SQL: an in-memory sqlite3 database built from the exercise's setup script; result rows are written as
-"value, value; value, value" (NULL for None), the format used in the exercise options.
+"value, value; value, value" (NULL for None), the format used in the exercise options. An exercise whose correct program
+has more than one statement (sql_is_script, lesson batch 4: an upsert, then a SELECT) runs as a script: its statements,
+split with sqlite3.complete_statement (so a ';' inside a string literal never splits), run in order, and the rows of the
+last one are shown. Every other SQL exercise runs exactly as before: one statement, db.execute(query).
 JavaScript: every program runs as its own `node` process (empty temporary folder, time limit) as a CommonJS script, so
 plain browser-style code behaves as in a <script>; uncaught errors (also in callbacks and rejected promises) end it and
 are shown by the error's class name (TypeError). When the exercise's setup starts with "// file: name.mjs", it is an ES
@@ -17,6 +20,13 @@ Uncaught exceptions are shown by their simple name (ArithmeticException); code t
 Drafted with an AI assistant, checked by the curriculum validator and tests, and reviewed by the C4 author (JavaScript/Java).
 Shell (Linux lessons): every program runs in GNU bash in its own new temporary folder after the exercise's setup (see
 run_shell); the observed output is stdout (stripped).
+JSX (React lessons, batch 4): every program runs as its own `node` process. A small harness compiles it with the esbuild
+that ships with the frontend's Vite (transformSync, loader jsx, the automatic JSX runtime, CommonJS output) and runs it
+with modules resolved from frontend/node_modules, so `import { renderToStaticMarkup } from "react-dom/server"` uses the
+project's real React. Nothing is installed: when node, react, react-dom or esbuild is missing, missing_tool("jsx") names
+it and the checks are skipped as not verified. Code esbuild cannot compile is shown as SyntaxError; uncaught errors by
+their class name, as for JavaScript. Server rendering renders once (no clicks, no effects), so click and effect
+behaviour is never claimed as run.
 bash (Git lessons) / text / html / css exercises are not run (see curriculum.RUNNABLE_LANGUAGES); they are reported as checked
 by structure only (batch-2 text exercises with a computable answer are proven in test_batch2_proofs). node and java must be installed for the JavaScript and Java checks; missing_tool() names a missing one so tests can skip.
 """
@@ -71,11 +81,44 @@ def run_python(sources):
     return [_observed(r["stdout"], r["error"]) for r in json.loads(done.stdout)]
 
 
-def run_sql(setup, query):
+def sql_statements(text):
+    """The statements of an SQL text, in order. A statement ends at a ';' only where sqlite3.complete_statement says
+    the text so far is complete, so a ';' inside a string literal or a comment never splits a statement."""
+    out, start = [], 0
+    for i, char in enumerate(text):
+        if char == ";" and sqlite3.complete_statement(text[start:i + 1]):
+            out.append(text[start:i + 1].strip())
+            start = i + 1
+    rest = text[start:].strip()
+    if rest:
+        out.append(rest)
+    return out
+
+
+def sql_is_script(ex):
+    """True when the exercise's correct program has more than one statement (see the module docstring)."""
+    if ex["type"] == "predict_output":
+        reference = ex["code"]
+    elif ex["type"] == "fill_blank":
+        reference = ex["code"].replace(BLANK, ex["answers"][0])
+    elif ex["type"] == "find_bug":
+        reference = "\n".join(ex["lines"][:ex["answer"]] + [ex["fix"]] + ex["lines"][ex["answer"] + 1:])
+    else:
+        reference = "\n".join(ex["lines"])
+    return len(sql_statements(reference)) > 1
+
+
+def run_sql(setup, query, script=False):
     db = sqlite3.connect(":memory:")
     try:
         db.executescript(setup)
-        rows = db.execute(query).fetchall()
+        if script:
+            *before, last = sql_statements(query) or [""]
+            for statement in before:
+                db.execute(statement)
+            rows = db.execute(last).fetchall()
+        else:
+            rows = db.execute(query).fetchall()
     except sqlite3.Error as exc:
         return f"sqlite error: {type(exc).__name__}: {exc}"
     finally:
@@ -103,10 +146,43 @@ else { try { require(program); } catch (e) { fail(e); } }
 """
 
 
+FRONTEND_MODULES = Path(__file__).resolve().parents[3] / "frontend" / "node_modules"
+JSX_PACKAGES = ("react", "react-dom", "esbuild")
+JSX_HARNESS = r"""
+const fs = require('fs');
+const path = require('path');
+const Module = require('module');
+const [program, errorFile, modules] = process.argv.slice(2);
+const fail = (e) => {
+  fs.writeFileSync(errorFile, String((e && e.constructor && e.constructor.name) || (e && e.name) || 'Error'));
+  process.exit(0);
+};
+process.on('uncaughtException', fail);
+process.on('unhandledRejection', fail);
+let code;
+try {
+  code = require(path.join(modules, 'esbuild')).transformSync(fs.readFileSync(program, 'utf8'),
+    { loader: 'jsx', jsx: 'automatic', format: 'cjs', sourcefile: 'main.jsx', logLevel: 'silent' }).code;
+} catch (e) {
+  fs.writeFileSync(errorFile, 'SyntaxError');
+  process.exit(0);
+}
+const main = new Module(program, null);
+main.filename = program;
+main.paths = [modules];
+try { main._compile(code, program); } catch (e) { fail(e); }
+"""
+
+
 def missing_tool(language):
     """The name of a program the language's checks need but that is not installed, or None."""
     if language == "shell":
         return None if bash_path() else "bash (GNU bash, for example Git for Windows or Linux)"
+    if language == "jsx":
+        if shutil.which("node") is None:
+            return "node"
+        absent = [p for p in JSX_PACKAGES if not (FRONTEND_MODULES / p / "package.json").exists()]
+        return f"{', '.join(absent)} in frontend/node_modules (from the frontend's npm install)" if absent else None
     return next((tool for tool in TOOLS.get(language, ()) if shutil.which(tool) is None), None)
 
 
@@ -204,6 +280,30 @@ def run_javascript(programs):
         return list(pool.map(_run_node, programs))
 
 
+def _run_jsx_one(source):
+    with tempfile.TemporaryDirectory() as folder:
+        root = Path(folder)
+        (root / "main.jsx").write_text(source, encoding="utf-8")
+        (root / "harness.cjs").write_text(JSX_HARNESS, encoding="utf-8")
+        with open(root / "stdout.txt", "w+", encoding="utf-8") as out:
+            subprocess.run(["node", "harness.cjs", str(root / "main.jsx"), str(root / "error.txt"), str(FRONTEND_MODULES)],
+                           stdout=out, stderr=subprocess.DEVNULL, cwd=folder, timeout=TIME_LIMIT)
+            out.seek(0)
+            stdout = out.read()
+        error_file = root / "error.txt"
+        error = error_file.read_text(encoding="utf-8") if error_file.exists() else None
+    return _observed(_clean(stdout), error)
+
+
+def run_jsx(sources):
+    """[observed output] for each JSX program, each in its own node process with the project's React (8 at a time)."""
+    tool = missing_tool("jsx")
+    if tool:
+        raise RuntimeError(f"not verified: {tool} not installed")
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        return list(pool.map(_run_jsx_one, sources))
+
+
 def run_java(sources):
     """[observed output] for each complete Java source (entry class Main), all run in one JVM."""
     if missing_tool("java"):
@@ -264,7 +364,10 @@ def verify(ex):
         return []
     problems = []
     if language == "sql":
-        run_many = lambda queries: [run_sql(ex["setup"], q) for q in queries]
+        script = sql_is_script(ex)
+        run_many = lambda queries: [run_sql(ex["setup"], q, script) for q in queries]
+    elif language == "jsx":
+        run_many = lambda bodies: run_jsx([_python_source(ex, b) for b in bodies])     # setup + "\n" + body
     elif language == "javascript":
         run_many = lambda bodies: run_javascript([js_program(ex, b) for b in bodies])
     elif language == "java":
