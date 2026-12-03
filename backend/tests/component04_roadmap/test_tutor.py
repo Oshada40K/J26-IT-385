@@ -708,7 +708,7 @@ class ModelLoading(unittest.TestCase):
 class CurriculumAndRules(unittest.TestCase):
     def test_bank_is_valid(self):
         self.assertEqual(set(BANK), {"SK001", "SK002", "SK008", "SK009", "SK010", "SK014", "SK017", "SK004", "SK003",
-                                     "SK015", "SK026", "SK027", "SK021", "SK028", "SK030"})
+                                     "SK015", "SK026", "SK027", "SK021", "SK028", "SK030", "SK018", "SK032", "SK047"})
         for skill_id, topics in BANK.items():
             curriculum.validate_skill(skill_id, topics)
 
@@ -804,7 +804,7 @@ class CurriculumAndRules(unittest.TestCase):
 
     def test_every_topic_has_three_valid_exercises(self):
         topics = [t for ts in BANK.values() for t in ts]
-        self.assertEqual(len(topics), 78)
+        self.assertEqual(len(topics), 96)
         for t in topics:
             self.assertEqual(len(t["exercises"]), 3, t["id"])
             self.assertGreaterEqual(len({e["type"] for e in t["exercises"]}), 2, t["id"])
@@ -812,8 +812,8 @@ class CurriculumAndRules(unittest.TestCase):
         for skill_id, topics in BANK.items():                  # every skill practises all four types
             self.assertEqual({e["type"] for t in topics for e in t["exercises"]}, set(curriculum.EXERCISE_TYPES), skill_id)
         ids = [e["id"] for _, e in self.all_exercises()]
-        self.assertEqual(len(ids), 234)
-        self.assertEqual(len(set(ids)), 234)
+        self.assertEqual(len(ids), 288)
+        self.assertEqual(len(set(ids)), 288)
         for t, e in self.all_exercises():                       # code exercises use the topic's language
             if e["language"] in curriculum.RUNNABLE_LANGUAGES:
                 self.assertEqual(e["language"], t["example"]["language"], e["id"])
@@ -847,13 +847,15 @@ class CurriculumAndRules(unittest.TestCase):
         with self.assertRaises(curriculum.CurriculumError):    # and through the topic validator used by load()
             curriculum.validate_topic(dict(topic(PF, "pf-b1"), exercises=[dict(three[0], answer=7)] + three[1:]), PF)
 
-    # Every python, sql, javascript (node) and java answer is checked by running the code (exercise_runner);
-    # bash/text/html/css by structure only. JavaScript/Java checks are skipped, and say so, when node/java is not installed.
+    # Every python, sql, javascript (node), java, shell and jsx answer is checked by running the code (exercise_runner);
+    # bash/text/html/css by structure only. JavaScript/Java/JSX checks are skipped, and say so, when node/java (or the
+    # frontend's react, react-dom and esbuild) are not installed.
     def test_exercise_answers_are_checked_by_running_the_code(self):
         from .exercise_runner import is_runnable, missing_tool, verify
         runnable = [e for _, e in self.all_exercises() if is_runnable(e)]
-        self.assertEqual(len(runnable), 115)                      # + 14 Linux shell exercises (batch 2)
+        self.assertEqual(len(runnable), 149)                      # + 14 Linux shell (batch 2); + 34 in batch 4
         self.assertEqual(len([e for e in runnable if e["language"] in ("javascript", "java")]), 33)
+        self.assertEqual(len([e for e in runnable if e["language"] == "jsx"]), 14)
         for e in runnable:
             with self.subTest(exercise=e["id"]):
                 tool = missing_tool(e["language"])
@@ -863,8 +865,10 @@ class CurriculumAndRules(unittest.TestCase):
         structure_only = sorted(e["id"] for _, e in self.all_exercises() if not is_runnable(e))
         from .test_batch2_proofs import CALCULATION, STRUCTURE_ONLY   # batch 2: proven there by calculation, or structure only
         from .test_batch3_proofs import CALCULATION as CALCULATION_3, STRUCTURE_ONLY as STRUCTURE_ONLY_3   # batch 3, likewise
+        from .test_batch4_proofs import CALCULATION as CALCULATION_4, STRUCTURE_ONLY as STRUCTURE_ONLY_4   # batch 4, likewise
         self.assertEqual(structure_only, sorted(["pf-i1-e3"] + sorted(CALCULATION | STRUCTURE_ONLY)
                                                 + sorted(CALCULATION_3 | STRUCTURE_ONLY_3)
+                                                + sorted(CALCULATION_4 | STRUCTURE_ONLY_4)
                                                 + [f"git-{t}-e{i}" for t in ("b1", "b2", "i1", "a1") for i in (1, 2, 3)]
                                                 + [f"html-{t}-e{i}" for t in ("b1", "b2", "i1", "i2", "a1") for i in (1, 2, 3)]))
 
@@ -958,6 +962,44 @@ class CurriculumAndRules(unittest.TestCase):
         self.assertIn("cloud-i2", topic("SK028", "aws-b2")["explanation"])   # the deny-wins rule is repeated
         self.assertIn("cloud-i1", topic("SK028", "aws-i1")["explanation"])   # and the CIDR minimum
 
+    # Batch 4 (React, CI/CD, ETL and Data Pipelines) meets the same standard; its videos are marked "author must watch".
+    # React's jsx, cicd-b2's shell and ETL's python and sql exercises are run; the other answers are proven in
+    # test_batch4_proofs. Skills that build on other skills repeat the minimum they need, naming the topic it comes from.
+    def test_batch_four_skills_meet_the_curated_standard(self):
+        for skill_id, prefix, count in (("SK018", "react", 6), ("SK032", "cicd", 6), ("SK047", "etl", 6)):
+            topics = BANK[skill_id]
+            self.assertEqual(len(topics), count, skill_id)
+            self.assertEqual({t["stage"] for t in topics}, set(tutor.STAGES), skill_id)
+            for t in topics:
+                self.assertTrue(t["id"].startswith(f"{prefix}-"), t["id"])
+                for key in curriculum.ENRICHMENT_KEYS:
+                    self.assertIn(key, t, (t["id"], key))
+                self.assertEqual(len(t["recall"]), 2, t["id"])
+                self.assertIs(t["video"]["author_must_watch"], True, t["id"])
+                self.assertEqual((len(t["quiz"]), len(t["diagnostic"]), len(t["exercises"])), (3, 2, 3), t["id"])
+                for r in t["requires"]:                           # prerequisites stay inside the skill
+                    self.assertTrue(r.startswith(f"{prefix}-"), (t["id"], r))
+        for skill_id, tid, named in (("SK018", "react-b1", "js-b2"), ("SK018", "react-b1", "html-b1"),
+                                     ("SK018", "react-i1", "js-i1"), ("SK018", "react-i2", "js-b2"),
+                                     ("SK018", "react-i3", "js-i2"), ("SK032", "cicd-b1", "git-b2"),
+                                     ("SK032", "cicd-b2", "linux-a1"), ("SK032", "cicd-i3", "docker-i1"),
+                                     ("SK032", "cicd-i3", "docker-b1"), ("SK047", "etl-b1", "py-b2"),
+                                     ("SK047", "etl-b2", "py-i2"), ("SK047", "etl-i2", "sql-b1"),
+                                     ("SK047", "etl-i2", "sql-i2"), ("SK047", "etl-a2", "py-a1")):
+            self.assertIn(named, topic(skill_id, tid)["explanation"], (tid, named))   # the repeated minimum is named
+
+    # The JSX runner really catches wrong React answers (so a passing run means something)
+    def test_exercise_runner_detects_wrong_jsx_answers(self):
+        from .exercise_runner import missing_tool, verify
+        if missing_tool("jsx"):
+            self.skipTest(f"not verified: {missing_tool('jsx')} not installed")
+        good = {e["id"]: e for _, e in self.all_exercises()}
+        for bad in (dict(good["react-b1-e1"], answer=3), dict(good["react-b1-e2"], answers=["badge"]),
+                    dict(good["react-b2-e3"], fix=good["react-b2-e3"]["lines"][4].replace("shipping={300}", "shipping=\"300\"")),
+                    dict(good["react-i2-e1"], answer=1), dict(good["react-i2-e2"], answers=["filter"]),
+                    dict(good["react-a1-e2"], answers=["createContext"])):
+            self.assertNotEqual(verify(bad), [], bad["id"])
+
     # The shell runner really catches wrong Linux answers too
     def test_exercise_runner_detects_wrong_shell_answers(self):
         from .exercise_runner import missing_tool, verify
@@ -1022,7 +1064,7 @@ class DeliveryPolicy(unittest.TestCase):
     def test_every_curated_topic_has_an_author_assigned_type(self):
         topics = [t for ts in BANK.values() for t in ts]
         counts = {k: sum(t["delivery_type"] == k for t in topics) for k in delivery.DELIVERY_TYPES}
-        self.assertEqual(counts, dict(syntax=32, procedure=13, layout=3, concept=30))
+        self.assertEqual(counts, dict(syntax=41, procedure=16, layout=3, concept=36))
         self.assertEqual(topic(PF, "pf-i1")["delivery_type"], "procedure")
         self.assertEqual({t["delivery_type"] for t in BANK[GIT]}, {"procedure"})
         with self.assertRaises(curriculum.CurriculumError):
@@ -1065,7 +1107,7 @@ class DeliveryPolicy(unittest.TestCase):
                     if fit[baseline["lead"]] - fit[d["lead"]] >= 2:
                         self.fail(f"preference beat the topic: {t['id']} {prefs} {progress}")
                     checked += 1
-        self.assertEqual(checked, 78 * 2 * (2 + len(delivery.FORMATS)) * 5 * 256)
+        self.assertEqual(checked, 96 * 2 * (2 + len(delivery.FORMATS)) * 5 * 256)
 
     # The guard is what keeps the rule above true when a quiz result closes the topic gap
     def test_preference_guard(self):
