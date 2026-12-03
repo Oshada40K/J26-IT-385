@@ -1,6 +1,6 @@
 # Owner: Dewmi - Component 04.
-"""Batch 5 (TypeScript, Kubernetes): proofs for every answer that can be computed, the run / calculation /
-structure-only split, and a deliberately wrong answer for EVERY exercise that the check must catch.
+"""Batch 5 (TypeScript, Kubernetes, Spring Boot, Terraform): proofs for every answer that can be computed, the run /
+calculation / structure-only split, and a deliberately wrong answer for EVERY exercise that the check must catch.
 
 - TypeScript: every typescript exercise is RUN by exercise_runner.verify (see test_tutor): the esbuild that ships with
   the frontend's Vite (frontend/node_modules, nothing installed) REMOVES the types and node runs the program. Types are
@@ -12,6 +12,17 @@ structure-only split, and a deliberately wrong answer for EVERY exercise that th
   desired against actual Pods, the READY column, the apiVersion of each kind, rolling-update limits (maxSurge rounds up,
   maxUnavailable rounds down), label selectors, port / targetPort, the NodePort range, CPU and memory quantities,
   limits against requests, base64 Secret values and the HPA formula. These are calculations, not a cluster.
+- Spring Boot: the Spring framework is NOT run (it is not a project dependency and nothing is downloaded). The java
+  exercises that are RUN by exercise_runner.verify (JavaExerciseRunner) are PLAIN JAVA: constructor injection, Optional,
+  validation rules and exception-to-status mapping without any Spring class; spring-b2's worked example (plain Java) is
+  run here too. Spring's own behaviour is proven by calculation with models of documented rules: component scanning by
+  package, conditional auto-configuration, a bean graph (graphlib finds the cycle), request-mapping matching (404 / 405),
+  property precedence with relaxed binding, @Value placeholders with defaults, and derived query names turned into SQL
+  by a small model and run on in-memory SQLite. Skipped as "not verified" when java/javac is missing.
+- Terraform: no terraform binary, no cloud, no network, and NO HCL engine. Models of single documented rules are
+  applied to the fixed text shown: plan symbols and the summary line, references between resource addresses (graphlib
+  for the order), undeclared references, variable precedence, declared locals and module outputs, drift, addresses in
+  state against the configuration, count indexes and for_each keys, and the ~> version constraint.
 - Wrong answers: run exercises - the runner must report a problem when the wrong answer is used as the key;
   calculation exercises - the model's check must reject it; structure-only exercises - only the server's grader
   (tutor.check_exercise) rejects it, which proves the grader compares with the key, NOT that the key is right.
@@ -19,42 +30,64 @@ No test uses the internet. Drafted with an AI assistant, checked by the curricul
     .venv\\Scripts\\python -m unittest tests.component04_roadmap.test_batch5_proofs -v
 """
 import base64
+import json
 import math
 import re
+import sqlite3
 import unittest
+from graphlib import CycleError, TopologicalSorter
 
 from app.component04_roadmap import curriculum, tutor
 
-from .exercise_runner import TS_HARNESS, JSX_HARNESS, missing_tool, run_typescript, verify
-from .test_batch4_proofs import parse_yaml, trailing_comments
+from .exercise_runner import TS_HARNESS, JSX_HARNESS, missing_tool, run_java, run_typescript, verify
+from .test_batch4_proofs import job_rounds, parse_yaml, trailing_comments
 
 BANK = curriculum.load()
-BATCH5 = {"SK005": "TypeScript", "SK031": "Kubernetes"}
+BATCH5 = {"SK005": "TypeScript", "SK031": "Kubernetes", "SK022": "Spring Boot", "SK033": "Terraform"}
 TOPICS = {t["id"]: t for sid in BATCH5 for t in BANK[sid]}
 EXERCISES = {e["id"]: e for t in TOPICS.values() for e in t["exercises"]}
 QUESTIONS = {q["id"]: q for t in TOPICS.values() for q in t["quiz"] + t["diagnostic"]}
 needs_ts = unittest.skipIf(missing_tool("typescript"), f"not verified: {missing_tool('typescript')} not installed")
+needs_java = unittest.skipIf(missing_tool("java"), f"not verified: {missing_tool('java')} not installed")
 
 # How each batch-5 exercise is proven (README, "Batch 5 verification").
 RUN = {"ts-b1-e1", "ts-b1-e3", "ts-b2-e1", "ts-b2-e2", "ts-i1-e1", "ts-i1-e2", "ts-i1-e3", "ts-i2-e1", "ts-i2-e2",
-       "ts-i2-e3", "ts-i3-e1", "ts-i3-e2", "ts-i3-e3", "ts-a1-e1"}
+       "ts-i2-e3", "ts-i3-e1", "ts-i3-e2", "ts-i3-e3", "ts-a1-e1",
+       "spring-b2-e1", "spring-b2-e2", "spring-i1-e2", "spring-i2-e2", "spring-i3-e3", "spring-a1-e1", "spring-a1-e2"}
 CALCULATION = {"k8s-b1-e1", "k8s-b2-e1", "k8s-b2-e3", "k8s-i1-e1", "k8s-i1-e2", "k8s-i2-e1", "k8s-i2-e2", "k8s-i2-e3",
-               "k8s-i3-e1", "k8s-i3-e2", "k8s-i3-e3", "k8s-a1-e1"}
+               "k8s-i3-e1", "k8s-i3-e2", "k8s-i3-e3", "k8s-a1-e1",
+               "spring-b1-e1", "spring-b1-e3", "spring-b2-e3", "spring-i1-e1", "spring-i2-e1", "spring-i2-e3",
+               "spring-i3-e1", "spring-i3-e2",
+               "tf-b1-e1", "tf-b2-e1", "tf-b2-e2", "tf-b2-e3", "tf-i1-e1", "tf-i1-e2", "tf-i2-e1", "tf-i2-e3", "tf-i3-e1",
+               "tf-i3-e2", "tf-i3-e3", "tf-a1-e1"}
 STRUCTURE_ONLY = {"ts-b1-e2", "ts-b2-e3", "ts-a1-e2", "ts-a1-e3",
-                  "k8s-b1-e2", "k8s-b1-e3", "k8s-b2-e2", "k8s-i1-e3", "k8s-a1-e2", "k8s-a1-e3"}
-SPLIT = {"SK005": (14, 0, 4), "SK031": (0, 12, 6)}     # run, calculation, structure only
+                  "k8s-b1-e2", "k8s-b1-e3", "k8s-b2-e2", "k8s-i1-e3", "k8s-a1-e2", "k8s-a1-e3",
+                  "spring-b1-e2", "spring-i1-e3", "spring-a1-e3",
+                  "tf-b1-e2", "tf-b1-e3", "tf-i1-e3", "tf-i2-e2", "tf-a1-e2", "tf-a1-e3"}
+SPLIT = {"SK005": (14, 0, 4), "SK031": (0, 12, 6), "SK022": (7, 8, 3), "SK033": (0, 12, 6)}   # run, calculation, structure
 VIDEOS = {"ts-b1": "zQnBQ4tB3ZA", "ts-b2": "hKkyCvu4MQ8", "ts-i1": "rewRQA9rBvs", "ts-i2": "EcCTIExsqmI",
           "ts-i3": "YpT0rCWdCaE", "ts-a1": "tD7DM99nH30", "k8s-b1": "VnvRFRk_51k", "k8s-b2": "qmDzcu5uY1I",
-          "k8s-i1": "DsHHcA0kAAM", "k8s-i2": "T4Z7visMM4E", "k8s-i3": "xjpHggHKm78", "k8s-a1": "ADWQYCh0PJE"}
+          "k8s-i1": "DsHHcA0kAAM", "k8s-i2": "T4Z7visMM4E", "k8s-i3": "xjpHggHKm78", "k8s-a1": "ADWQYCh0PJE",
+          "spring-b1": "gJrjgg1KVL4", "spring-b2": "TBlB2_4_Sqo", "spring-i1": "6xKLH5QQQ_w", "spring-i2": "9nV70HXMg3A",
+          "spring-i3": "GVeY08vUiPE", "spring-a1": "hLlGAQ5NfTE", "tf-b1": "HmxkYNv1ksg", "tf-b2": "l5k1ai_GBDE",
+          "tf-i1": "RI0Ki5IRWKM", "tf-i2": "eQu3dHJNJa8", "tf-i3": "y5u0nixenuk", "tf-a1": "7hdyw5hoHOc"}
 # One deliberately wrong answer per exercise, in the form the student sends it (option or line index, blank text, order).
 WRONG = {"ts-b1-e1": 2, "ts-b1-e2": 1, "ts-b1-e3": "size", "ts-b2-e1": 1, "ts-b2-e3": 3, "ts-i1-e1": 1, "ts-i1-e2": "==",
          "ts-i1-e3": 4, "ts-i2-e1": 1, "ts-i2-e2": "name", "ts-i3-e1": 1, "ts-i3-e2": 5, "ts-i3-e3": "async",
          "ts-a1-e1": 1, "ts-a1-e2": 2,
          "k8s-b1-e1": 1, "k8s-b1-e3": 0, "k8s-b2-e1": 5, "k8s-b2-e2": "create", "k8s-b2-e3": 1, "k8s-i1-e1": 3, "k8s-i1-e2": 4,
          "k8s-i2-e1": 1, "k8s-i2-e2": "80", "k8s-i2-e3": 9, "k8s-i3-e1": 1, "k8s-i3-e2": 1, "k8s-i3-e3": 3,
-         "k8s-a1-e1": 1, "k8s-a1-e2": 0}
+         "k8s-a1-e1": 1, "k8s-a1-e2": 0,
+         "spring-b1-e1": 2, "spring-b1-e2": 0, "spring-b1-e3": 1, "spring-b2-e1": 1, "spring-b2-e2": "notifier",
+         "spring-b2-e3": 1, "spring-i1-e1": 1, "spring-i1-e2": 11, "spring-i2-e1": 1, "spring-i2-e2": "get",
+         "spring-i2-e3": 5, "spring-i3-e1": 1, "spring-i3-e2": "GreaterThan", "spring-i3-e3": 1, "spring-a1-e1": 1,
+         "spring-a1-e2": 4, "spring-a1-e3": 1,
+         "tf-b1-e1": 1, "tf-b1-e3": 0, "tf-b2-e1": 1, "tf-b2-e2": "aws_s3_bucket", "tf-b2-e3": 0, "tf-i1-e1": 1,
+         "tf-i1-e2": "name", "tf-i1-e3": 1, "tf-i2-e1": 1, "tf-i2-e3": 1, "tf-i3-e1": 1, "tf-i3-e2": "1", "tf-i3-e3": 2,
+         "tf-a1-e1": 2, "tf-a1-e3": 0}
 SWAPPED = {"ts-b2-e2": (1, 2), "ts-i2-e3": (1, 2), "ts-a1-e3": (0, 1), "k8s-b1-e2": (1, 2), "k8s-i1-e3": (3, 4),
-           "k8s-a1-e3": (2, 3)}                         # order_steps: these two lines swapped is the wrong answer
+           "k8s-a1-e3": (2, 3), "spring-i1-e3": (2, 3), "tf-b1-e2": (1, 2), "tf-i2-e2": (0, 1),
+           "tf-a1-e2": (2, 3)}                          # order_steps: these two lines swapped is the wrong answer
 
 
 def wrong_answer(ex):
@@ -94,7 +127,7 @@ def marked_question(qid):
 
 class Batch5Split(unittest.TestCase):
     def test_every_exercise_has_one_proof_method_and_the_split_matches(self):
-        self.assertEqual(len(EXERCISES), 36)
+        self.assertEqual(len(EXERCISES), 72)
         self.assertEqual(RUN | CALCULATION | STRUCTURE_ONLY, set(EXERCISES))
         self.assertFalse(RUN & CALCULATION or RUN & STRUCTURE_ONLY or CALCULATION & STRUCTURE_ONLY)
         self.assertEqual({e for e in EXERCISES if EXERCISES[e]["language"] in curriculum.RUNNABLE_LANGUAGES}, RUN)
@@ -120,6 +153,17 @@ class Batch5Split(unittest.TestCase):
                 self.assertNotIn("setup", e, e["id"])                   # the whole program is the student's code
         self.assertIn("loader: 'ts'", TS_HARNESS)
         self.assertNotEqual(TS_HARNESS, JSX_HARNESS)
+
+    def test_spring_boot_runs_plain_java_only(self):
+        """The run Spring Boot exercises never use Spring: no Spring import or annotation is compiled."""
+        for e in EXERCISES.values():
+            if e["language"] == "java":
+                text = "\n".join([e.get("setup", ""), e.get("code", ""), "\n".join(e.get("lines", [])), e.get("fix", "")])
+                self.assertNotIn("springframework", text, e["id"])
+                self.assertFalse(re.search(r"@(RestController|Service|Component|Repository|Autowired|Value|Valid)\b",
+                                           text), e["id"])
+                self.assertNotIn("System.out", e.get("setup", ""), e["id"])       # setups hold classes, not the output
+        self.assertNotIn("springframework", TOPICS["spring-b2"]["example"]["code"])   # the one example that is run
 
 
 # ---------------------------------------------------------------------------------------------- TypeScript (run)
@@ -320,7 +364,7 @@ CHECKS = {"k8s-b1-e1": option_check(check_b1_e1), "k8s-b2-e1": check_b2_e1,
 
 class KubernetesProofs(unittest.TestCase):
     def test_every_calculation_exercise_is_proven_by_its_model(self):
-        for eid in CALCULATION:
+        for eid in sorted(e for e in CALCULATION if e.startswith("k8s-")):
             with self.subTest(exercise=eid):
                 self.assertTrue(CHECKS[eid](EXERCISES[eid], key(EXERCISES[eid])))
 
@@ -390,6 +434,463 @@ class KubernetesProofs(unittest.TestCase):
         self.assertEqual(spec["scaleTargetRef"]["kind"], "Deployment")
 
 
+# ---------------------------------------------------------------------------------------------- Spring Boot
+def join_names(names):
+    names = list(names)
+    return names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
+
+
+def scanned(base, cls):
+    """Component scanning (documented): the application class's package and its sub-packages, nothing else."""
+    package = cls.rsplit(".", 1)[0]
+    return package == base or package.startswith(base + ".")
+
+
+def check_spring_b1_e1(ex):
+    head, classes = ex["code"].split("\n\n")
+    base = re.search(r"on ([\w.]+)\.\w+$", head).group(1)
+    return join_names(c.rsplit(".", 1)[1] for c in classes.splitlines() if scanned(base, c))
+
+
+def auto_configured(ex):
+    """Conditional auto-configuration (documented): it applies when its library is on the classpath AND you have not
+    defined a bean of that type yourself."""
+    head, table = ex["code"].split("\n\n")
+    classpath = {x.strip() for x in re.search(r"classpath: (.*)", head).group(1).split(",")}
+    yours = {x.strip() for x in re.search(r"your beans: (.*)", head).group(1).split(",")}
+    rows = [re.split(r"\s{2,}", line.strip()) for line in table.splitlines()[1:]]
+    return [name for name, needs, bean in rows if needs in classpath and bean not in yours]
+
+
+def bean_cycle(ex):
+    """Constructor injection as a graph: a cycle means no bean of it can be created first (graphlib finds it)."""
+    graph = {}
+    for line in ex["code"].splitlines():
+        bean, params = re.fullmatch(r"(\w+)\((.*)\)", line).groups()
+        graph[bean] = [p.split()[0] for p in params.split(",") if p.strip()]
+    try:
+        TopologicalSorter(graph).prepare()
+        return None
+    except CycleError as exc:
+        return set(exc.args[1])
+
+
+def check_spring_b2_e3(ex, answer):
+    cycle, option = bean_cycle(ex), ex["options"][answer]
+    if cycle is None:
+        return option.startswith("All")
+    return "cycle" in option and set(re.findall(r"\b[A-Z]\w*Service\b", option)) == cycle
+
+
+def route(base, mappings, method, path):
+    """Request mapping (documented): a path template segment {x} matches one segment; a matching path with another
+    method gives 405, no matching path gives 404."""
+    segments = path.strip("/").split("/")
+    found = []
+    for verb, sub, handler in mappings:
+        template = (base + sub).strip("/").split("/")
+        if len(template) == len(segments) and all(t == s or (t.startswith("{") and t.endswith("}"))
+                                                  for t, s in zip(template, segments)):
+            values = [s for t, s in zip(template, segments) if t.startswith("{")]
+            found.append((verb, handler, values))
+    for verb, handler, values in found:
+        if verb == method:
+            return handler + (f" with id = {values[0]}" if values else "")
+    return "405 Method Not Allowed" if found else "404 Not Found"
+
+
+def mappings_of(text):
+    base = re.search(r"@RequestMapping\(\"([^\"]*)\"\)", text).group(1)
+    found = re.findall(r"@(Get|Post|Put|Delete)Mapping(?:\(\"([^\"]*)\"\))?\s+->\s+(\S+)", text)
+    return base, [(verb.upper(), sub, handler) for verb, sub, handler in found]
+
+
+def check_spring_i1_e1(ex):
+    base, mappings = mappings_of(ex["code"])
+    method, path = re.search(r"request: (\w+) (\S+)", ex["code"]).groups()
+    return route(base, mappings, method, path)
+
+
+def env_name(key):
+    """Relaxed binding (documented): upper case, dots become underscores, dashes are removed."""
+    return key.upper().replace(".", "_").replace("-", "")
+
+
+def effective(key, base, profile, environment, command_line, default=None):
+    """Property precedence (documented, the everyday part), lowest to highest: @Value default, application.properties,
+    the active profile's file, environment variables, command-line arguments."""
+    value = default
+    for source in (base, profile, {k: v for k, v in environment.items()}, command_line):
+        for k, v in source.items():
+            if k == key or (source is not base and source is not profile and k == env_name(key)):
+                value = v
+    return value
+
+
+def check_spring_i2_e1(ex):
+    rows = dict(re.split(r":\s+", line, maxsplit=1) for line in ex["code"].splitlines())
+    pair = lambda text: dict([text.split("=", 1)]) if "=" in text else {}
+    profile = rows["active profile"]
+    return effective("server.port", pair(rows["application.properties"]), pair(rows[f"application-{profile}.properties"]),
+                     pair(rows["environment"]), pair(rows["command line"]))
+
+
+PLACEHOLDER = re.compile(r"\$\{([^}:]+)(?::([^}]*))?\}")
+
+
+def unresolved(lines):
+    """@Value placeholders (documented): ${key} needs the key; ${key:default} falls back to the default."""
+    start, end = lines.index("# application.properties"), next(i for i, x in enumerate(lines) if x.endswith(".java"))
+    props = dict(x.split("=", 1) for x in lines[start + 1:end])
+    return [i for i, x in enumerate(lines) for key, default in PLACEHOLDER.findall(x)
+            if key not in props and not PLACEHOLDER.search(x).group(0).count(":")]
+
+
+def check_spring_i2_e3(ex, answer):
+    fixed = list(ex["lines"])
+    fixed[ex["answer"]] = ex["fix"]
+    return answer in unresolved(ex["lines"]) and unresolved(fixed) == []
+
+
+DERIVED_OPS = {"LessThan": "<", "GreaterThan": ">", "": "="}
+
+
+def derived_sql(method):
+    """Spring Data's documented naming rules, the part the lessons use: findBy, criteria joined by And, the keywords
+    LessThan / GreaterThan (else equality) and OrderBy<Property>Asc|Desc. Raises ValueError for anything else."""
+    found = re.fullmatch(r"findBy(\w+?)(?:OrderBy([A-Z]\w*?)(Asc|Desc))?", method)
+    if not found:
+        raise ValueError(method)
+    criteria, order, direction = found.groups()
+    where = []
+    for part in criteria.split("And"):
+        prop, op = re.fullmatch(r"([A-Z][a-z]+)(LessThan|GreaterThan|)", part).groups()
+        where.append(f"{prop.lower()} {DERIVED_OPS[op]} ?")
+    sql = "SELECT * FROM product WHERE " + " AND ".join(where)
+    return sql + (f" ORDER BY {order.lower()} {direction.upper()}" if order else "")
+
+
+def product_db(table):
+    db = sqlite3.connect(":memory:")
+    db.execute("CREATE TABLE product (id INTEGER, name TEXT, category TEXT, price INTEGER)")
+    for line in table.splitlines()[1:]:
+        pid, name, category, price = line.split()
+        db.execute("INSERT INTO product VALUES (?, ?, ?, ?)", (int(pid), name, category, int(price)))
+    return db
+
+
+def run_derived(table, method, args):
+    db = product_db(table)
+    try:
+        return [row[1] for row in db.execute(derived_sql(method), args).fetchall()]
+    finally:
+        db.close()
+
+
+def i3_table():
+    return EXERCISES["spring-i3-e1"]["code"].split("\n\n")[0].split("\n", 1)[1]
+
+
+def check_spring_i3_e1(ex):
+    call = ex["code"].split("\n\n")[1]
+    method, raw = re.search(r"\.(\w+)\((.*)\)", call).groups()
+    args = [json.loads(a.strip()) for a in raw.split(",")]
+    return ", ".join(run_derived(i3_table(), method, args))
+
+
+def check_spring_i3_e2(ex, answer):
+    method = re.search(r"(findBy\w*____\w*)\(", ex["code"]).group(1).replace("____", answer)
+    try:
+        got = run_derived(i3_table(), method, [1000])
+    except (ValueError, AttributeError):
+        return False
+    db = product_db(i3_table())
+    try:
+        wanted = [row[0] for row in db.execute("SELECT name FROM product WHERE price < 1000").fetchall()]
+    finally:
+        db.close()
+    return got == wanted
+
+
+# ---------------------------------------------------------------------------------------------- Terraform
+def plan_summary(text):
+    """Plan symbols (documented): + create, ~ update in place, - destroy, -/+ and +/- replace (one add and one destroy)."""
+    add = change = destroy = 0
+    for line in text.splitlines():
+        symbol = line.split()[0] if line.strip() else ""
+        add += symbol in ("+", "-/+", "+/-")
+        change += symbol == "~"
+        destroy += symbol in ("-", "-/+", "+/-")
+    return f"Plan: {add} to add, {change} to change, {destroy} to destroy."
+
+
+RESOURCE = re.compile(r"resource \"(\w+)\" \"(\w+)\" \{(.*?)\n\}", re.S)
+REFERENCE = re.compile(r"\b(aws_\w+\.\w+)\.\w+")
+
+
+def resources(text):
+    """{address: [addresses it refers to]} for the resource blocks in the fixed text (references only; nothing else of
+    HCL is read or evaluated)."""
+    return {f"{t}.{n}": sorted(set(REFERENCE.findall(body))) for t, n, body in RESOURCE.findall(text)}
+
+
+def check_tf_b2_e1(ex, answer):
+    rounds = job_rounds(resources(ex["code"]))
+    groups = ex["options"][answer].split(", then ")
+    if not groups[0].endswith(" first (together)"):
+        return False
+    parsed = [set(groups[0].replace(" first (together)", "").split(" and "))] + [{g} for g in groups[1:]]
+    return parsed == [set(r) for r in rounds]
+
+
+def check_tf_b2_e2(ex, answer):
+    blocks = resources(ex["code"].replace("____", answer))
+    own = "aws_s3_bucket_versioning.reports"
+    return answer in blocks and answer != own and blocks[own] == [answer]
+
+
+def undeclared(lines):
+    declared = set(resources("\n".join(lines)))
+    return [i for i, line in enumerate(lines) for ref in REFERENCE.findall(line) if ref not in declared]
+
+
+def check_fix_repairs(ex, answer, problems):
+    fixed = list(ex["lines"])
+    fixed[ex["answer"]] = ex["fix"]
+    return answer in problems(ex["lines"]) and problems(fixed) == []
+
+
+def variable_value(default, env=None, tfvars=None, auto_tfvars=None, command_line=None):
+    """Variable precedence (documented), lowest to highest: default, TF_VAR_ environment variable, terraform.tfvars,
+    *.auto.tfvars, -var-file / -var on the command line."""
+    value = default
+    for source in (env, tfvars, auto_tfvars, command_line):
+        if source is not None:
+            value = source
+    return value
+
+
+def check_tf_i1_e1(ex):
+    code = ex["code"]
+    default = re.search(r"default = \"([^\"]+)\"", code).group(1)
+    env = re.search(r"TF_VAR_\w+=(\S+)", code)
+    tfvars = re.search(r"terraform\.tfvars: \w+ = \"([^\"]+)\"", code)
+    cli = re.search(r"-var=\"\w+=([^\"]+)\"", code)
+    return variable_value(default, env and env.group(1), tfvars and tfvars.group(1), None, cli and cli.group(1))
+
+
+def declared_locals(text):
+    block = re.search(r"locals \{(.*?)\n\}", text, re.S).group(1)
+    return set(re.findall(r"^\s+(\w+)\s*=", block, re.M))
+
+
+def drift_plan(code_value, real_value, attribute):
+    """Plan makes reality match the code: a different real value is updated back in place (for this attribute)."""
+    return "No changes" if code_value == real_value else f"~ update in-place: {attribute} {real_value} -> {code_value}"
+
+
+def check_tf_i2_e1(ex):
+    code = re.search(r"instance_type = \"([^\"]+)\"\n\}", ex["code"]).group(1)
+    real = re.search(r"real:\s+instance_type = \"([^\"]+)\"", ex["code"]).group(1)
+    return drift_plan(code, real, "instance_type")
+
+
+def state_plan(state, config):
+    """In the configuration but not in the state: create; in the state but not in the configuration: destroy."""
+    add, destroy = len(set(config) - set(state)), len(set(state) - set(config))
+    return "No changes." if not add and not destroy else f"Plan: {add} to add, 0 to change, {destroy} to destroy."
+
+
+def check_tf_i2_e3(ex):
+    state_part, config_part = ex["code"].split("\n\n")
+    return state_plan(state_part.splitlines()[1:], [line.split()[0] for line in config_part.splitlines()[1:]])
+
+
+def count_plan(old, new, address="aws_instance.app"):
+    """count addresses are positions: a different name at a position changes it; a missing position is destroyed."""
+    parts = [f"{address}[{i}] changes {old[i]} -> {new[i]}" for i in range(len(new)) if old[i] != new[i]]
+    parts += [f"{address}[{i}] is destroyed" for i in range(len(new), len(old))]
+    return " and ".join(parts) or "Nothing changes"
+
+
+def check_tf_i3_e1(ex):
+    old, new = (json.loads(x) for x in re.search(r"was (\[.*?\]) and is now (\[.*?\])", ex["code"]).groups())
+    return count_plan(old, new)
+
+
+def check_tf_i3_e2(ex, answer):
+    keys = json.loads(re.search(r"toset\((\[.*?\])\)", ex["code"]).group(1))
+    quoted = len(answer) >= 2 and answer[0] == answer[-1] and answer[0] in "\"'"
+    return quoted and answer[1:-1] == "worker" and answer[1:-1] in keys
+
+
+def unknown_module_outputs(lines):
+    outputs = {m for line in lines for m in re.findall(r"^output \"(\w+)\"", line)}
+    return [i for i, line in enumerate(lines) for _, out in re.findall(r"module\.(\w+)\.(\w+)", line)
+            if out not in outputs]
+
+
+def version_tuple(text):
+    return tuple(int(x) for x in text.split("."))
+
+
+def pessimistic(constraint, version):
+    """~> (documented): at least the given version; only the right-most given part may grow, so ~> 5.31 is
+    >= 5.31, < 6.0 and ~> 5.31.0 is >= 5.31.0, < 5.32.0."""
+    low = version_tuple(constraint)
+    high = low[:-2] + (low[-2] + 1,)
+    v = version_tuple(version)
+    return low <= v[:len(low)] + (0,) * (len(low) - len(v)) and v[:len(high)] < high
+
+
+def check_tf_a1_e1(ex):
+    constraint = re.search(r"version = \"~> ([\d.]+)\"", ex["code"]).group(1)
+    available = [v.strip() for v in re.search(r"available: (.*)", ex["code"]).group(1).split(",")]
+    allowed = [v for v in available if pessimistic(constraint, v)]
+    return f"Only {allowed[0]}" if len(allowed) == 1 else "All four" if len(allowed) == 4 else join_names(allowed)
+
+
+CHECKS.update({
+    "spring-b1-e1": option_check(check_spring_b1_e1),
+    "spring-b1-e3": option_check(lambda ex: join_names(auto_configured(ex))),
+    "spring-b2-e3": check_spring_b2_e3, "spring-i1-e1": option_check(check_spring_i1_e1),
+    "spring-i2-e1": option_check(check_spring_i2_e1), "spring-i2-e3": check_spring_i2_e3,
+    "spring-i3-e1": option_check(check_spring_i3_e1), "spring-i3-e2": check_spring_i3_e2,
+    "tf-b1-e1": option_check(lambda ex: plan_summary(ex["code"])), "tf-b2-e1": check_tf_b2_e1,
+    "tf-b2-e2": check_tf_b2_e2, "tf-b2-e3": lambda ex, answer: check_fix_repairs(ex, answer, undeclared),
+    "tf-i1-e1": option_check(check_tf_i1_e1),
+    "tf-i1-e2": lambda ex, answer: answer in declared_locals(ex["code"]),
+    "tf-i2-e1": option_check(check_tf_i2_e1), "tf-i2-e3": option_check(check_tf_i2_e3),
+    "tf-i3-e1": option_check(check_tf_i3_e1), "tf-i3-e2": check_tf_i3_e2,
+    "tf-i3-e3": lambda ex, answer: check_fix_repairs(ex, answer, unknown_module_outputs),
+    "tf-a1-e1": option_check(check_tf_a1_e1),
+})
+
+
+class SpringBootProofs(unittest.TestCase):
+    """Spring itself is never run: these are models of its documented rules (calculation)."""
+
+    def test_every_calculation_exercise_is_proven_by_its_model(self):
+        for eid in sorted(e for e in CALCULATION if e.startswith(("spring-", "tf-"))):
+            with self.subTest(exercise=eid):
+                self.assertTrue(CHECKS[eid](EXERCISES[eid], key(EXERCISES[eid])))
+
+    @needs_java
+    def test_the_plain_java_worked_example_prints_what_its_comment_says(self):
+        code, shown = trailing_comments(TOPICS["spring-b2"]["example"]["code"], "// ")
+        self.assertEqual(run_java([code])[0].splitlines(), shown)
+        self.assertEqual(shown, ["1200"])
+
+    def test_scanning_auto_configuration_and_beans(self):
+        self.assertEqual([o for o in QUESTIONS["spring-b1-q1"]["options"] if scanned("com.shop", o)],
+                         [marked_question("spring-b1-q1")])
+        self.assertFalse(scanned("com.shop", "com.shopping.Cart"))
+        cycle = {"A": ["B"], "B": ["C"], "C": ["A"]}
+        with self.assertRaises(CycleError):                                          # spring-b2-q2
+            TopologicalSorter(cycle).prepare()
+        self.assertTrue(marked_question("spring-b2-q2").startswith("Startup fails"))
+        no_cycle = dict(EXERCISES["spring-b2-e3"], code="OrderService(PaymentService payments)\nPaymentService()")
+        self.assertIsNone(bean_cycle(no_cycle))
+
+    def test_routes_of_the_worked_example(self):
+        code = TOPICS["spring-i1"]["example"]["code"]
+        base = re.search(r"@RequestMapping\(\"([^\"]*)\"\)", code).group(1)
+        mappings = [(v.upper(), sub, "handler") for v, sub in re.findall(r"@(Get|Post|Put|Delete)Mapping(?:\(\"([^\"]*)\"\))?",
+                                                                          code)]
+        self.assertEqual(route(base, mappings, "PUT", "/api/orders/7"), "405 Method Not Allowed")    # spring-i1-q2
+        self.assertTrue(marked_question("spring-i1-q2").startswith("405"))
+        self.assertIn("-> 405", next(line for line in code.splitlines() if "PUT" in line))
+        self.assertEqual(route(base, mappings, "POST", "/api/orders"), "handler")
+        self.assertEqual(route(base, mappings, "GET", "/api/products/7"), "404 Not Found")
+        base, ex_mappings = mappings_of(EXERCISES["spring-i1-e1"]["code"])
+        self.assertEqual(route(base, ex_mappings, "DELETE", "/api/orders/42"), "delete(id) with id = 42")
+
+    def test_properties_of_the_worked_example(self):
+        code = TOPICS["spring-i2"]["example"]["code"]
+        sections, current = {}, None
+        for line in code.split("\n\n")[0].splitlines():
+            if line.startswith("// "):
+                current = line[3:].split(" (")[0]
+                sections[current] = {}
+            else:
+                k, v = line.split("=", 1)
+                sections[current][k] = v
+        values = {key: effective(key, sections["application.properties"], sections["application-prod.properties"],
+                                 sections["environment"], {}, default)
+                  for key, default in (("server.port", None), ("shop.currency", "USD"), ("shop.delivery-fee", "350"))}
+        self.assertEqual(code.splitlines()[-1], f"// server.port = {values['server.port']}, currency = "
+                                                f"{values['shop.currency']}, deliveryFee = {values['shop.delivery-fee']}")
+        self.assertEqual(marked_question("spring-i2-q1"), values["server.port"])
+        self.assertEqual(env_name("server.port"), marked_question("spring-i2-q3"))
+        self.assertEqual(env_name("shop.delivery-fee"), "SHOP_DELIVERYFEE")
+        self.assertEqual(effective("server.port", {"server.port": "8080"}, {}, {"SERVER_PORT": "9090"},
+                                   {"server.port": "7000"}), "7000")                  # command line beats everything
+
+    def test_derived_queries(self):
+        code = TOPICS["spring-i3"]["example"]["code"]
+        method = re.search(r"List<Product> (\w+)\(", code).group(1)
+        self.assertEqual("// " + derived_sql(method), code.splitlines()[-1])
+        self.assertEqual(derived_sql("findByPriceLessThan"), "SELECT * FROM product WHERE price < ?")   # spring-i3-q1
+        self.assertTrue(marked_question("spring-i3-q1").startswith("Rows whose price is below"))
+        with self.assertRaises(ValueError):
+            derived_sql("searchByPrice")
+
+
+class TerraformProofs(unittest.TestCase):
+    """Terraform is never run and no HCL is evaluated: models of single documented rules on the fixed text."""
+
+    def test_plans(self):
+        plan, summary = TOPICS["tf-b1"]["example"]["code"].split("\n\n")
+        self.assertEqual(plan_summary(plan), summary)
+        self.assertEqual(plan_summary("-/+ resource \"aws_db_instance\" \"main\" {"), marked_question("tf-b1-q2"))
+        code = TOPICS["tf-a1"]["example"]["code"].split("\n\n")[1]
+        replace, summary = code.splitlines()[:2]
+        self.assertTrue(replace.startswith("+/-"))                                   # create_before_destroy's symbol
+        self.assertEqual(plan_summary(replace), summary)
+
+    def test_references_and_order(self):
+        code, order = TOPICS["tf-b2"]["example"]["code"].rsplit("\n\n", 1)
+        rounds = job_rounds(resources(code))
+        self.assertEqual(order, "Creation order: " + ", then ".join(r[0] for r in rounds))
+        self.assertEqual(rounds[0], [marked_question("tf-b2-q2")])
+        independent = job_rounds(resources("resource \"aws_s3_bucket\" \"a\" {\n}\nresource \"aws_s3_bucket\" \"b\" {\n}"))
+        self.assertEqual(len(independent), 1)                                        # tf-b2-q3: at the same time
+        self.assertTrue(marked_question("tf-b2-q3").startswith("At the same time"))
+
+    def test_variables_and_locals(self):
+        code = TOPICS["tf-i1"]["example"]["code"]
+        sources = dict(line.split(": ", 1) for line in code.split("\n\n")[-1].splitlines()[:3])
+        value = variable_value(sources["default"], sources["TF_VAR_env"], sources["terraform.tfvars"])
+        self.assertEqual(value, marked_question("tf-i1-q1"))
+        self.assertEqual(variable_value(sources["default"], sources["TF_VAR_env"], sources["terraform.tfvars"],
+                                        command_line="qa"), marked_question("tf-i1-q2"))
+        self.assertIn(f"var.env = {value}, output bucket_name = nova-{value}-logs", code)
+        self.assertEqual(declared_locals(code), {"name_prefix"})
+        self.assertEqual(variable_value("t3.micro", "t3.small", "t3.medium", "t3.xlarge"), "t3.xlarge")   # auto.tfvars
+
+    def test_state(self):
+        code = TOPICS["tf-i2"]["example"]["code"].split("\n\n")[1]
+        attribute, code_value, real_value = re.search(r"(\w+)\s+code: (\S+)\s+state: \S+\s+real: (\S+)", code).groups()
+        self.assertIn(drift_plan(code_value, real_value, attribute).replace("in-place:", "in-place,"), code)
+        self.assertTrue(marked_question("tf-i2-q1").startswith(f"Change it back to {code_value}"))
+        self.assertEqual(state_plan(["aws_instance.web"], ["aws_instance.web"]), "No changes.")   # with a moved block
+
+    def test_count_for_each_and_versions(self):
+        code = TOPICS["tf-i3"]["example"]["code"]
+        old = json.loads(re.search(r"default = (\[.*?\])", code).group(1))
+        new = [n for n in old if n != "worker"]
+        self.assertIn("remove worker with count: " + count_plan(old, new, "app").replace(" and ", ", "), code)
+        self.assertIn("remove worker with for_each: app[\"worker\"] is destroyed", code)
+        self.assertEqual(len(set(old) - set(new)), int(marked_question("tf-i3-q2")))   # for_each: only the worker
+        self.assertEqual(f"aws_instance.app[{3 - 1}]", marked_question("tf-i3-q1"))
+        example = TOPICS["tf-a1"]["example"]["code"]
+        allowed, refused = re.search(r"allows: (.*); not: (.*)", example).groups()
+        self.assertTrue(all(pessimistic("5.31", v.strip()) for v in allowed.split(",")))
+        self.assertFalse(any(pessimistic("5.31", v.strip()) for v in refused.split(",")))
+        self.assertFalse(pessimistic("5.31", marked_question("tf-a1-q1")))
+        self.assertTrue(pessimistic("5.31.0", "5.31.9") and not pessimistic("5.31.0", "5.32.0"))
+
+
 # ---------------------------------------------------------------------------------------------- wrong answers
 class WrongAnswersAreCaught(unittest.TestCase):
     """Every batch-5 exercise has a reference answer that passes and a deliberately wrong answer that is caught."""
@@ -405,11 +906,12 @@ class WrongAnswersAreCaught(unittest.TestCase):
             with self.subTest(exercise=eid):
                 self.assertFalse(CHECKS[eid](EXERCISES[eid], wrong_answer(EXERCISES[eid])))
 
-    @needs_ts
     def test_the_runner_rejects_the_wrong_answers_of_run_exercises(self):
         for eid in sorted(RUN):
             with self.subTest(exercise=eid):
                 ex = EXERCISES[eid]
+                if missing_tool(ex["language"]):
+                    self.skipTest(f"not verified: {missing_tool(ex['language'])} not installed")
                 self.assertEqual(verify(ex), [])                                 # the reference answer passes
                 self.assertNotEqual(verify(as_key(ex, wrong_answer(ex))), [])   # the wrong one is caught
 
