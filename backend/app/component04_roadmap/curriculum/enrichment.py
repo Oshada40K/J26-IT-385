@@ -1121,6 +1121,152 @@ ENRICHMENT = {
                    channel="Dagster", checked_on="2026-12-03", author_must_watch=True,
                    why="A talk on making data quality checks part of the pipeline; it comes from a tool vendor but "
                        "argues for the practice.")),
+    # ------------------------------------------------------------------ TypeScript (SK005), lesson batch 5
+    "ts-b1": dict(
+        from_zero="TypeScript is a spell-checker for code: it underlines mistakes while you write, and the letter you post "
+                  "(the JavaScript that runs) has no red lines in it at all.",
+        memory_trick="Colon for a type; infer the rest; types vanish at run time.",
+        career_hack="Asked why teams use TypeScript, say it finds wrong types before the code runs and makes large "
+                    "refactors safe, and add that the types are removed when the code is compiled.",
+        recall=[dict(q="What happens to types when TypeScript is compiled?", a="They are checked and then removed; plain "
+                     "JavaScript runs."),
+                dict(q="Which parts should you always annotate?", a="Function parameters (and, by habit, return values).")],
+        video=dict(youtube_id="zQnBQ4tB3ZA", title="TypeScript in 100 Seconds",
+                   channel="Fireship", checked_on="2026-12-03", author_must_watch=True,
+                   why="A very short overview of what TypeScript adds to JavaScript and how it is compiled.")),
+    "ts-b2": dict(
+        from_zero="An interface is the shape cut into a child's shape-sorter box: any block with the right shape goes "
+                  "through, whatever colour or name it has.",
+        memory_trick="Shape, not name. ? may be missing. readonly is for the compiler.",
+        career_hack="In code reviews, check that optional properties are handled with ?? or a check before use; it is "
+                    "one of the most common sources of undefined errors.",
+        recall=[dict(q="What does discount?: number mean?", a="The property is optional: it may be missing (undefined)."),
+                dict(q="Does readonly stop a change while the program runs?", a="No; it is checked by the compiler only.")],
+        video=dict(youtube_id="hKkyCvu4MQ8", title="TypeScript Fundamentals - #7 Type Aliases and Interfaces",
+                   channel="Joy of Code", checked_on="2026-12-03", author_must_watch=True,
+                   why="Explains type aliases and interfaces for describing objects.")),
+    "ts-i1": dict(
+        from_zero="A union is a parcel that could hold a book or a lamp. Before you use it, you look at the label (the kind "
+                  "property) and only then treat it as a book or as a lamp.",
+        memory_trick="Or-types need a check: typeof, in, or kind.",
+        career_hack="Interviewers like discriminated unions: model a loading / success / error state with a kind field "
+                    "and show how a switch handles every case.",
+        recall=[dict(q="Which check narrows string | number to number?", a="typeof value === \"number\"."),
+                dict(q="What makes a union discriminated?", a="Every member has the same property with a different literal "
+                     "value, such as kind.")],
+        video=dict(youtube_id="rewRQA9rBvs",
+                   title="TypeScript Fundamentals - #13 Type Narrowing Using Type Guards and Type Predicates",
+                   channel="Joy of Code", checked_on="2026-12-03", author_must_watch=True,
+                   why="Shows narrowing unions with typeof, in and custom type guards.")),
+    "ts-i2": dict(
+        from_zero="A generic is a labelled container from a shop: a 'box of T'. Put apples in and you get a box of apples "
+                  "back, not just 'a box of something'.",
+        memory_trick="T goes in, T comes out. extends says what T must have.",
+        career_hack="When asked about generics, show a function that keeps the item type (firstOr<T>) and one with a "
+                    "constraint (T extends { id: number }); that covers most real uses.",
+        recall=[dict(q="What does T extends { id: number } mean?", a="T can be any type that has a numeric id."),
+                dict(q="How many functions does a generic function become in JavaScript?", a="One; types are removed.")],
+        video=dict(youtube_id="EcCTIExsqmI", title="Learn TypeScript Generics In 13 Minutes",
+                   channel="Web Dev Simplified", checked_on="2026-12-03", author_must_watch=True,
+                   why="Explains generic functions, generic types and constraints.")),
+    "ts-i3": dict(
+        from_zero="Data from outside is a sealed parcel from a stranger: unknown says 'do not open it as if you knew what is "
+                  "inside'. The type guard is the security check that opens it and confirms what it is.",
+        memory_trick="Outside data is unknown; check it, then trust it. Await the promise.",
+        career_hack="Mention that you never type JSON.parse's result directly as an interface; you validate it first. "
+                    "It shows you know where TypeScript's protection ends.",
+        recall=[dict(q="Why is unknown safer than any?", a="It must be checked before use; any allows anything."),
+                dict(q="What does value is Product in a function's return type mean?", a="It is a type guard: when it "
+                     "returns true, the value is treated as a Product.")],
+        video=dict(youtube_id="YpT0rCWdCaE", title="Any, unknown, never, and void in TypeScript",
+                   channel="TypeScript with Benny Code", checked_on="2026-12-03", author_must_watch=True,
+                   why="Compares any and unknown and explains why unknown must be checked before use.")),
+    "ts-a1": dict(
+        from_zero="tsconfig.json is the settings page of a strict teacher: with strict on, the teacher marks every small "
+                  "mistake. Utility types are photocopies of a form with some boxes made optional or removed.",
+        memory_trick="strict on; check with --noEmit; Partial, Pick, Omit, Record, keyof.",
+        career_hack="Say that your projects run tsc --noEmit in CI with strict on, because build tools such as Vite only "
+                    "remove types and do not check them.",
+        recall=[dict(q="Which two checks does strict turn on that catch the most bugs?", a="noImplicitAny and "
+                     "strictNullChecks."),
+                dict(q="Does Pick remove properties from an object at run time?", a="No; it only describes a type.")],
+        video=dict(youtube_id="tD7DM99nH30", title="No BS TS #9 - Typescript Utility Types",
+                   channel="Jack Herrington", checked_on="2026-12-03", author_must_watch=True,
+                   why="Covers the utility types Partial, Required, Pick, Record and Omit.")),
+    # ------------------------------------------------------------------ Kubernetes (SK031), lesson batch 5
+    "k8s-b1": dict(
+        from_zero="Kubernetes is a restaurant manager with a seating plan: the plan says three waiters on the floor, and "
+                  "whenever one goes home sick, the manager calls in another until there are three again.",
+        memory_trick="Declare, compare, fix. Pods run on nodes; the control plane decides.",
+        career_hack="Asked what Kubernetes does, explain desired state and reconciliation with one example of a node "
+                    "failing; it shows you understand the idea, not just the commands.",
+        recall=[dict(q="What does a controller do?", a="Compares the desired and actual state and fixes the difference."),
+                dict(q="Which component starts containers on a node?", a="The kubelet.")],
+        video=dict(youtube_id="VnvRFRk_51k", title="What is Kubernetes | Kubernetes explained in 15 mins",
+                   channel="TechWorld with Nana", checked_on="2026-12-03", author_must_watch=True,
+                   why="Explains what Kubernetes is for and the parts of its architecture.")),
+    "k8s-b2": dict(
+        from_zero="A manifest is an order form: what you want (kind), its name tag (metadata) and the details (spec). "
+                  "kubectl apply hands the form in; get and describe ask how the order is going.",
+        memory_trick="A-K-M-S: apiVersion, kind, metadata, spec. Get, describe, logs.",
+        career_hack="Say that you keep manifests in Git and change the cluster only with kubectl apply, so every change is "
+                    "reviewed and can be repeated.",
+        recall=[dict(q="Which apiVersion do Pods and Services use?", a="v1 (Deployments use apps/v1)."),
+                dict(q="Where do you look first when a Pod will not start?", a="The Events in kubectl describe pod.")],
+        video=dict(youtube_id="qmDzcu5uY1I",
+                   title="Kubernetes YAML File Explained - Deployment and Service | Kubernetes Tutorial 19",
+                   channel="TechWorld with Nana", checked_on="2026-12-03", author_must_watch=True,
+                   why="Walks through the parts of a Deployment and a Service manifest.")),
+    "k8s-i1": dict(
+        from_zero="A rolling update is changing the tyres of a bus fleet one bus at a time, so passengers are always "
+                  "carried; maxSurge is how many spare buses may run, maxUnavailable how many may be in the garage.",
+        memory_trick="Surge rounds up, unavailable rounds down. Undo goes back one revision.",
+        career_hack="Describe how you would release safely: a rolling update, rollout status in the pipeline, and "
+                    "rollout undo if the new Pods fail their readiness checks.",
+        recall=[dict(q="With 10 replicas and 25% for both settings, what are the limits?",
+                     a="At most 13 Pods (25% of 10 rounded up is 3) and at least 8 available (rounded down is 2)."),
+                dict(q="What must a Deployment's selector match?", a="The labels of its Pod template.")],
+        video=dict(youtube_id="DsHHcA0kAAM", title="How to Do Kubernetes Rolling Updates & Rollbacks (Hands-On)",
+                   channel="Cloud With VarJosh", checked_on="2026-12-03", author_must_watch=True,
+                   why="Shows a rolling update and a rollback of a Deployment step by step.")),
+    "k8s-i2": dict(
+        from_zero="A Service is a company's reception phone number: callers never need the desk numbers of the staff, who "
+                  "change desks often. Reception puts the call through to anyone wearing the right badge (labels).",
+        memory_trick="All selector labels must match. Port in, targetPort to the container.",
+        career_hack="When a Service gets no traffic, say you would compare its selector with the Pods' labels and check "
+                    "kubectl get endpoints; that is the usual cause.",
+        recall=[dict(q="Does a Pod with extra labels still match a selector?", a="Yes, as long as it has every selector "
+                     "label with the same value."),
+                dict(q="Which ports may a NodePort use?", a="30000-32767.")],
+        video=dict(youtube_id="T4Z7visMM4E",
+                   title="Kubernetes Services explained | ClusterIP vs NodePort vs LoadBalancer vs Headless Service",
+                   channel="TechWorld with Nana", checked_on="2026-12-03", author_must_watch=True,
+                   why="Explains how Services select Pods and compares the Service types.")),
+    "k8s-i3": dict(
+        from_zero="Requests are the seats you book on a train; limits are the most luggage you may carry. Probes are the "
+                  "conductor asking 'can you take passengers?' (readiness) and 'are you awake?' (liveness).",
+        memory_trick="Request to schedule, limit to cap. Ready for traffic, live or restart. base64 is not a lock.",
+        career_hack="Mention that Secrets are only base64-encoded and that you limit who can read them; interviewers often "
+                    "check that.",
+        recall=[dict(q="What happens above the memory limit?", a="The container is OOMKilled and restarted."),
+                dict(q="What does a failing readiness probe do?", a="It stops Services sending traffic to the Pod; it does "
+                     "not restart it.")],
+        video=dict(youtube_id="xjpHggHKm78", title="Setting Resource Requests and Limits in Kubernetes",
+                   channel="Google Cloud Tech", checked_on="2026-12-03", author_must_watch=True,
+                   why="Explains CPU and memory requests and limits and how the scheduler uses them.")),
+    "k8s-a1": dict(
+        from_zero="An autoscaler is a shop that opens more tills when the queue is long and closes them when it is short, "
+                  "but never fewer than the minimum or more than it has.",
+        memory_trick="ceil(replicas x now / target), then clamp. Get, describe, logs, fix, watch.",
+        career_hack="In an incident interview question, say the commands in order and what each status means; a calm, "
+                    "repeatable process is what they look for.",
+        recall=[dict(q="What does the HPA do with the result of its formula?", a="Keeps it between minReplicas and "
+                     "maxReplicas."),
+                dict(q="What does CrashLoopBackOff mean?", a="The container keeps starting and exiting, with longer waits "
+                     "between restarts.")],
+        video=dict(youtube_id="ADWQYCh0PJE", title="Kubernetes HPA Explained in 10 Minutes (Scale Pods Automatically)",
+                   channel="Cloud Guru", checked_on="2026-12-03", author_must_watch=True,
+                   why="Explains how the Horizontal Pod Autoscaler scales Pods from CPU use.")),
 }
 
 # ---------------------------------------------------------------------------------------------- interactive exercises
@@ -3477,6 +3623,311 @@ EXERCISES = {
              fix="unique = len(set(ids)) == len(ids)", expected_output="duplicate ids found",
              hint="A check that compares a value with itself is always true.",
              explanation="set(ids) drops the duplicate, so it has 3 values for 4 ids and the check correctly fails."),
+    ],
+    # ------------------------------------------------------------------ TypeScript (SK005), lesson batch 5: every
+    # typescript exercise is RUN (esbuild removes the types, node runs the rest; types are NOT checked). The exercises
+    # about what tsc rejects (a type error) are "text" and checked by structure only (test_batch5_proofs).
+    "ts-b1": [
+        dict(id="ts-b1-e1", type="predict_output", language="typescript", prompt="What does this program print?",
+             code="const prices: number[] = [100, 250, 50];\nlet total = 0;\nfor (const p of prices) {\n  total += p;\n}\n"
+                  "console.log(total, typeof total);",
+             options=["400 number", "100250500 string", "400 string", "TypeError"], answer=0,
+             hint="prices holds numbers, so += adds them.",
+             explanation="The three numbers are added: 400, and typeof shows the ordinary JavaScript type, number."),
+        dict(id="ts-b1-e2", type="find_bug", language="text",
+             prompt="The TypeScript compiler (tsc) rejects one line of this program. Which one?",
+             lines=["let city: string = \"Kandy\";", "let rooms = 4;", "rooms = \"five\";", "console.log(city, rooms);"],
+             answer=2, fix="rooms = 5;",
+             hint="Which type did TypeScript infer for rooms from its first value?",
+             explanation="rooms was inferred as number from 4, so assigning a string is a type error. Plain JavaScript "
+                         "would accept it, which is the kind of mistake TypeScript is for."),
+        dict(id="ts-b1-e3", type="fill_blank", language="typescript",
+             prompt="Complete the function so it returns the average of the values.",
+             code="function average(values: number[]): number {\n  let sum = 0;\n  for (const v of values) sum += v;\n"
+                  "  return sum / values.____;\n}\nconsole.log(average([4, 8, 6]));",
+             expected_output="6", answers=["length"],
+             hint="Which property of an array gives the number of items?",
+             explanation="(4 + 8 + 6) / 3 = 6. values.length is the number of items."),
+    ],
+    "ts-b2": [
+        dict(id="ts-b2-e1", type="predict_output", language="typescript", prompt="What does this program print?",
+             code="interface User {\n  name: string;\n  nickname?: string;\n}\n"
+                  "const users: User[] = [{ name: \"Amaya\", nickname: \"Ami\" }, { name: \"Ben\" }];\n"
+                  "console.log(users.map((u) => u.nickname ?? u.name).join(\", \"));",
+             options=["Ami, Ben", "Ami, undefined", "Amaya, Ben", "TypeError"], answer=0,
+             hint="nickname is optional; ?? uses the right side when the left side is undefined.",
+             explanation="Amaya has a nickname, Ami; Ben has none, so ?? falls back to his name."),
+        dict(id="ts-b2-e2", type="order_steps", language="typescript",
+             prompt="Put the lines in order so the program prints: Total: 750",
+             lines=["const order: { qty: number; price: number } = { qty: 3, price: 200 };",
+                    "const subtotal: number = order.qty * order.price;", "const total: number = subtotal + 150;",
+                    "console.log(`Total: ${total}`);"],
+             expected_output="Total: 750",
+             hint="Each line uses a value made by the line before it.",
+             explanation="3 x 200 = 600, plus 150 for delivery is 750. A const cannot be used before its line runs."),
+        dict(id="ts-b2-e3", type="find_bug", language="text",
+             prompt="tsc rejects one line of this code. Which one?",
+             lines=["interface Customer {", "  id: number;", "  name: string;", "  email?: string;", "}",
+                    "const c: Customer = { id: 7, email: \"ama@shop.lk\" };"],
+             answer=5, fix="const c: Customer = { id: 7, name: \"Ama\", email: \"ama@shop.lk\" };",
+             hint="Which property of Customer is required but missing?",
+             explanation="name is required (it has no ?), so an object without it is not a Customer. email is optional, "
+                         "so it may be given or left out."),
+    ],
+    "ts-i1": [
+        dict(id="ts-i1-e1", type="predict_output", language="typescript", prompt="What does this program print?",
+             code="function size(value: string | string[]): number {\n  if (typeof value === \"string\") {\n    return 1;\n  }\n"
+                  "  return value.length;\n}\nconsole.log(size(\"pen\"), size([\"pen\", \"book\"]), size([]));",
+             options=["1 2 0", "3 2 0", "1 2 1", "TypeError"], answer=0,
+             hint="A single string counts as one item; an array counts its items.",
+             explanation="\"pen\" is a string, so 1; the arrays have 2 and 0 items."),
+        dict(id="ts-i1-e2", type="fill_blank", language="typescript",
+             prompt="Complete the check that narrows the shape to a circle.",
+             code="type Shape = { radius: number } | { width: number; height: number };\n\n"
+                  "function area(s: Shape): number {\n  if (\"radius\" ____ s) {\n"
+                  "    return Math.round(3.14 * s.radius * s.radius);\n  }\n  return s.width * s.height;\n}\n"
+                  "console.log(area({ radius: 2 }), area({ width: 3, height: 4 }));",
+             expected_output="13 12", answers=["in"],
+             hint="Which operator checks whether an object has a property?",
+             explanation="\"radius\" in s is true only for the circle: 3.14 x 2 x 2 = 12.56, rounded to 13; the rectangle "
+                         "is 3 x 4 = 12."),
+        dict(id="ts-i1-e3", type="find_bug", language="typescript",
+             prompt="The net total should be 500 - 200 = 300, but the program prints 500. Which line is wrong?",
+             lines=["type Status = { kind: \"paid\"; amount: number } | { kind: \"refunded\"; amount: number };",
+                    "function net(items: Status[]): number {", "  let total = 0;", "  for (const s of items) {",
+                    "    if (s.kind === \"paid\") total += s.amount;", "    if (s.kind === \"refund\") total -= s.amount;",
+                    "  }", "  return total;", "}",
+                    "console.log(net([{ kind: \"paid\", amount: 500 }, { kind: \"refunded\", amount: 200 }]));"],
+             answer=5, fix="    if (s.kind === \"refunded\") total -= s.amount;", expected_output="300",
+             hint="Compare the literal in the check with the kinds in the Status type.",
+             explanation="\"refund\" is never equal to \"refunded\", so the refund is never subtracted. tsc reports this "
+                         "comparison because the two literal types cannot be equal; plain JavaScript just never matches."),
+    ],
+    "ts-i2": [
+        dict(id="ts-i2-e1", type="predict_output", language="typescript", prompt="What does this program print?",
+             code="function lastOf<T>(items: T[]): T | undefined {\n  return items[items.length - 1];\n}\n"
+                  "const a = lastOf([10, 20, 30]);\nconst b = lastOf<string>([]);\nconsole.log(a, b);",
+             options=["30 undefined", "10 undefined", "30 null", "RangeError"], answer=0,
+             hint="What does an array give for an index that does not exist?",
+             explanation="The last of [10, 20, 30] is 30. The empty list has no item at index -1, so the result is undefined."),
+        dict(id="ts-i2-e2", type="fill_blank", language="typescript",
+             prompt="Complete the generic function so it adds up the price of any items that have a price.",
+             code="function total<T extends { price: number }>(items: T[]): number {\n"
+                  "  return items.reduce((sum, item) => sum + item.____, 0);\n}\n"
+                  "console.log(total([{ name: \"Pen\", price: 150 }, { name: \"Book\", price: 900 }]));",
+             expected_output="1050", answers=["price"],
+             hint="The constraint promises one property on every item.",
+             explanation="150 + 900 = 1050. The constraint T extends { price: number } is what allows item.price."),
+        dict(id="ts-i2-e3", type="order_steps", language="typescript",
+             prompt="Put the lines in order so the program prints: 175 1",
+             lines=["const cache = new Map<string, number>();", "cache.set(\"pen\", 150);",
+                    "cache.set(\"pen\", cache.get(\"pen\")! + 25);", "console.log(cache.get(\"pen\"), cache.size);"],
+             expected_output="175 1",
+             hint="The price rise reads the price that is already stored. (! tells tsc the value is not undefined.)",
+             explanation="The map is created, pen is stored at 150, then replaced by 150 + 25, so one key holds 175. The ! "
+                         "only silences tsc; if pen were missing, get would still give undefined at run time."),
+    ],
+    "ts-i3": [
+        dict(id="ts-i3-e1", type="predict_output", language="typescript", prompt="What does this program print?",
+             code="const log: string[] = [];\nasync function price(): Promise<number> {\n  log.push(\"start\");\n"
+                  "  return 200;\n}\nprice().then((p) => {\n  log.push(`got ${p}`);\n  console.log(log.join(\", \"));\n});\n"
+                  "log.push(\"after call\");",
+             options=["start, after call, got 200", "start, got 200, after call", "after call, start, got 200",
+                      "got 200"], answer=0,
+             hint="An async function runs until its first await or return; then() runs later.",
+             explanation="price() runs at once and logs start; the then callback waits until the current code has "
+                         "finished, so after call comes before got 200."),
+        dict(id="ts-i3-e2", type="find_bug", language="typescript",
+             prompt="Only numbers should be added, so the total should be 3 + 5 = 8, but the program prints 04. Which "
+                    "line is wrong?",
+             lines=["function isCount(value: unknown): value is number {", "  return typeof value === \"string\";", "}",
+                    "const raw: unknown[] = [3, \"4\", 5];", "let total = 0;",
+                    "for (const v of raw) if (isCount(v)) total += v;", "console.log(total);"],
+             answer=1, fix="  return typeof value === \"number\";", expected_output="8",
+             hint="The compiler trusts the guard. What does the guard really check?",
+             explanation="The guard lets the string \"4\" through, and 0 + \"4\" is the text 04. A guard must check the "
+                         "type it promises: typeof value === \"number\"."),
+        dict(id="ts-i3-e3", type="fill_blank", language="typescript",
+             prompt="Complete the line so qty is the number, not the promise.",
+             code="async function getQty(): Promise<number> {\n  return 4;\n}\nasync function main(): Promise<void> {\n"
+                  "  const qty = ____ getQty();\n  console.log(qty * 250);\n}\nmain();",
+             expected_output="1000", answers=["await"],
+             hint="getQty returns a Promise<number>.",
+             explanation="await waits for the promise and gives 4, so 4 x 250 = 1000. Without it, qty is a promise and "
+                         "the product is NaN (tsc would report that line)."),
+    ],
+    "ts-a1": [
+        dict(id="ts-a1-e1", type="predict_output", language="typescript", prompt="What does this program print?",
+             code="type Product = { id: number; name: string; price: number };\n"
+                  "type Preview = Pick<Product, \"id\" | \"name\">;\n\nfunction toPreview(p: Product): Preview {\n"
+                  "  return { id: p.id, name: p.name };\n}\n"
+                  "const preview = toPreview({ id: 7, name: \"Lamp\", price: 2000 });\n"
+                  "console.log(Object.keys(preview).join(\",\"), \"price\" in preview);",
+             options=["id,name false", "id,name,price true", "id,name true", "price false"], answer=0,
+             hint="Pick only describes a type; look at the object the function builds.",
+             explanation="toPreview builds a new object with id and name only, so price is not in it. Pick itself removes "
+                         "nothing at run time; returning p would have kept the price."),
+        dict(id="ts-a1-e2", type="find_bug", language="text",
+             prompt="The team wants tsc to reject parameters with no type and unchecked null values. Which line of "
+                    "tsconfig.json is wrong?",
+             lines=["{", "  \"compilerOptions\": {", "    \"target\": \"ES2022\",", "    \"module\": \"NodeNext\",",
+                    "    \"strict\": false,", "    \"outDir\": \"dist\"", "  }"],
+             answer=4, fix="    \"strict\": true,",
+             hint="Which option turns on noImplicitAny and strictNullChecks?",
+             explanation="strict: true turns on noImplicitAny and strictNullChecks, among others; false turns them off."),
+        dict(id="ts-a1-e3", type="order_steps", language="text",
+             prompt="Put the steps of adding TypeScript to an existing JavaScript project in order.",
+             lines=["npm install --save-dev typescript", "npx tsc --init", "Set \"strict\": true in tsconfig.json",
+                    "Rename src/app.js to src/app.ts", "Run npx tsc --noEmit and fix the errors it reports",
+                    "Add tsc --noEmit to the CI pipeline"],
+             hint="You need the compiler before it can create its settings file, and a file to check before checking.",
+             explanation="Install the compiler, create tsconfig.json, turn strict on, convert a file, check it, and keep "
+                         "checking in CI because build tools only remove types."),
+    ],
+    # ------------------------------------------------------------------ Kubernetes (SK031), lesson batch 5: no cluster
+    # and no kubectl; the computable answers are proven by calculation on the text shown (test_batch5_proofs), the
+    # rest are checked by structure only.
+    "k8s-b1": [
+        dict(id="k8s-b1-e1", type="predict_output", language="text",
+             prompt="How many new Pods does the controller create?",
+             code="desired replicas: 4\nrunning: 4\nnode worker-3 fails and 2 Pods are lost",
+             options=["2", "4", "0", "6"], answer=0,
+             hint="The controller creates the difference between desired and running Pods.",
+             explanation="After the failure 2 Pods run, so the controller creates 4 - 2 = 2 Pods on healthy nodes."),
+        dict(id="k8s-b1-e2", type="order_steps", language="text",
+             prompt="Put the steps in order, from kubectl apply to running containers.",
+             lines=["kubectl sends the manifest to the API server", "The API server stores the desired state in etcd",
+                    "The scheduler chooses a node for each new Pod", "The kubelet on that node starts the containers",
+                    "Controllers keep comparing the desired and actual state"],
+             hint="Nothing can be scheduled before it has been stored.",
+             explanation="The request is received and stored, scheduled, started by the kubelet, and then watched."),
+        dict(id="k8s-b1-e3", type="find_bug", language="text", prompt="Which description is wrong?",
+             lines=["A Pod is the smallest unit Kubernetes schedules", "Containers in one Pod share an IP address",
+                    "The scheduler restarts containers that crash", "etcd stores the state of the cluster"],
+             answer=2, fix="The kubelet restarts containers that crash on its node",
+             hint="Which component runs on every node and looks after its containers?",
+             explanation="The scheduler only chooses nodes for new Pods; the kubelet on each node restarts crashed "
+                         "containers."),
+    ],
+    "k8s-b2": [
+        dict(id="k8s-b2-e1", type="find_bug", language="text",
+             prompt="kubectl apply rejects this manifest. Which line is wrong?",
+             lines=["apiVersion: v1", "kind: Deployment", "metadata:", "  name: shop", "spec:", "  replicas: 2"],
+             answer=0, fix="apiVersion: apps/v1",
+             hint="Which API group are Deployments in?",
+             explanation="Deployments are in the apps group, so the apiVersion is apps/v1. v1 is for Pods, Services, "
+                         "ConfigMaps and Secrets."),
+        dict(id="k8s-b2-e2", type="fill_blank", language="text",
+             prompt="Complete the command that creates the objects in the file, or updates them if they already exist.",
+             code="kubectl ____ -f deployment.yaml", answers=["apply"],
+             hint="It is the declarative command used with files in Git.",
+             explanation="kubectl apply -f creates the objects the first time and updates them after every edit."),
+        dict(id="k8s-b2-e3", type="predict_output", language="text",
+             prompt="How many Pods have all of their containers ready?",
+             code="NAME          READY   STATUS             RESTARTS   AGE\nweb-7c9-abc   1/1     Running            0"
+                  "          2d\nweb-7c9-def   1/1     Running            0          2d\napi-55f-xyz   0/1     "
+                  "CrashLoopBackOff   6          14m\ndb-0          2/2     Running            1          9d",
+             options=["3", "4", "2", "9"], answer=0,
+             hint="READY is ready containers / all containers.",
+             explanation="web-7c9-abc (1/1), web-7c9-def (1/1) and db-0 (2/2) are fully ready; api-55f-xyz has 0/1."),
+    ],
+    "k8s-i1": [
+        dict(id="k8s-i1-e1", type="predict_output", language="text",
+             prompt="During the rolling update, at most how many Pods exist, and at least how many are available?",
+             code="replicas: 10\nmaxSurge: 25%\nmaxUnavailable: 25%",
+             options=["at most 13, at least 8", "at most 12, at least 8", "at most 13, at least 7",
+                      "at most 12, at least 7"], answer=0,
+             hint="25% of 10 is 2.5: maxSurge rounds up and maxUnavailable rounds down.",
+             explanation="maxSurge: 2.5 rounds up to 3, so 10 + 3 = 13; maxUnavailable: 2.5 rounds down to 2, so 10 - 2 = 8."),
+        dict(id="k8s-i1-e2", type="find_bug", language="text",
+             prompt="kubectl apply rejects this Deployment because its selector does not match the Pod template. The "
+                    "selector is the one the team wants. Which line is wrong?",
+             lines=["spec:", "  replicas: 3", "  selector:", "    matchLabels:", "      app: shop-api", "  template:",
+                    "    metadata:", "      labels:", "        app: shop-web"],
+             answer=8, fix="        app: shop-api",
+             hint="Compare the template's labels with matchLabels.",
+             explanation="The selector looks for app: shop-api, so the template's label must be app: shop-api too."),
+        dict(id="k8s-i1-e3", type="order_steps", language="text",
+             prompt="Put the steps of a release that goes wrong, and its rollback, in order.",
+             lines=["Change the image to shop-web:1.6 in deployment.yaml", "kubectl apply -f deployment.yaml",
+                    "kubectl rollout status deployment/web", "See that the new Pods fail their readiness checks",
+                    "kubectl rollout undo deployment/web", "Check with kubectl get pods that the old version serves again"],
+             hint="You can only notice the failure while you watch the rollout.",
+             explanation="Change and apply the file, watch the rollout, notice the failure, undo, then check."),
+    ],
+    "k8s-i2": [
+        dict(id="k8s-i2-e1", type="predict_output", language="text",
+             prompt="How many Pods does this Service send traffic to?",
+             code="Service selector: app=shop,tier=api\n\nshop-1  app=shop,tier=api\nshop-2  app=shop,tier=api,version=2\n"
+                  "shop-3  app=shop\nshop-4  app=shop,tier=web\nadmin-1  app=admin,tier=api",
+             options=["2", "3", "1", "5"], answer=0,
+             hint="A Pod needs every label of the selector with the same value; extra labels do not matter.",
+             explanation="shop-1 and shop-2 have both labels. shop-3 has no tier, shop-4 the wrong tier, admin-1 the "
+                         "wrong app."),
+        dict(id="k8s-i2-e2", type="fill_blank", language="text",
+             prompt="Complete the Service so that requests to its port 80 reach the container.",
+             code="containers:\n  - name: api\n    image: shop-api:1.0\n    ports:\n      - containerPort: 3000\n---\n"
+                  "kind: Service\nspec:\n  ports:\n    - port: 80\n      targetPort: ____",
+             answers=["3000"],
+             hint="targetPort is the port the container listens on.",
+             explanation="The Service listens on 80 and forwards to the containerPort, 3000."),
+        dict(id="k8s-i2-e3", type="find_bug", language="text",
+             prompt="kubectl apply rejects this Service. Which line is wrong?",
+             lines=["apiVersion: v1", "kind: Service", "metadata:", "  name: shop", "spec:", "  type: NodePort",
+                    "  selector:", "    app: shop", "  ports:", "    - port: 80", "      targetPort: 8080",
+                    "      nodePort: 8081"],
+             answer=11, fix="      nodePort: 30081",
+             hint="NodePorts come from a fixed range.",
+             explanation="A nodePort must be in the range 30000-32767, so 8081 is refused; 30081 is allowed."),
+    ],
+    "k8s-i3": [
+        dict(id="k8s-i3-e1", type="predict_output", language="text",
+             prompt="How many of these Pods can the scheduler place on the node?",
+             code="node free: 2000m CPU, 2Gi memory\neach Pod requests: 300m CPU, 512Mi memory",
+             options=["4", "6", "2", "8"], answer=0,
+             hint="Work out the limit for CPU and for memory; the smaller one decides. 2Gi = 2048Mi.",
+             explanation="CPU allows 2000 / 300 = 6 (rounded down), memory 2048 / 512 = 4, so only 4 fit."),
+        dict(id="k8s-i3-e2", type="predict_output", language="text",
+             prompt="Someone who is allowed to read this Secret decodes it. Which password do they see?",
+             code="apiVersion: v1\nkind: Secret\nmetadata:\n  name: db\ndata:\n  password: c2hvcC1kYi0yMDI2",
+             options=["shop-db-2026", "Nothing: Secret values are encrypted", "c2hvcC1kYi0yMDI2", "admin"], answer=0,
+             hint="Secret values are base64-encoded. Is that encryption?",
+             explanation="base64 is an encoding, not encryption: decoding c2hvcC1kYi0yMDI2 gives shop-db-2026. Protect "
+                         "Secrets with access rules."),
+        dict(id="k8s-i3-e3", type="find_bug", language="text",
+             prompt="kubectl apply rejects these resources. Which line is wrong?",
+             lines=["resources:", "  requests:", "    cpu: 250m", "    memory: 512Mi", "  limits:", "    cpu: 500m",
+                    "    memory: 256Mi"],
+             answer=6, fix="    memory: 1Gi",
+             hint="Compare each limit with its request.",
+             explanation="A limit may not be lower than its request: the memory limit 256Mi is below the 512Mi request. "
+                         "1Gi (1024Mi) is allowed."),
+    ],
+    "k8s-a1": [
+        dict(id="k8s-a1-e1", type="predict_output", language="text",
+             prompt="How many replicas will the Horizontal Pod Autoscaler choose?",
+             code="minReplicas: 3\nmaxReplicas: 12\ntargetCPUUtilization: 70\ncurrentReplicas: 4\n"
+                  "currentCPUUtilization: 35",
+             options=["3", "2", "4", "12"], answer=0,
+             hint="Use ceil(replicas x current / target), then keep it between min and max.",
+             explanation="ceil(4 x 35 / 70) = 2, but the minimum is 3, so the autoscaler keeps 3 replicas."),
+        dict(id="k8s-a1-e2", type="find_bug", language="text", prompt="Which status is explained wrongly?",
+             lines=["Pending: no node has enough free CPU or memory for the requests",
+                    "ImagePullBackOff: the image name or tag is wrong, or the registry refused access",
+                    "CrashLoopBackOff: the scheduler cannot find a node for the Pod",
+                    "OOMKilled: the container used more memory than its limit"],
+             answer=2, fix="CrashLoopBackOff: the container starts and then exits again and again",
+             hint="Which status means the Pod was placed and started, but keeps failing?",
+             explanation="CrashLoopBackOff means the container keeps exiting after it starts; a Pod that cannot be "
+                         "placed is Pending."),
+        dict(id="k8s-a1-e3", type="order_steps", language="text",
+             prompt="Put the troubleshooting steps for a failing Pod in order.",
+             lines=["kubectl get pods -n shop", "kubectl describe pod api-55f-xyz -n shop",
+                    "Read the Events at the bottom of the output", "kubectl logs api-55f-xyz -n shop --previous",
+                    "Fix the cause in the manifest and apply it again", "kubectl get pods -n shop --watch"],
+             hint="Find the Pod, read its events, read its last logs, then fix and watch.",
+             explanation="Status first, then the events, then the crashed container's logs; fix through the manifest and "
+                         "watch the new Pods start."),
     ],
 }
 
