@@ -177,6 +177,33 @@ EXCLUDED_RESOURCES = {
     "RS00672": "about Google Cloud for AWS professionals, not AWS",
     "RS00678": "a cloud product-management specialization where AWS is only one part, not an AWS course",
     "RS00679": "a project-management course where AWS is only one part, not an AWS project",
+    # Lesson batch 4 (React SK018, CI/CD SK032, ETL and Data Pipelines SK047). The same rule, stated precisely: a
+    # resource is excluded when the skill is only one part of a broader course or certificate, when it is about something
+    # else, when it is not a lesson (marketing, career, tracking or listing pages), or when it is not in English. A tool
+    # used to teach the skill itself is acceptable (for example GitHub Actions or Azure DevOps for CI/CD: RS00263 and
+    # RS00726 are kept). A resource tied to an unrelated framework or platform (for example ASP.NET Core or React Native)
+    # is excluded.
+    "RS00156": "a video about prompt engineering, not React",
+    "RS00624": "a full-stack JavaScript certificate where React is only one part, not a React course",
+    "RS00625": "a front-end developer certificate where React is only one part, not a React course",
+    "RS00626": "a front-end developer certificate where React is only one part, not a React course (a second copy)",
+    "RS00627": "an Android developer certificate, not React",
+    "RS00628": "an iOS developer certificate, not React",
+    "RS00629": "not in English (Spanish)",
+    "RS00630": "React Native (mobile apps), a separate framework rather than React for the web",
+    "RS00631": "React Native (mobile apps), a separate framework rather than React for the web",
+    "RS00632": "React Native (mobile apps), a separate framework rather than React for the web (a second copy)",
+    "RS00267": "a CI/CD pipeline tied to ASP.NET Core, an unrelated framework, rather than CI/CD itself",
+    "RS00717": "a DevOps engineering certificate where CI/CD is only one part, not a CI/CD course",
+    "RS00718": "a DevOps engineering certificate where CI/CD is only one part, not a CI/CD course",
+    "RS00719": "a DevOps engineering certificate where CI/CD is only one part, not a CI/CD course",
+    "RS00720": "a DevOps engineering certificate where CI/CD is only one part, not a CI/CD course",
+    "RS00721": "a DevOps and software engineering certificate where CI/CD is only one part, not a CI/CD course",
+    "RS00722": "a DevOps and software engineering certificate where CI/CD is only one part, not a CI/CD course",
+    "RS00723": "an introduction to DevOps where CI/CD is only one part, not a CI/CD course",
+    "RS00725": "about operating and monitoring on AWS, not CI/CD",
+    "RS00368": "a career video about the data engineer role, not a lesson on pipelines",
+    "RS00372": "a listing page of articles, not a lesson",
 }
 
 # Learner profile (see learner_profile): the system's resource-type order for each profile level. In
