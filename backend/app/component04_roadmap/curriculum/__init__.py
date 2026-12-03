@@ -10,8 +10,8 @@ lessons can be checked with the same rules.
 """
 import re
 
-from . import (aws, cicd, cloud, docker, dsa, etl, git, html_css, java, javascript, linux, networking, oop,
-               programming_fundamentals, python, react, rest_api, sql)
+from . import (aws, cicd, cloud, docker, dsa, etl, git, html_css, java, javascript, kubernetes, linux, networking, oop,
+               programming_fundamentals, python, react, rest_api, sql, typescript)
 from .enrichment import ENRICHMENT
 from ..delivery import DELIVERY_TYPES
 
@@ -20,7 +20,7 @@ QUESTION_TYPES = ("single", "multi", "short")
 REQUIRED_TOPIC_KEYS = ("id", "title", "stage", "requires", "objective", "main_idea", "explanation", "foundation", "challenge",
                        "example", "key_ideas", "mistakes", "practice", "practical", "next_link", "quiz", "diagnostic")
 MODULES = (programming_fundamentals, python, sql, git, oop, dsa, html_css, javascript, java, linux, networking, cloud,
-           rest_api, aws, docker, react, etl, cicd)
+           rest_api, aws, docker, react, etl, cicd, typescript, kubernetes)
 
 
 class CurriculumError(ValueError):
@@ -99,12 +99,13 @@ def validate_skill(skill_id, topics):
 ENRICHMENT_KEYS = ("from_zero", "memory_trick", "career_hack", "recall", "video", "exercises")
 YOUTUBE_ID = re.compile(r"[A-Za-z0-9_-]{11}")
 EXERCISE_TYPES = ("predict_output", "fill_blank", "find_bug", "order_steps")
-EXERCISE_LANGUAGES = ("python", "sql", "javascript", "java", "html", "css", "bash", "shell", "text", "jsx")
-RUNNABLE_LANGUAGES = ("python", "sql", "javascript", "java", "shell", "jsx")   # checked by running the code in the tests
-    # (node / java for JavaScript / Java, GNU bash for the shell exercises, node with the frontend's own React and esbuild
-    # for the React lessons' jsx); html, css, bash (Git lessons) and text by structure only (batch-2, batch-3 and batch-4
-    # text exercises with a computable answer are proven in tests/component04_roadmap/test_batch2_proofs.py,
-    # test_batch3_proofs.py and test_batch4_proofs.py)
+EXERCISE_LANGUAGES = ("python", "sql", "javascript", "java", "html", "css", "bash", "shell", "text", "jsx", "typescript")
+RUNNABLE_LANGUAGES = ("python", "sql", "javascript", "java", "shell", "jsx", "typescript")   # checked by running the code
+    # in the tests (node / java for JavaScript / Java, GNU bash for the shell exercises, node with the frontend's own React
+    # and esbuild for the React lessons' jsx, node after esbuild REMOVES the types for typescript: types are NOT checked);
+    # html, css, bash (Git lessons) and text by structure only (batch-2 to batch-5 text exercises with a computable answer
+    # are proven in tests/component04_roadmap/test_batch2_proofs.py, test_batch3_proofs.py, test_batch4_proofs.py and
+    # test_batch5_proofs.py)
 BLANK = "____"
 
 
