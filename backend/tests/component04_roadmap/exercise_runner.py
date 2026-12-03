@@ -27,6 +27,11 @@ project's real React. Nothing is installed: when node, react, react-dom or esbui
 it and the checks are skipped as not verified. Code esbuild cannot compile is shown as SyntaxError; uncaught errors by
 their class name, as for JavaScript. Server rendering renders once (no clicks, no effects), so click and effect
 behaviour is never claimed as run.
+TypeScript (lesson batch 5): every program runs as its own `node` process after the same esbuild (frontend/node_modules)
+removes the types (transformSync, loader ts, CommonJS output). esbuild does NOT check types, and the typescript package
+(tsc) is not installed, so a program with a type error still runs: only runtime behaviour is checked here, and answers
+that depend on a type error are checked by structure only (test_batch5_proofs). Code esbuild cannot parse is shown as
+SyntaxError; uncaught errors by their class name, as for JavaScript. Without node or esbuild the checks are skipped.
 bash (Git lessons) / text / html / css exercises are not run (see curriculum.RUNNABLE_LANGUAGES); they are reported as checked
 by structure only (batch-2 text exercises with a computable answer are proven in test_batch2_proofs). node and java must be installed for the JavaScript and Java checks; missing_tool() names a missing one so tests can skip.
 """
@@ -172,16 +177,20 @@ main.filename = program;
 main.paths = [modules];
 try { main._compile(code, program); } catch (e) { fail(e); }
 """
+TS_PACKAGES = ("esbuild",)          # types are removed, never checked: the typescript package (tsc) is not used
+TS_HARNESS = JSX_HARNESS.replace("loader: 'jsx', jsx: 'automatic', format: 'cjs', sourcefile: 'main.jsx'",
+                                 "loader: 'ts', format: 'cjs', sourcefile: 'main.ts'")
 
 
 def missing_tool(language):
     """The name of a program the language's checks need but that is not installed, or None."""
     if language == "shell":
         return None if bash_path() else "bash (GNU bash, for example Git for Windows or Linux)"
-    if language == "jsx":
+    if language in ("jsx", "typescript"):
         if shutil.which("node") is None:
             return "node"
-        absent = [p for p in JSX_PACKAGES if not (FRONTEND_MODULES / p / "package.json").exists()]
+        packages = JSX_PACKAGES if language == "jsx" else TS_PACKAGES
+        absent = [p for p in packages if not (FRONTEND_MODULES / p / "package.json").exists()]
         return f"{', '.join(absent)} in frontend/node_modules (from the frontend's npm install)" if absent else None
     return next((tool for tool in TOOLS.get(language, ()) if shutil.which(tool) is None), None)
 
@@ -304,6 +313,34 @@ def run_jsx(sources):
         return list(pool.map(_run_jsx_one, sources))
 
 
+def _run_ts_one(source):
+    # node runs from the system temp folder (absolute paths), not from the program's own folder: esbuild's helper
+    # process can outlive node for a moment when a program fails at once, and on Windows a folder that is a running
+    # process's working directory cannot be deleted.
+    with tempfile.TemporaryDirectory() as folder:
+        root = Path(folder)
+        (root / "main.ts").write_text(source, encoding="utf-8")
+        (root / "harness.cjs").write_text(TS_HARNESS, encoding="utf-8")
+        with open(root / "stdout.txt", "w+", encoding="utf-8") as out:
+            subprocess.run(["node", str(root / "harness.cjs"), str(root / "main.ts"), str(root / "error.txt"),
+                            str(FRONTEND_MODULES)], stdout=out, stderr=subprocess.DEVNULL, cwd=tempfile.gettempdir(),
+                           timeout=TIME_LIMIT)
+            out.seek(0)
+            stdout = out.read()
+        error_file = root / "error.txt"
+        error = error_file.read_text(encoding="utf-8") if error_file.exists() else None
+    return _observed(_clean(stdout), error)
+
+
+def run_typescript(sources):
+    """[observed output] for each TypeScript program: types removed by esbuild (NOT checked), then run by node."""
+    tool = missing_tool("typescript")
+    if tool:
+        raise RuntimeError(f"not verified: {tool} not installed")
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        return list(pool.map(_run_ts_one, sources))
+
+
 def run_java(sources):
     """[observed output] for each complete Java source (entry class Main), all run in one JVM."""
     if missing_tool("java"):
@@ -368,6 +405,8 @@ def verify(ex):
         run_many = lambda queries: [run_sql(ex["setup"], q, script) for q in queries]
     elif language == "jsx":
         run_many = lambda bodies: run_jsx([_python_source(ex, b) for b in bodies])     # setup + "\n" + body
+    elif language == "typescript":
+        run_many = lambda bodies: run_typescript([_python_source(ex, b) for b in bodies])
     elif language == "javascript":
         run_many = lambda bodies: run_javascript([js_program(ex, b) for b in bodies])
     elif language == "java":
