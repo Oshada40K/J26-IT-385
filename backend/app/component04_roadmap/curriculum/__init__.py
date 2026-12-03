@@ -11,7 +11,7 @@ lessons can be checked with the same rules.
 import re
 
 from . import (aws, cicd, cloud, docker, dsa, etl, git, html_css, java, javascript, kubernetes, linux, networking, oop,
-               programming_fundamentals, python, react, rest_api, sql, typescript)
+               programming_fundamentals, python, react, rest_api, spring_boot, sql, terraform, typescript)
 from .enrichment import ENRICHMENT
 from ..delivery import DELIVERY_TYPES
 
@@ -20,7 +20,7 @@ QUESTION_TYPES = ("single", "multi", "short")
 REQUIRED_TOPIC_KEYS = ("id", "title", "stage", "requires", "objective", "main_idea", "explanation", "foundation", "challenge",
                        "example", "key_ideas", "mistakes", "practice", "practical", "next_link", "quiz", "diagnostic")
 MODULES = (programming_fundamentals, python, sql, git, oop, dsa, html_css, javascript, java, linux, networking, cloud,
-           rest_api, aws, docker, react, etl, cicd, typescript, kubernetes)
+           rest_api, aws, docker, react, etl, cicd, typescript, kubernetes, spring_boot, terraform)
 
 
 class CurriculumError(ValueError):
