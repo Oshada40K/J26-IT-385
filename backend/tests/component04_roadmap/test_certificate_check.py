@@ -44,7 +44,8 @@ class CertificateRules(unittest.TestCase):
     def test_question_banks_are_curated_only(self):
         self.assertEqual(sorted(s for s in BANK if certificate_check.has_check(s)),
                          ["SK001", "SK002", "SK003", "SK004", "SK005", "SK008", "SK009", "SK010", "SK014", "SK015",
-                          "SK017", "SK018", "SK021", "SK026", "SK027", "SK028", "SK030", "SK031", "SK032", "SK047"])
+                          "SK017", "SK018", "SK021", "SK022", "SK026", "SK027", "SK028", "SK030", "SK031", "SK032",
+                          "SK033", "SK047"])
         self.assertFalse(certificate_check.has_check(ANGULAR))
         self.assertEqual(len(service.engine().name), 85)
 
