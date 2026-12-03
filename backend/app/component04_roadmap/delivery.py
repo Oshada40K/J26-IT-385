@@ -48,7 +48,8 @@ TOPIC_FIT = {
 FOCUSED_BONUS = 2
 LEVEL_BONUS = 1
 # Fallback for AI-generated topics, which have no author-assigned delivery_type: the worked example's language.
-LANGUAGE_FALLBACK = {"python": "syntax", "javascript": "syntax", "jsx": "syntax", "java": "syntax", "sql": "syntax",
+LANGUAGE_FALLBACK = {"python": "syntax", "javascript": "syntax", "jsx": "syntax", "typescript": "syntax", "java": "syntax",
+                     "sql": "syntax",
                      "bash": "procedure",
                      "shell": "procedure",
                      "html": "layout", "css": "layout"}
