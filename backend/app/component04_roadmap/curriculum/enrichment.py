@@ -1267,6 +1267,153 @@ ENRICHMENT = {
         video=dict(youtube_id="ADWQYCh0PJE", title="Kubernetes HPA Explained in 10 Minutes (Scale Pods Automatically)",
                    channel="Cloud Guru", checked_on="2026-12-03", author_must_watch=True,
                    why="Explains how the Horizontal Pod Autoscaler scales Pods from CPU use.")),
+    # ------------------------------------------------------------------ Spring Boot (SK022), lesson batch 5
+    "spring-b1": dict(
+        from_zero="Spring Boot is a furnished flat: the kitchen and the beds are already there (starters and "
+                  "auto-configuration), and if you bring your own sofa, the landlord takes theirs away.",
+        memory_trick="Starters bring, auto-configuration builds, your bean wins, scanning stays in the package.",
+        career_hack="Asked what Spring Boot adds to Spring, name starters, auto-configuration that backs off for your "
+                    "beans, and the embedded server in an executable jar.",
+        recall=[dict(q="Which packages does @SpringBootApplication scan?", a="Its own package and all its sub-packages."),
+                dict(q="What happens to auto-configuration when you define your own bean of that type?",
+                     a="It backs off: your bean is used.")],
+        video=dict(youtube_id="gJrjgg1KVL4", title="Spring Boot Tutorial for Beginners [2025]",
+                   channel="Programming with Mosh", checked_on="2026-12-03", author_must_watch=True,
+                   why="A Spring Boot 3 introduction that starts with what Spring Boot is and how a project is set up; "
+                       "the first part fits this lesson.")),
+    "spring-b2": dict(
+        from_zero="Dependency injection is a restaurant kitchen: the chef does not grow vegetables. The manager (the "
+                  "container) delivers them, so the chef can be given test vegetables on a training day.",
+        memory_trick="Ask, don't new. Final fields, constructor in, interfaces out.",
+        career_hack="Say you prefer constructor injection because dependencies are visible and services can be unit-tested "
+                    "with fakes, without starting Spring.",
+        recall=[dict(q="Why depend on an interface rather than a class?", a="So implementations (a database, an in-memory "
+                     "version, a test fake) can be swapped."),
+                dict(q="What stops startup when two beans implement the same interface?",
+                     a="Spring cannot choose; use @Primary or @Qualifier.")],
+        video=dict(youtube_id="TBlB2_4_Sqo",
+                   title="Dependency Injection Spring: How to use Dependency Injection in Spring Boot",
+                   channel="Dan Vega", checked_on="2026-12-03", author_must_watch=True,
+                   why="Shows dependency injection in a Spring Boot application, including constructor injection.")),
+    "spring-i1": dict(
+        from_zero="A controller is a hotel reception: each request is routed to the right desk by its door (path) and its "
+                  "purpose (method), and every answer has a clear code, like a room key (201) or 'no such guest' (404).",
+        memory_trick="Map, read, delegate, answer with the right code.",
+        career_hack="In interviews, design the endpoints of a small resource with their status codes; mentioning 201 with "
+                    "a Location header and 404 for unknown ids shows care.",
+        recall=[dict(q="What does Spring answer when the path exists but not for that HTTP method?", a="405 Method Not "
+                     "Allowed."),
+                dict(q="Which annotation reads {id} from the path?", a="@PathVariable.")],
+        video=dict(youtube_id="6xKLH5QQQ_w", title="Create GET, POST, and DELETE endpoints in our Spring Boot Controller",
+                   channel="Brandan Jones", checked_on="2026-12-03", author_must_watch=True,
+                   why="Builds GET, POST and DELETE endpoints with path variables and request bodies.")),
+    "spring-i2": dict(
+        from_zero="Configuration is a recipe with notes: the printed recipe (application.properties), a note for parties "
+                  "(a profile), and the cook's sticky note on the day (an environment variable), which beats both.",
+        memory_trick="Default < file < profile < environment < command line.",
+        career_hack="Mention that you keep one build for every environment and inject secrets through environment "
+                    "variables; it shows you know twelve-factor practice.",
+        recall=[dict(q="What happens when @Value(\"${shop.currency}\") finds no such key?", a="Startup fails, unless a "
+                     "default is given after a colon."),
+                dict(q="Which environment variable sets shop.delivery-fee?", a="SHOP_DELIVERYFEE.")],
+        video=dict(youtube_id="9nV70HXMg3A",
+                   title="Spring Profiles, application.properties, application.yaml, @Value, and @ConfigurationProperties",
+                   channel="The Curious Coder", checked_on="2026-12-03", author_must_watch=True,
+                   why="Covers properties files, @Value, @ConfigurationProperties and profiles.")),
+    "spring-i3": dict(
+        from_zero="A derived query is ordering in a shop by saying exactly what you want: 'desk items under 5,000, cheapest "
+                  "first'. Spring Data reads the sentence (the method name) and fetches it.",
+        memory_trick="findBy + property + condition + OrderBy. Optional means maybe.",
+        career_hack="Say when you would use a derived query and when @Query, and that findById's Optional becomes a 404 "
+                    "in your API.",
+        recall=[dict(q="What does findByCategoryAndPriceLessThan become?", a="WHERE category = ? AND price < ?."),
+                dict(q="What does findById return?", a="An Optional of the entity.")],
+        video=dict(youtube_id="GVeY08vUiPE", title="Ultimate Guide: Derived Queries with Spring Data JPA",
+                   channel="Thorben Janssen", checked_on="2026-12-03", author_must_watch=True,
+                   why="Explains how Spring Data JPA builds queries from repository method names.")),
+    "spring-a1": dict(
+        from_zero="Validation is the security check at the door, the advice class is the one information desk that "
+                  "answers every complaint the same way, and tests are fire drills of different sizes.",
+        memory_trick="@Valid at the door, one advice for errors, smallest test that proves it.",
+        career_hack="Describe your test pyramid: many plain unit tests, some @WebMvcTest and @DataJpaTest slices, and a few "
+                    "@SpringBootTests.",
+        recall=[dict(q="What status does a failed @Valid check give?", a="400 Bad Request."),
+                dict(q="Which test starts only the web layer?", a="@WebMvcTest (with MockMvc).")],
+        video=dict(youtube_id="hLlGAQ5NfTE",
+                   title="Global Exception Handling Spring Boot with Controller advice | Exception Handling in Spring Boot",
+                   channel="Code Decode", checked_on="2026-12-03", author_must_watch=True,
+                   why="Shows mapping exceptions to responses in one @ControllerAdvice class.")),
+    # ------------------------------------------------------------------ Terraform (SK033), lesson batch 5
+    "tf-b1": dict(
+        from_zero="Terraform is an architect's plan for a building site: you draw what should exist, the site manager shows "
+                  "the list of works (plan), and builds only after you sign it (apply).",
+        memory_trick="Init, plan, apply. Plus adds, tilde changes, minus removes, minus-plus replaces.",
+        career_hack="Say you always read the plan, especially every -/+ and - line, before applying; it is the habit "
+                    "interviewers look for.",
+        recall=[dict(q="What does terraform plan change?", a="Nothing; it only shows the changes."),
+                dict(q="How does a -/+ line count in the summary?", a="Once to add and once to destroy.")],
+        video=dict(youtube_id="HmxkYNv1ksg", title="Terraform Explained",
+                   channel="IBM Technology", checked_on="2026-12-03", author_must_watch=True,
+                   why="Explains infrastructure as code and the Terraform workflow at a high level.")),
+    "tf-b2": dict(
+        from_zero="References are like 'the room next to the kitchen' on a building plan: you cannot build that room until "
+                  "the kitchen exists, but the garden shed can be built at the same time.",
+        memory_trick="type.name is the address; type.name.attribute is a reference and an arrow.",
+        career_hack="Mention that you never hard-code ids between resources; references keep the order and the link "
+                    "correct.",
+        recall=[dict(q="What is the address of resource \"aws_s3_bucket\" \"logs\"?", a="aws_s3_bucket.logs."),
+                dict(q="What decides the order of creation?", a="References between resources.")],
+        video=dict(youtube_id="l5k1ai_GBDE", title="Terraform explained in 15 mins | Terraform Tutorial for Beginners",
+                   channel="TechWorld with Nana", checked_on="2026-12-03", author_must_watch=True,
+                   why="Introduces providers, resources and the Terraform workflow with examples.")),
+    "tf-i1": dict(
+        from_zero="Variables are the blanks on a form, tfvars files are filled-in copies for each office, and the command "
+                  "line is a handwritten correction that beats everything printed.",
+        memory_trick="Default, TF_VAR_, tfvars, auto.tfvars, command line: the last one wins.",
+        career_hack="Say that secrets come from TF_VAR_ environment variables in CI and are marked sensitive, never "
+                    "written in tfvars files.",
+        recall=[dict(q="Which wins: terraform.tfvars or TF_VAR_env?", a="terraform.tfvars."),
+                dict(q="How is a local read?", a="local.name (singular).")],
+        video=dict(youtube_id="RI0Ki5IRWKM", title="Terraform Tutorial | Input, Output and Local Variables | Part 2",
+                   channel="techieandtravel", checked_on="2026-12-03", author_must_watch=True,
+                   why="Covers input variables, outputs and locals.")),
+    "tf-i2": dict(
+        from_zero="The state is a library's catalogue: it says which book on which shelf belongs to which entry. Lose it, "
+                  "and the librarian thinks every book is new; let two librarians edit it at once, and it gets corrupted.",
+        memory_trick="Code vs state vs reality. Remote, versioned, locked. Move, don't rename.",
+        career_hack="Mention remote state with locking and moved/import blocks; it shows you have used Terraform with a "
+                    "team.",
+        recall=[dict(q="What does plan do with an address that is in the state but not in the code?", a="Destroys it."),
+                dict(q="Why lock the state?", a="So two runs can never change it at the same time.")],
+        video=dict(youtube_id="eQu3dHJNJa8",
+                   title="Terraform Remote State Explained | S3 Backend, DynamoDB Locking & State Commands",
+                   channel="Madhukar Reddy", checked_on="2026-12-03", author_must_watch=True,
+                   why="Explains remote state in S3, locking and state commands. It shows DynamoDB locking; the lesson "
+                       "also names S3's own lock file, used by current versions.")),
+    "tf-i3": dict(
+        from_zero="count numbers seats in a row: when someone in the middle leaves, everyone after them moves a seat. "
+                  "for_each puts name cards on the seats, so nobody else moves.",
+        memory_trick="count by position, for_each by name, modules by folder.",
+        career_hack="Explain why you prefer for_each for named things; the 'count shifts the list' problem is a common "
+                    "interview question.",
+        recall=[dict(q="What is the address of the copy with key api under for_each?", a="aws_instance.app[\"api\"]."),
+                dict(q="How do you read a module's output?", a="module.<name>.<output>.")],
+        video=dict(youtube_id="y5u0nixenuk", title="Choosing Between Count and For-Each",
+                   channel="Ned in the Cloud", checked_on="2026-12-03", author_must_watch=True,
+                   why="Compares count and for_each and when to use each.")),
+    "tf-a1": dict(
+        from_zero="A safe change is like surgery: the plan is the checklist read aloud, prevent_destroy is the lock on the "
+                  "wrong organ, and version constraints make sure the same instruments are used every time.",
+        memory_trick="Plan in the PR, apply the saved plan. Pin with ~>. Guard with lifecycle.",
+        career_hack="Describe a pull-request workflow where CI plans and applies with a least-privilege role; it shows you "
+                    "can run Terraform safely in production.",
+        recall=[dict(q="What does ~> 5.31 allow?", a="5.31 and later 5.x versions, but not 6.0."),
+                dict(q="What does create_before_destroy change?", a="The new resource is created before the old one is "
+                     "destroyed.")],
+        video=dict(youtube_id="7hdyw5hoHOc",
+                   title="Terraform Resource Replacement Triggers| ForceNew, -/+, create_before_destroy, replace_triggered_by",
+                   channel="Fierem", checked_on="2026-12-03", author_must_watch=True,
+                   why="Explains why some changes force a replacement and how create_before_destroy changes it.")),
 }
 
 # ---------------------------------------------------------------------------------------------- interactive exercises
@@ -3928,6 +4075,369 @@ EXERCISES = {
              hint="Find the Pod, read its events, read its last logs, then fix and watch.",
              explanation="Status first, then the events, then the crashed container's logs; fix through the manifest and "
                          "watch the new Pods start."),
+    ],
+    # ------------------------------------------------------------------ Spring Boot (SK022), lesson batch 5: the java
+    # exercises are RUN, and they are PLAIN JAVA (no Spring class is compiled or run; Spring is not installed). Answers
+    # about Spring itself are proven by calculation with models of the documented rules, or checked by structure only.
+    "spring-b1": [
+        dict(id="spring-b1-e1", type="predict_output", language="text",
+             prompt="Which of these classes are found by component scanning?",
+             code="@SpringBootApplication is on com.shop.ShopApplication\n\ncom.shop.web.OrderController\n"
+                  "com.shop.service.OrderService\ncom.shopping.Cart\ncom.payments.PaymentClient",
+             options=["OrderController and OrderService", "All four", "OrderController, OrderService and Cart",
+                      "Only OrderController"], answer=0,
+             hint="Scanning covers com.shop and its sub-packages. Is com.shopping a sub-package of com.shop?",
+             explanation="com.shop.web and com.shop.service are sub-packages of com.shop. com.shopping only starts with the "
+                         "same letters, and com.payments is elsewhere."),
+        dict(id="spring-b1-e2", type="find_bug", language="text", prompt="Which description is wrong?",
+             lines=["A starter brings a tested set of libraries for one job",
+                    "Auto-configuration replaces any bean you define yourself",
+                    "@SpringBootApplication turns on component scanning",
+                    "SpringApplication.run starts the container and the embedded server"],
+             answer=1, fix="Auto-configuration backs off when you define your own bean of that type",
+             hint="Whose bean wins: yours or the automatic one?",
+             explanation="Auto-configuration is conditional: when you define a bean of that type, the automatic one is "
+                         "not created."),
+        dict(id="spring-b1-e3", type="predict_output", language="text",
+             prompt="Which auto-configurations create a bean in this application?",
+             code="classpath: spring-boot-starter-web, spring-boot-starter-data-jpa, h2\nyour beans: DataSource\n\n"
+                  "auto-configuration    needs on the classpath     backs off if you defined\n"
+                  "web server            spring-boot-starter-web    ServletWebServerFactory\n"
+                  "DataSource            h2                         DataSource\n"
+                  "Jackson ObjectMapper  spring-boot-starter-web    ObjectMapper",
+             options=["web server and Jackson ObjectMapper", "All three", "Only DataSource", "Only web server"], answer=0,
+             hint="An auto-configuration needs its library AND must not find your own bean of that type.",
+             explanation="All three libraries are present, but you defined a DataSource, so that auto-configuration backs "
+                         "off. The web server and the ObjectMapper are created."),
+    ],
+    "spring-b2": [
+        dict(id="spring-b2-e1", type="predict_output", language="java",
+             prompt="Greeter gets its Clock through the constructor (the given code). This plain-Java test injects a fake "
+                    "clock. What does it print?",
+             setup="interface Clock {\n    int hour();\n}\n\nclass Greeter {\n    private final Clock clock;\n"
+                   "    Greeter(Clock clock) {\n        this.clock = clock;\n    }\n    String greet() {\n"
+                   "        return clock.hour() < 12 ? \"Good morning\" : \"Good afternoon\";\n    }\n}",
+             code="Greeter g = new Greeter(() -> 15);\nSystem.out.println(g.greet());",
+             options=["Good afternoon", "Good morning", "compile error", "NullPointerException"], answer=0,
+             hint="The fake clock always says 15. Is that before 12?",
+             explanation="The fake returns 15, so greet() answers Good afternoon. Because the clock is injected, the test "
+                         "controls the time without Spring and without waiting for the afternoon."),
+        dict(id="spring-b2-e2", type="fill_blank", language="java",
+             prompt="Complete the constructor so the injected Notifier is stored in the final field.",
+             code="interface Notifier {\n    String send(String message);\n}\n\nclass OrderService {\n"
+                  "    private final Notifier notifier;\n\n    OrderService(Notifier notifier) {\n        ____ = notifier;\n"
+                  "    }\n\n    String place(String id) {\n        return notifier.send(\"Order \" + id + \" placed\");\n"
+                  "    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n"
+                  "        OrderService service = new OrderService(message -> \"email: \" + message);\n"
+                  "        System.out.println(service.place(\"7\"));\n    }\n}",
+             expected_output="email: Order 7 placed", answers=["this.notifier"],
+             hint="The parameter and the field have the same name. How do you name the field?",
+             explanation="this.notifier is the field; notifier alone is the parameter. A final field must be set in the "
+                         "constructor, so the plain notifier = notifier would not even compile."),
+        dict(id="spring-b2-e3", type="predict_output", language="text",
+             prompt="These are the constructors of four beans. What happens at startup?",
+             code="OrderService(PaymentService payments)\nPaymentService(InvoiceService invoices)\n"
+                  "InvoiceService(OrderService orders)\nMailService()",
+             options=["Startup fails: OrderService, PaymentService and InvoiceService form a cycle",
+                      "All four beans are created", "Startup fails: MailService has no dependencies",
+                      "OrderService is created without PaymentService"], answer=0,
+             hint="Follow the arrows from OrderService. Do you come back to it?",
+             explanation="OrderService needs PaymentService, which needs InvoiceService, which needs OrderService: none can "
+                         "be created first. MailService alone is fine."),
+    ],
+    "spring-i1": [
+        dict(id="spring-i1-e1", type="predict_output", language="text",
+             prompt="What does Spring answer to this request?",
+             code="@RequestMapping(\"/api/orders\")\n  @GetMapping                -> list()\n"
+                  "  @GetMapping(\"/{id}\")       -> get(id)\n  @PostMapping               -> create(body)\n"
+                  "  @DeleteMapping(\"/{id}\")    -> delete(id)\n\nrequest: PUT /api/orders/42",
+             options=["405 Method Not Allowed", "404 Not Found", "get(id) with id = 42", "delete(id) with id = 42"],
+             answer=0,
+             hint="Does any mapping match the path /api/orders/42? Does one of them match PUT?",
+             explanation="The path matches /{id}, but only for GET and DELETE, so Spring answers 405, not 404."),
+        dict(id="spring-i1-e2", type="find_bug", language="java",
+             prompt="The controller logic should answer 404 for an order that does not exist, but the program prints "
+                    "200 Lamp, 200 not found. Which line is wrong?",
+             lines=["import java.util.*;", "class OrderService {",
+                    "    private final Map<Integer, String> orders = Map.of(1, \"Pen\", 2, \"Lamp\");",
+                    "    Optional<String> find(int id) { return Optional.ofNullable(orders.get(id)); }", "}",
+                    "public class Main {", "    static String respond(OrderService service, int id) {",
+                    "        return service.find(id).map(item -> \"200 \" + item).orElse(\"200 not found\");", "    }",
+                    "    public static void main(String[] args) {", "        OrderService service = new OrderService();",
+                    "        System.out.println(respond(service, 2) + \", \" + respond(service, 9));", "    }", "}"],
+             answer=7, fix="        return service.find(id).map(item -> \"200 \" + item).orElse(\"404 not found\");",
+             expected_output="200 Lamp, 404 not found",
+             hint="Which status should the empty Optional become?",
+             explanation="An order that is not found must give 404, not 200 with an error text. In Spring this is "
+                         "ResponseEntity.notFound().build()."),
+        dict(id="spring-i1-e3", type="order_steps", language="text",
+             prompt="Put the steps of handling POST /api/orders in order.",
+             lines=["DispatcherServlet receives the request", "It finds the handler mapped to POST /api/orders",
+                    "Jackson turns the JSON body into an OrderRequest (@RequestBody)", "The controller calls the service",
+                    "The controller returns ResponseEntity.created(...) with the saved order",
+                    "Jackson writes the order as JSON and the client gets 201"],
+             hint="The body can only be read once the handler (and its parameter types) is known.",
+             explanation="The request is received, routed, its body converted, the work done by the service, and the "
+                         "result written back with 201."),
+    ],
+    "spring-i2": [
+        dict(id="spring-i2-e1", type="predict_output", language="text",
+             prompt="Which port does the application use?",
+             code="application.properties:        server.port=8080\napplication-prod.properties:   server.port=80\n"
+                  "environment:                   SERVER_PORT=9090\nactive profile:                prod\n"
+                  "command line:                  (none)",
+             options=["9090", "80", "8080", "8081"], answer=0,
+             hint="Order, from lowest: application.properties, the profile's file, environment variables, command line.",
+             explanation="The prod file (80) beats application.properties (8080), and the environment variable SERVER_PORT "
+                         "(9090) beats both files."),
+        dict(id="spring-i2-e2", type="fill_blank", language="java",
+             prompt="In plain Java, complete the line so a missing key falls back to LKR, the same idea as "
+                    "@Value(\"${shop.currency:LKR}\").",
+             code="Map<String, String> props = Map.of(\"shop.name\", \"Nova Shop\");\n"
+                  "String currency = props.____(\"shop.currency\", \"LKR\");\n"
+                  "System.out.println(props.get(\"shop.name\") + \" \" + currency);",
+             expected_output="Nova Shop LKR", answers=["getOrDefault"],
+             hint="Which Map method takes a key and a default value?",
+             explanation="getOrDefault returns LKR because shop.currency is missing. This is plain Java; Spring's @Value "
+                         "default works the same way for properties."),
+        dict(id="spring-i2-e3", type="find_bug", language="text",
+             prompt="Startup fails with 'Could not resolve placeholder'. The team wants LKR when the property is missing. "
+                    "Which line is wrong?",
+             lines=["# application.properties", "shop.name=Nova Shop", "shop.delivery-fee=350", "# ShopSettings.java",
+                    "@Value(\"${shop.name}\") String name;", "@Value(\"${shop.delivery-fee}\") int fee;",
+                    "@Value(\"${shop.currency}\") String currency;"],
+             answer=6, fix="@Value(\"${shop.currency:LKR}\") String currency;",
+             hint="Which key is not in application.properties?",
+             explanation="shop.currency is set nowhere and has no default, so startup fails. ${shop.currency:LKR} falls "
+                         "back to LKR."),
+    ],
+    "spring-i3": [
+        dict(id="spring-i3-e1", type="predict_output", language="text", prompt="Which products does this call return?",
+             code="product table:\nid  name       category   price\n1   Pen        desk       150\n"
+                  "2   Lamp       desk       2000\n3   Chair      furniture  4500\n4   Organizer  desk       900\n"
+                  "5   Monitor    desk       38000\n\n"
+                  "repository.findByCategoryAndPriceLessThanOrderByPriceAsc(\"desk\", 5000)",
+             options=["Pen, Organizer, Lamp", "Pen, Lamp, Organizer", "Pen, Organizer, Lamp, Chair", "Monitor"], answer=0,
+             hint="WHERE category = 'desk' AND price < 5000, then ORDER BY price ASC.",
+             explanation="Chair is not desk and Monitor is not under 5000. The rest, cheapest first: Pen 150, Organizer 900, "
+                         "Lamp 2000."),
+        dict(id="spring-i3-e2", type="fill_blank", language="text",
+             prompt="Complete the derived query method so it returns the products cheaper than the given price.",
+             code="interface ProductRepository extends JpaRepository<Product, Long> {\n"
+                  "    List<Product> findByPrice____(int price);\n}",
+             answers=["LessThan"],
+             hint="The keyword is the name of the comparison 'price < ?'.",
+             explanation="findByPriceLessThan becomes WHERE price < ?."),
+        dict(id="spring-i3-e3", type="predict_output", language="java",
+             prompt="The repository (the given code, a plain-Java stand-in) returns Optional like JpaRepository.findById. "
+                    "What does this print?",
+             setup="class ProductRepository {\n    private final Map<Long, String> rows = Map.of(1L, \"Pen\", 2L, \"Lamp\");\n"
+                   "    Optional<String> findById(long id) {\n        return Optional.ofNullable(rows.get(id));\n    }\n}",
+             code="ProductRepository repo = new ProductRepository();\nString a = repo.findById(2L).orElse(\"none\");\n"
+                  "String b = repo.findById(7L).map(String::toUpperCase).orElse(\"none\");\nSystem.out.println(a + \" \" + b);",
+             options=["Lamp none", "Lamp NONE", "none none", "NullPointerException"], answer=0,
+             hint="map runs only when a value is present; orElse gives the fallback as it is.",
+             explanation="Id 2 is Lamp. Id 7 is missing, so map is skipped and orElse gives none (not upper-cased)."),
+    ],
+    "spring-a1": [
+        dict(id="spring-a1-e1", type="predict_output", language="java",
+             prompt="The given code checks the same rules as @NotBlank and @Min(1), in plain Java. What does this print?",
+             setup="record OrderRequest(String item, int qty) {}\n\nclass Validator {\n"
+                   "    static List<String> errors(OrderRequest r) {\n        List<String> out = new ArrayList<>();\n"
+                   "        if (r.item() == null || r.item().isBlank()) out.add(\"item must not be blank\");\n"
+                   "        if (r.qty() < 1) out.add(\"qty must be at least 1\");\n        return out;\n    }\n}",
+             code="int good = Validator.errors(new OrderRequest(\"Pen\", 2)).size();\n"
+                  "int bad = Validator.errors(new OrderRequest(\" \", 0)).size();\nSystem.out.println(good + \" \" + bad);",
+             options=["0 2", "0 1", "1 2", "0 0"], answer=0,
+             hint="Is \" \" blank? Is 0 at least 1?",
+             explanation="The first request breaks no rule. The second breaks both: \" \" is blank and 0 is below 1. With "
+                         "@Valid, Spring would answer 400 for it."),
+        dict(id="spring-a1-e2", type="find_bug", language="java",
+             prompt="This plain-Java method maps exceptions to statuses like an @ExceptionHandler class. Bad input should "
+                    "give 400, but the program prints 404 404 500. Which line is wrong?",
+             lines=["class OrderNotFoundException extends RuntimeException {}",
+                    "class ValidationException extends RuntimeException {}", "public class Main {",
+                    "    static int statusFor(RuntimeException e) {",
+                    "        if (e instanceof OrderNotFoundException) return 404;",
+                    "        if (e instanceof ValidationException) return 404;", "        return 500;", "    }",
+                    "    public static void main(String[] args) {",
+                    "        System.out.println(statusFor(new OrderNotFoundException()) + \" \" + "
+                    "statusFor(new ValidationException()) + \" \" + statusFor(new IllegalStateException()));",
+                    "    }", "}"],
+             answer=5, fix="        if (e instanceof ValidationException) return 400;", expected_output="404 400 500",
+             hint="Which status means the client sent bad input?",
+             explanation="Validation errors are the client's fault: 400 Bad Request. 404 is for a missing resource, and "
+                         "anything unexpected stays 500."),
+        dict(id="spring-a1-e3", type="predict_output", language="text",
+             prompt="Which kind of test fits this goal best?",
+             code="Goal: check that POST /api/orders answers 400 for an empty item, through MockMvc,\n"
+                  "without starting the database.",
+             options=["@WebMvcTest", "@SpringBootTest", "@DataJpaTest", "A plain JUnit test of OrderService"], answer=0,
+             hint="Which slice starts only the controllers?",
+             explanation="@WebMvcTest starts the web layer only and provides MockMvc; @SpringBootTest would start "
+                         "everything, and a plain unit test has no HTTP layer."),
+    ],
+    # ------------------------------------------------------------------ Terraform (SK033), lesson batch 5: never run
+    # (no terraform binary, no cloud, no HCL engine); computable answers are proven by calculation with models of single
+    # documented rules on the text shown (test_batch5_proofs), the rest are checked by structure only.
+    "tf-b1": [
+        dict(id="tf-b1-e1", type="predict_output", language="text", prompt="What is the summary line of this plan?",
+             code="  + resource \"aws_s3_bucket\" \"logs\" {\n  + resource \"aws_iam_role\" \"ci\" {\n"
+                  "-/+ resource \"aws_instance\" \"web\" {\n  ~ resource \"aws_security_group\" \"web\" {",
+             options=["Plan: 3 to add, 1 to change, 1 to destroy.", "Plan: 2 to add, 2 to change, 0 to destroy.",
+                      "Plan: 3 to add, 1 to change, 0 to destroy.", "Plan: 2 to add, 1 to change, 1 to destroy."],
+             answer=0,
+             hint="A -/+ replacement counts once to add and once to destroy.",
+             explanation="Two creations plus the replacement's new instance make 3 to add; the security group is 1 change; "
+                         "the replaced instance is 1 to destroy."),
+        dict(id="tf-b1-e2", type="order_steps", language="text",
+             prompt="Put the steps of a first Terraform change in order.",
+             lines=["Write the .tf files", "terraform init", "terraform fmt and terraform validate",
+                    "terraform plan -out=tfplan", "Read every line of the plan", "terraform apply tfplan"],
+             hint="Providers must be downloaded before anything can be validated or planned.",
+             explanation="Write, init (providers and backend), check the files, save a plan, review it, and apply exactly "
+                         "that plan."),
+        dict(id="tf-b1-e3", type="find_bug", language="text", prompt="Which description is wrong?",
+             lines=["terraform init downloads the providers and sets up the backend",
+                    "terraform plan changes the real infrastructure",
+                    "terraform apply makes the changes and updates the state",
+                    "terraform destroy removes everything the configuration manages"],
+             answer=1, fix="terraform plan only shows the changes; apply makes them",
+             hint="Which command is safe to run at any time?",
+             explanation="plan changes nothing: it compares and lists. apply makes the changes."),
+    ],
+    "tf-b2": [
+        dict(id="tf-b2-e1", type="predict_output", language="text", prompt="In which order can Terraform create these?",
+             code="resource \"aws_vpc\" \"main\" {\n  cidr_block = \"10.0.0.0/16\"\n}\n"
+                  "resource \"aws_subnet\" \"app\" {\n  vpc_id     = aws_vpc.main.id\n  cidr_block = \"10.0.1.0/24\"\n}\n"
+                  "resource \"aws_instance\" \"web\" {\n  subnet_id = aws_subnet.app.id\n}\n"
+                  "resource \"aws_s3_bucket\" \"logs\" {\n  bucket = \"nova-logs\"\n}",
+             options=["aws_vpc.main and aws_s3_bucket.logs first (together), then aws_subnet.app, then aws_instance.web",
+                      "aws_vpc.main, then aws_subnet.app, then aws_instance.web, then aws_s3_bucket.logs",
+                      "All four at the same time",
+                      "aws_instance.web first, then aws_subnet.app, then aws_vpc.main"], answer=0,
+             hint="Only references create an order. Does the bucket refer to anything?",
+             explanation="The subnet refers to the VPC and the instance to the subnet. The bucket refers to nothing, so it "
+                         "is created together with the VPC."),
+        dict(id="tf-b2-e2", type="fill_blank", language="text",
+             prompt="Complete the reference so versioning is turned on for the reports bucket.",
+             code="resource \"aws_s3_bucket\" \"reports\" {\n  bucket = \"nova-reports-2026\"\n}\n\n"
+                  "resource \"aws_s3_bucket_versioning\" \"reports\" {\n  bucket = ____.id\n"
+                  "  versioning_configuration {\n    status = \"Enabled\"\n  }\n}",
+             answers=["aws_s3_bucket.reports"],
+             hint="A reference starts with the other resource's address: type.name.",
+             explanation="aws_s3_bucket.reports.id is the bucket's id, and the reference makes versioning wait for the "
+                         "bucket."),
+        dict(id="tf-b2-e3", type="find_bug", language="text",
+             prompt="terraform validate reports 'Reference to undeclared resource'. Which line is wrong?",
+             lines=["resource \"aws_vpc\" \"main\" {", "  cidr_block = \"10.0.0.0/16\"", "}",
+                    "resource \"aws_subnet\" \"app\" {", "  vpc_id     = aws_vpc.primary.id",
+                    "  cidr_block = \"10.0.1.0/24\"", "}"],
+             answer=4, fix="  vpc_id     = aws_vpc.main.id",
+             hint="Compare the reference with the addresses that are declared.",
+             explanation="The VPC is declared as aws_vpc.main; aws_vpc.primary does not exist."),
+    ],
+    "tf-i1": [
+        dict(id="tf-i1-e1", type="predict_output", language="text", prompt="Which value does var.instance_type get?",
+             code="variable \"instance_type\" {\n  default = \"t3.micro\"\n}\n\nTF_VAR_instance_type=t3.small\n"
+                  "terraform.tfvars: instance_type = \"t3.medium\"\ncommand: terraform plan",
+             options=["t3.medium", "t3.small", "t3.micro", "t3.large"], answer=0,
+             hint="From lowest: default, TF_VAR_ environment variable, terraform.tfvars, command line.",
+             explanation="terraform.tfvars beats the environment variable and the default, and no -var was given."),
+        dict(id="tf-i1-e2", type="fill_blank", language="text",
+             prompt="Complete the bucket name so it uses the local value.",
+             code="variable \"env\" {\n  default = \"prod\"\n}\n\nlocals {\n  name_prefix = \"nova-${var.env}\"\n}\n\n"
+                  "resource \"aws_s3_bucket\" \"logs\" {\n  bucket = \"${local.____}-logs\"\n}",
+             answers=["name_prefix"],
+             hint="Use the name declared inside the locals block.",
+             explanation="local.name_prefix is nova-prod, so the bucket is nova-prod-logs."),
+        dict(id="tf-i1-e3", type="find_bug", language="text",
+             prompt="The database password must not appear in the plan or apply output. Which line is wrong?",
+             lines=["output \"db_password\" {", "  value     = random_password.db.result", "  sensitive = false", "}"],
+             answer=2, fix="  sensitive = true",
+             hint="Which setting hides a value in the output?",
+             explanation="sensitive = true hides the value in plan and apply output. It is still stored in the state, which "
+                         "must therefore be protected."),
+    ],
+    "tf-i2": [
+        dict(id="tf-i2-e1", type="predict_output", language="text", prompt="What does the next plan show?",
+             code="resource \"aws_instance\" \"web\" {\n  instance_type = \"t3.small\"\n}\n\n"
+                  "state:  instance_type = \"t3.small\"\nreal:   instance_type = \"t3.large\"   (changed in the console)",
+             options=["~ update in-place: instance_type t3.large -> t3.small", "No changes", "-/+ replace the instance",
+                      "~ update the code to t3.large"], answer=0,
+             hint="Terraform makes reality match the code, not the other way round.",
+             explanation="The change in the console is drift. The code says t3.small, so the plan updates the instance "
+                         "back in place."),
+        dict(id="tf-i2-e2", type="order_steps", language="text",
+             prompt="Put the steps of moving a local state to a remote S3 backend in order.",
+             lines=["Create a versioned S3 bucket for the state", "Add a backend \"s3\" block with use_lockfile = true",
+                    "Run terraform init -migrate-state", "Answer yes to copy the existing state",
+                    "Run terraform plan and check that it shows no changes"],
+             hint="The bucket must exist before Terraform can copy anything into it.",
+             explanation="Create the bucket, point the backend at it, let init copy the state, then check that nothing "
+                         "changed."),
+        dict(id="tf-i2-e3", type="predict_output", language="text", prompt="What does the plan's summary line say?",
+             code="terraform state list:\naws_instance.web\naws_s3_bucket.logs\n\nthe configuration now declares:\n"
+                  "aws_instance.app   (renamed from web, nothing else changed, no moved block)\naws_s3_bucket.logs",
+             options=["Plan: 1 to add, 0 to change, 1 to destroy.", "No changes.",
+                      "Plan: 0 to add, 1 to change, 0 to destroy.", "Plan: 2 to add, 0 to change, 2 to destroy."],
+             answer=0,
+             hint="An address in the code but not in the state is created; one in the state but not in the code is destroyed.",
+             explanation="aws_instance.app is new to Terraform and aws_instance.web disappeared, so the server is destroyed "
+                         "and created again. A moved block would make it 'No changes'."),
+    ],
+    "tf-i3": [
+        dict(id="tf-i3-e1", type="predict_output", language="text", prompt="What does the plan do?",
+             code="resource \"aws_instance\" \"app\" {\n  count = length(var.names)\n"
+                  "  tags  = { Name = var.names[count.index] }\n}\n\n"
+                  "var.names was [\"api\", \"worker\", \"cron\"] and is now [\"api\", \"cron\"]",
+             options=["aws_instance.app[1] changes worker -> cron and aws_instance.app[2] is destroyed",
+                      "aws_instance.app[1] is destroyed", "Nothing changes",
+                      "aws_instance.app[0] is destroyed and the others move up"], answer=0,
+             hint="With count, the address is the position in the list.",
+             explanation="Position 1 now holds cron instead of worker, and position 2 no longer exists. for_each would "
+                         "destroy only the worker."),
+        dict(id="tf-i3-e2", type="fill_blank", language="text",
+             prompt="Complete the address of the worker instance.",
+             code="resource \"aws_instance\" \"app\" {\n  for_each = toset([\"api\", \"worker\", \"cron\"])\n"
+                  "  tags     = { Name = each.key }\n}\n\n# the address of the worker instance:\naws_instance.app[____]",
+             answers=["\"worker\""],
+             hint="for_each copies are named by their key, as a string in quotes.",
+             explanation="aws_instance.app[\"worker\"]: for_each keys are strings, not numbers."),
+        dict(id="tf-i3-e3", type="find_bug", language="text",
+             prompt="terraform validate reports 'Unsupported attribute' on the module. Which line is wrong?",
+             lines=["# modules/network/outputs.tf", "output \"subnet_id\" {", "  value = aws_subnet.app.id", "}",
+                    "# main.tf", "module \"network\" {", "  source = \"./modules/network\"", "}",
+                    "resource \"aws_instance\" \"web\" {", "  subnet_id = module.network.subnet", "}"],
+             answer=9, fix="  subnet_id = module.network.subnet_id",
+             hint="Only declared outputs can be read from a module. What is the output called?",
+             explanation="The module declares the output subnet_id, so the reference is module.network.subnet_id."),
+    ],
+    "tf-a1": [
+        dict(id="tf-a1-e1", type="predict_output", language="text",
+             prompt="Which of the available versions does the constraint allow?",
+             code="required_providers {\n  aws = {\n    source  = \"hashicorp/aws\"\n    version = \"~> 5.31\"\n  }\n}\n\n"
+                  "available: 5.30.2, 5.31.4, 5.62.0, 6.0.0",
+             options=["5.31.4 and 5.62.0", "Only 5.31.4", "5.31.4, 5.62.0 and 6.0.0", "All four"], answer=0,
+             hint="~> 5.31 means at least 5.31 and below the next major version.",
+             explanation="5.30.2 is too old and 6.0.0 is a new major version; 5.31.4 and 5.62.0 are allowed."),
+        dict(id="tf-a1-e2", type="order_steps", language="text",
+             prompt="Put the steps of a reviewed infrastructure change in order.",
+             lines=["Open a pull request with the change", "CI runs terraform plan -out=tfplan and posts the plan",
+                    "A reviewer checks every -/+ and - line", "The pull request is merged after approval",
+                    "CI runs terraform apply tfplan"],
+             hint="Nothing is applied before the plan has been reviewed.",
+             explanation="The plan is produced and reviewed in the pull request, and only that saved plan is applied after "
+                         "the merge."),
+        dict(id="tf-a1-e3", type="find_bug", language="text", prompt="Which lifecycle rule is described wrongly?",
+             lines=["prevent_destroy: Terraform refuses any plan that would destroy the resource",
+                    "create_before_destroy: the new object is created before the old one is destroyed",
+                    "ignore_changes: Terraform deletes the listed attributes",
+                    "replace_triggered_by: the resource is replaced when a listed resource changes"],
+             answer=2, fix="ignore_changes: Terraform does not undo changes made elsewhere to the listed attributes",
+             hint="ignore_changes is about changes made outside Terraform.",
+             explanation="ignore_changes tells Terraform to leave those attributes alone when they change outside it; it "
+                         "never deletes them."),
     ],
 }
 
