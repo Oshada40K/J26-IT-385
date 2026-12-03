@@ -909,6 +909,218 @@ ENRICHMENT = {
         video=dict(youtube_id="2gT1dvbppg8", title="AWS CloudFormation for Beginners",
                    channel="Digital Cloud Training", checked_on="2026-12-03", author_must_watch=True,
                    why="Introduces CloudFormation templates and deploying a first stack.")),
+    # ------------------------------------------------------------------ React (SK018), lesson batch 4
+    "react-b1": dict(
+        from_zero="Components are LEGO bricks: you design a brick once (a function) and click copies of it together to "
+                  "build a whole page. JSX is the picture on the box showing what the brick looks like.",
+        memory_trick="Capital name, one root, braces for values.",
+        career_hack="Asked what JSX is, say it is syntax that compiles to JavaScript function calls, and mention the two "
+                    "rules people trip on: capital component names and className.",
+        recall=[dict(q="Why does <greeting /> not call your Greeting component?",
+                     a="Lower-case names are treated as HTML tags; components must start with a capital letter."),
+                dict(q="How do you return two sibling elements from a component?", a="Wrap them in a fragment <>...</> (or a parent element).")],
+        video=dict(youtube_id="QqiByoW1eik", title="#2 Components, JSX and Props - React Concepts Simplified",
+                   channel="Deeecode", checked_on="2026-12-03", author_must_watch=True,
+                   why="Explains components and JSX, with a short first look at props.")),
+    "react-b2": dict(
+        from_zero="Props are the order slip a waiter hands to the kitchen: the kitchen (the component) cooks what the slip "
+                  "says but never rewrites the slip.",
+        memory_trick="Down, not up. Strings in quotes, the rest in braces.",
+        career_hack="In code reviews, check that numbers are passed in braces and that no component changes its props; "
+                    "both are common sources of bugs.",
+        recall=[dict(q="What is the difference between price=\"500\" and price={500}?",
+                     a="The first is the string 500, the second is the number 500."),
+                dict(q="What does the children prop contain?", a="Whatever is written between the component's opening and closing tags.")],
+        video=dict(youtube_id="PHaECbrKgs0", title="Full React Tutorial #11 - Props",
+                   channel="Net Ninja", checked_on="2026-12-03", author_must_watch=True,
+                   why="Shows passing data from a parent component into a child with props.")),
+    "react-i1": dict(
+        from_zero="State is a whiteboard React keeps for each component. You never rub out the board yourself: you hand "
+                  "React a new note (the setter), and React redraws the component with it.",
+        memory_trick="Set, don't change. New array, new object. Updater when it depends on before.",
+        career_hack="Interviewers often show setCount(count + 1) called twice and ask the result. Explain the render "
+                    "snapshot and answer with the updater form.",
+        recall=[dict(q="Why must you not use items.push(x) on state?",
+                     a="It changes the old array; React compares values and may not re-render, and old references change too."),
+                dict(q="What is wrong with onClick={save()}?", a="It calls save while rendering instead of passing the function.")],
+        video=dict(youtube_id="lwFluBLxZdA", title="Learn useState in 8 Minutes - React Hooks Explained (2023)",
+                   channel="Lukas | Web Development & Design", checked_on="2026-12-03", author_must_watch=True,
+                   why="A short explanation of useState, setters and when components render again.")),
+    "react-i2": dict(
+        from_zero="Keys are name tags at a party: if people swap seats, React still knows who is who. Using seat numbers "
+                  "(the index) as name tags mixes people up when someone leaves.",
+        memory_trick="Map with a key; filter first; zero is a number, so compare it.",
+        career_hack="Be ready to explain why the index is a bad key when a list can be reordered, and the {count && ...} "
+                    "zero bug.",
+        recall=[dict(q="What makes a good key?", a="A value that is unique among siblings and stable for the same item, usually its id."),
+                dict(q="Why can {count && <Badge />} show a 0?", a="When count is 0 the expression is 0, and React renders numbers.")],
+        video=dict(youtube_id="nzPUbRPVp5U", title="React JS Tutorial - #6 - Lists & Conditionals",
+                   channel="Austin Davis", checked_on="2026-12-03", author_must_watch=True,
+                   why="Covers rendering lists with map and showing elements conditionally.")),
+    "react-i3": dict(
+        from_zero="An effect is a note you leave for after the meal is served: 'once the plates are on the table, call the "
+                  "supplier'. The cleanup is cancelling that call if the order changes.",
+        memory_trick="Render first, effect after. Deps decide when; cleanup undoes.",
+        career_hack="When asked about useEffect, mention the dependency array, the cleanup, and race conditions in data "
+                    "fetching; that shows you have used it in real code.",
+        recall=[dict(q="When does an effect with [userId] run?", a="After the first render and after any render where userId changed."),
+                dict(q="When does the cleanup run?", a="Before the effect runs again and when the component is removed.")],
+        video=dict(youtube_id="0ZJgIjIuY7U", title="Learn useEffect In 13 Minutes",
+                   channel="Web Dev Simplified", checked_on="2026-12-03", author_must_watch=True,
+                   why="Explains when effects run, the dependency array and cleanup functions.")),
+    "react-a1": dict(
+        from_zero="Context is a building's intercom: instead of passing a message from flat to flat (prop drilling), the "
+                  "front desk (the Provider) speaks and every flat that listens (useContext) hears it.",
+        memory_trick="One owner per state. Drill too deep? Use context. Repeat logic? Write a use... hook.",
+        career_hack="In design discussions, say where each piece of state lives and why; it shows you think about data flow, "
+                    "not only about components.",
+        recall=[dict(q="What does useContext return without a Provider above?", a="The default value given to createContext."),
+                dict(q="Do two components that call the same custom hook share its state?", a="No; each call has its own state.")],
+        video=dict(youtube_id="FpNfvbNYPsg", title="React useContext() hook introduction 🧗‍♂️",
+                   channel="Bro Code", checked_on="2026-12-03", author_must_watch=True,
+                   why="Introduces context and useContext as the fix for prop drilling.")),
+    # ------------------------------------------------------------------ CI/CD (SK032), lesson batch 4
+    "cicd-b1": dict(
+        from_zero="A pipeline is a car factory's line: every car (change) passes the same stations, and a car that fails the "
+                  "brake test never reaches the paint shop, let alone the showroom.",
+        memory_trick="Integrate often, test always. Delivery asks; deployment just goes.",
+        career_hack="Asked about CI/CD in an interview, describe a pipeline you used: its stages, what failed most often, "
+                    "and whether releases were delivery or deployment.",
+        recall=[dict(q="What happens to later stages when the test stage fails?", a="They are skipped and the team is told."),
+                dict(q="What is the one difference between continuous delivery and continuous deployment?",
+                     a="Delivery needs a manual approval to release; deployment releases automatically.")],
+        video=dict(youtube_id="wbnOmXWyd9E",
+                   title="Continuous Integration vs. Continuous Delivery vs Continuous Deployment: What Are The Differences?",
+                   channel="CircleCI", checked_on="2026-12-03", author_must_watch=True,
+                   why="Compares the three practices; it comes from a CI vendor but explains the ideas, not the product.")),
+    "cicd-b2": dict(
+        from_zero="Each command raises a flag when it finishes: green (0) or red (anything else). The pipeline only looks "
+                  "at the last flag of a step, unless you tell the step to stop at the first red one (set -e).",
+        memory_trick="Zero is good. -e stops early. && on success, || on failure.",
+        career_hack="When a pipeline is green but the app is broken, say you would check the step scripts for swallowed "
+                    "exit codes: a missing set -e or an || true.",
+        recall=[dict(q="What does set -e do?", a="It stops the script at the first command that fails."),
+                dict(q="What does test -f dist/app.js return when the file is missing?", a="A non-zero exit code (1).")],
+        video=dict(youtube_id="0O-Vu6-XRRY", title="🛑 Bash Error Handling Part 1 | Exit Codes & set -e Explained 🚀",
+                   channel="PythonPythonME", checked_on="2026-12-03", author_must_watch=True,
+                   why="Explains exit codes and set -e, the reason a pipeline step passes or fails.")),
+    "cicd-i1": dict(
+        from_zero="The on: block is a doorbell list: which events ring the bell (push, pull request), and filters are the "
+                  "rule 'only ring for visitors from these streets (branches) carrying these parcels (paths)'.",
+        memory_trick="One star stops at the slash; two stars go all the way down.",
+        career_hack="Mention path filters when asked how you kept CI fast in a monorepo: it shows you think about cost "
+                    "and feedback time.",
+        recall=[dict(q="Does release/* match release/2026/12?", a="No; * does not match /. release/** does."),
+                dict(q="For pull_request, what does branches: [main] check?", a="The branch the pull request will merge into.")],
+        video=dict(youtube_id="T56OFJLid8Y",
+                   title="Mastering GitHub Actions: Advanced Event Filtering (Branches, Paths & Types Explained)",
+                   channel="The DevOps Toolkit", checked_on="2026-12-03", author_must_watch=True,
+                   why="Covers branch, path and activity-type filters on workflow triggers.")),
+    "cicd-i2": dict(
+        from_zero="Jobs are cooks in separate kitchens: they work at the same time unless one waits for another's dish "
+                  "(needs). Dishes travel between kitchens in boxes (artifacts); the pantry (cache) just saves trips to the shop.",
+        memory_trick="Needs wait, failures skip, artifacts carry, caches speed up.",
+        career_hack="When asked how you sped up a pipeline, name parallel jobs with needs and a cache keyed on the "
+                    "lockfile, with the before and after times.",
+        recall=[dict(q="What happens to a job whose needed job failed?", a="It is skipped (unless it uses if: always())."),
+                dict(q="Why build the cache key from the lockfile's hash?", a="The key changes only when the dependencies change.")],
+        video=dict(youtube_id="H28tBI48-Rw", title="Caching Job Dependencies and Build Outputs – GitHub Actions Course",
+                   channel="ExamPro", checked_on="2026-12-03", author_must_watch=True,
+                   why="Shows caching dependencies and passing build outputs between jobs.")),
+    "cicd-i3": dict(
+        from_zero="Shipping a parcel: pack it (build), check it (test), show your ID at the post office (log in with a "
+                  "secret) and send it (push). The tracking number on the label is the commit SHA.",
+        memory_trick="Build once, tag with the SHA, push from main, keep keys secret.",
+        career_hack="Say that you never rebuild for production: you promote the tested image by its tag, and you can roll "
+                    "back by redeploying an earlier tag.",
+        recall=[dict(q="Why do pull requests not push the image?", a="Only reviewed, merged code on main should be published."),
+                dict(q="Where do registry credentials belong?", a="In the CI tool's encrypted secrets, used as ${{ secrets.NAME }}.")],
+        video=dict(youtube_id="R8_veQiYBjI", title="GitHub Actions Tutorial - Basic Concepts and CI/CD Pipeline with Docker",
+                   channel="TechWorld with Nana", checked_on="2026-12-03", author_must_watch=True,
+                   why="Builds a pipeline that builds a Docker image and pushes it to a registry.")),
+    "cicd-a1": dict(
+        from_zero="Blue-green is having a second stage ready and moving the audience in one go; canary is letting a few "
+                  "people into the new room first and watching their faces before opening the doors.",
+        memory_trick="Rolling batches, blue-green switches, canary samples. Roll back to the last tag.",
+        career_hack="In system-design interviews, pick a strategy, say what metric would stop it, and how you roll back. "
+                    "Quoting DORA metrics shows you measure delivery.",
+        recall=[dict(q="How many batches does a rolling update of 12 instances, 3 at a time, take?", a="4."),
+                dict(q="How is the change failure rate calculated?", a="Deployments that caused a failure divided by all deployments.")],
+        video=dict(youtube_id="Kmi4VfxRsvw", title="Blue-Green vs Canary vs Rolling Deploy Explained",
+                   channel="Thetips4you", checked_on="2026-12-03", author_must_watch=True,
+                   why="Compares blue-green, canary and rolling deployments (it uses Kubernetes files as examples).")),
+    # ------------------------------------------------------------------ ETL and Data Pipelines (SK047), lesson batch 4
+    "etl-b1": dict(
+        from_zero="A pipeline is a water system: water is collected from rivers (extract), cleaned at the treatment plant "
+                  "(transform) and stored in the town's tank (load), every day, without anyone carrying buckets.",
+        memory_trick="Read it, fix it, store it. ELT stores first, fixes later.",
+        career_hack="Asked what ETL is, give the three steps and one example from your own project, then say whether it "
+                    "was batch or streaming and why.",
+        recall=[dict(q="What is the difference between ETL and ELT?",
+                     a="ETL transforms before loading; ELT loads raw data and transforms it in the warehouse."),
+                dict(q="When do you choose streaming over batch?", a="When the data must be acted on within seconds or minutes.")],
+        video=dict(youtube_id="Va2l0JfySX4", title="ETL vs ELT - Extracting, Transforming, & Loading Data",
+                   channel="Cody Baldwin", checked_on="2026-12-03", author_must_watch=True,
+                   why="Explains the extract, transform and load steps and compares ETL with ELT.")),
+    "etl-b2": dict(
+        from_zero="Extracting is photocopying the supplier's papers: copy them exactly, keep the copy, and do the "
+                  "corrections on a second sheet later.",
+        memory_trick="csv for commas, json for nesting, everything from CSV is text.",
+        career_hack="Mention that you check the header and count the rows on every extract; it shows you have been bitten "
+                    "by a broken file before.",
+        recall=[dict(q="Why not use line.split(\",\") on CSV?", a="Quoted values can contain commas; the csv module handles them."),
+                dict(q="What type does csv.DictReader give for the value 42?", a="The string '42'.")],
+        video=dict(youtube_id="q5uM4VKywbA", title="Python Tutorial: CSV Module - How to Read, Parse, and Write CSV Files",
+                   channel="Corey Schafer", checked_on="2026-12-03", author_must_watch=True,
+                   why="Shows reading and writing CSV files with csv.reader and csv.DictReader.")),
+    "etl-i1": dict(
+        from_zero="Transforming is sorting the post: fix the addresses (normalise), throw out the copies (de-duplicate), and "
+                  "put letters without an address in a 'return to sender' box with a note (rejects), never in the bin.",
+        memory_trick="Strip, lower, convert; latest wins; reject with a reason.",
+        career_hack="Say that your transforms report rows in, out and rejected; interviewers for data roles look for that "
+                    "habit.",
+        recall=[dict(q="How do you keep the latest row for each key?",
+                     a="Sort by the update time and write each row into a dict keyed by the id; later rows replace earlier ones."),
+                dict(q="What must be true of the counts after a transform?", a="Rows in = rows out + rows rejected.")],
+        video=dict(youtube_id="Gax7xO77qA4", title="Data Cleaning in Python  (Duplicates and Inconsistent datatypes)",
+                   channel="JCharisTech", checked_on="2026-12-03", author_must_watch=True,
+                   why="Shows removing duplicates and fixing inconsistent types. It uses pandas, while this lesson uses "
+                       "plain Python; the cleaning ideas are the same.")),
+    "etl-i2": dict(
+        from_zero="An idempotent load is a light switch set to 'on': pressing 'on' again changes nothing. A watermark is a "
+                  "bookmark: next time you start reading after it, not before it.",
+        memory_trick="Upsert on a key; greater than the watermark; move the bookmark last.",
+        career_hack="When asked how you made a pipeline safe to rerun, describe the upsert key and the watermark, and say "
+                    "that you update the watermark only after a successful load.",
+        recall=[dict(q="What is excluded in an upsert?", a="The new row that could not be inserted because its key exists."),
+                dict(q="Why compare the watermark with > and not >=?", a="With >= the rows at the boundary are loaded again.")],
+        video=dict(youtube_id="U61te7ASn0g", title="Incremental vs Full Data Loads",
+                   channel="Cody Baldwin", checked_on="2026-12-03", author_must_watch=True,
+                   why="Compares full and incremental loads and when to use each.")),
+    "etl-a1": dict(
+        from_zero="Orchestration is cooking a meal with a recipe: you can chop the onions and boil the water at the same "
+                  "time, but the sauce waits for both, and if the gas goes out you try again; if the milk is sour you stop.",
+        memory_trick="Arrows, no circles. Retry timeouts, not bad data. Idempotent before retries.",
+        career_hack="Talk about a backfill you ran or would run: pause, rerun oldest first, check counts, resume. It shows "
+                    "operational experience.",
+        recall=[dict(q="Which failures should be retried?", a="Temporary ones, such as timeouts; bad input should fail at once."),
+                dict(q="What makes retries and backfills safe?", a="Idempotent tasks (upserts or delete-then-insert per date).")],
+        video=dict(youtube_id="lyiUNmOgDQc", title="What is a DAG in Apache Airflow? | Airflow DAG Explained for Beginners",
+                   channel="TechTrapture", checked_on="2026-12-03", author_must_watch=True,
+                   why="Explains DAGs using Apache Airflow; the lesson itself stays tool-neutral.")),
+    "etl-a2": dict(
+        from_zero="A pipeline is a delivery van; quality checks are opening a few boxes at the door. The van arriving on "
+                  "time does not mean the right goods are inside.",
+        memory_trick="Count, complete, unique, valid, fresh.",
+        career_hack="Describe one data incident and the check you added afterwards; it shows you own data quality, not just "
+                    "the code.",
+        recall=[dict(q="How do you check that ids are unique in Python?", a="len(set(ids)) == len(ids)."),
+                dict(q="What is the difference between a blocking check and a warning?",
+                     a="A blocking check stops the pipeline; a warning loads the data and alerts someone.")],
+        video=dict(youtube_id="6BPN7TnORIc", title="Data Quality as part of the Data Pipeline",
+                   channel="Dagster", checked_on="2026-12-03", author_must_watch=True,
+                   why="A talk on making data quality checks part of the pipeline; it comes from a tool vendor but "
+                       "argues for the practice.")),
 }
 
 # ---------------------------------------------------------------------------------------------- interactive exercises
@@ -1029,6 +1241,22 @@ _JAVA_CONNECTION = """class Connection implements AutoCloseable {
     void query() { System.out.println("query"); }
     @Override public void close() { System.out.println("close"); }
 }"""
+
+# Lesson batch 4 (ETL, etl-i2): data only. The exercise code is an SQL script (a load, then a SELECT); the runner runs
+# its statements in order and shows the rows of the last one (exercise_runner.sql_is_script).
+_SQL_ETL_STOCK = """CREATE TABLE stock (sku TEXT PRIMARY KEY, qty INTEGER, updated_at TEXT);
+INSERT INTO stock VALUES ('P1', 10, '2026-11-01'), ('B7', 4, '2026-11-01');
+CREATE TABLE staging (sku TEXT, qty INTEGER, updated_at TEXT);
+INSERT INTO staging VALUES ('B7', 9, '2026-11-02'), ('L3', 2, '2026-11-02');"""
+
+_SQL_ETL_SALES = """CREATE TABLE sales (id INTEGER, amount INTEGER, sold_at TEXT);
+INSERT INTO sales VALUES (1, 500, '2026-11-01 09:00'), (2, 300, '2026-11-01 17:30');
+CREATE TABLE source (id INTEGER, amount INTEGER, sold_at TEXT);
+INSERT INTO source VALUES (1, 500, '2026-11-01 09:00'), (2, 300, '2026-11-01 17:30'), (3, 700, '2026-11-02 10:15');
+CREATE TABLE watermark (last_loaded TEXT);
+INSERT INTO watermark VALUES ('2026-11-01 17:30');"""
+
+_JSX_IMPORT = 'import { renderToStaticMarkup } from "react-dom/server";'
 
 EXERCISES = {
     # ------------------------------------------------------------------ Programming Fundamentals (SK001)
@@ -2793,6 +3021,462 @@ EXERCISES = {
                     "Execute the change set", "Watch the stack events"],
              hint="Nothing changes until the change set has been reviewed and executed.",
              explanation="Edit and validate the template, create and review the change set, execute it, then watch the events."),
+    ],
+    # ------------------------------------------------------------------ React (SK018), lesson batch 4: jsx is run with
+    # the project's React through node (exercise_runner.run_jsx); text exercises are proven in test_batch4_proofs.
+    "react-b1": [
+        dict(id="react-b1-e1", type="predict_output", language="jsx", prompt="What does this print?",
+             code=_JSX_IMPORT + "\n\nfunction Price() {\n  const amount = 1200;\n  const qty = 3;\n"
+                  "  return <p>Total: {amount * qty} LKR</p>;\n}\n\nconsole.log(renderToStaticMarkup(<Price />));",
+             options=["<p>Total: 3600 LKR</p>", "<p>Total: {amount * qty} LKR</p>", "<p>Total: 1200 * 3 LKR</p>",
+                      "<p>Total: 12003 LKR</p>"], answer=0,
+             hint="Curly braces run the JavaScript expression inside them.",
+             explanation="{amount * qty} is evaluated, so the paragraph shows 3600."),
+        dict(id="react-b1-e2", type="fill_blank", language="jsx",
+             prompt="Complete the last line so the page shows the Badge component, not an unknown <badge> tag.",
+             code=_JSX_IMPORT + "\n\nfunction Badge() {\n  return <span>New</span>;\n}\n\n"
+                  "console.log(renderToStaticMarkup(<____ />));",
+             expected_output="<span>New</span>", answers=["Badge"],
+             hint="Components are used by their exact name, which starts with a capital letter.",
+             explanation="<Badge /> calls the component. <badge /> would be treated as an HTML tag and render <badge></badge>."),
+        dict(id="react-b1-e3", type="find_bug", language="jsx",
+             prompt="This component should show a title and a line of text, but the code does not compile. Which line is wrong?",
+             lines=[_JSX_IMPORT, "function Notice() {", "  return <h2>Sale</h2><p>Today only</p>;", "}",
+                    "console.log(renderToStaticMarkup(<Notice />));"], answer=2,
+             fix="  return <><h2>Sale</h2><p>Today only</p></>;", expected_output="<h2>Sale</h2><p>Today only</p>",
+             hint="How many root elements may a component return?",
+             explanation="Two siblings must be wrapped. A fragment <>...</> groups them without adding an element to the page."),
+    ],
+    "react-b2": [
+        dict(id="react-b2-e1", type="predict_output", language="jsx", prompt="What does this print?",
+             code=_JSX_IMPORT + "\n\nfunction Badge({ label = \"New\" }) {\n  return <span>{label}</span>;\n}\n\n"
+                  "console.log(renderToStaticMarkup(<div><Badge /><Badge label=\"Sale\" /></div>));",
+             options=["<div><span>New</span><span>Sale</span></div>", "<div><span>Sale</span><span>Sale</span></div>",
+                      "<div><span></span><span>Sale</span></div>", "<div><span>New</span><span>New</span></div>"], answer=0,
+             hint="The default is used only when the parent does not pass label.",
+             explanation="The first Badge gets no label, so the default New is used; the second gets Sale."),
+        dict(id="react-b2-e2", type="fill_blank", language="jsx",
+             prompt="Complete the Panel so it shows whatever is written between its tags.",
+             code=_JSX_IMPORT + "\n\nfunction Panel({ title, children }) {\n  return <div><h3>{title}</h3>{____}</div>;\n}\n\n"
+                  "console.log(renderToStaticMarkup(<Panel title=\"Tip\"><p>Save often</p></Panel>));",
+             expected_output="<div><h3>Tip</h3><p>Save often</p></div>", answers=["children"],
+             hint="Which prop holds the content between the opening and closing tags?",
+             explanation="children holds <p>Save often</p>, so {children} renders it inside the Panel."),
+        dict(id="react-b2-e3", type="find_bug", language="jsx",
+             prompt="The total should be 800, but the page shows 500300. Which line is wrong?",
+             lines=[_JSX_IMPORT, "function Total({ price, shipping }) {", "  return <p>Total: {price + shipping}</p>;", "}",
+                    "console.log(renderToStaticMarkup(<Total price=\"500\" shipping={300} />));"], answer=4,
+             fix="console.log(renderToStaticMarkup(<Total price={500} shipping={300} />));",
+             expected_output="<p>Total: 800</p>",
+             hint="Which props are strings and which are numbers?",
+             explanation="price=\"500\" passes the string 500, so + joins text. price={500} passes a number and gives 800."),
+    ],
+    "react-i1": [
+        dict(id="react-i1-e1", type="predict_output", language="jsx", prompt="What does the first render show?",
+             code="import { useState } from \"react\";\n" + _JSX_IMPORT + "\n\nfunction Stock() {\n"
+                  "  const [left, setLeft] = useState(2);\n"
+                  "  return <p>{left < 3 ? \"Only a few left\" : \"In stock\"}: {left}</p>;\n}\n\n"
+                  "console.log(renderToStaticMarkup(<Stock />));",
+             options=["<p>Only a few left: 2</p>", "<p>In stock: 2</p>", "<p>Only a few left: 3</p>", "<p>{left}</p>"],
+             answer=0, hint="The first render uses the starting value given to useState.",
+             explanation="left starts at 2, and 2 < 3, so the ternary chooses Only a few left."),
+        dict(id="react-i1-e2", type="find_bug", language="jsx",
+             prompt="The list made from before must still show only Book (old state must never change), but it shows Book "
+                    "and Pen. Which line is wrong?",
+             lines=[_JSX_IMPORT, "const List = ({ items }) => <ul>{items.map((i) => <li key={i}>{i}</li>)}</ul>;",
+                    "function addItem(items, item) {", "  const next = items;", "  next.push(item);", "  return next;", "}",
+                    "const before = [\"Book\"];", "const after = addItem(before, \"Pen\");",
+                    "console.log(renderToStaticMarkup(<List items={before} />));",
+                    "console.log(renderToStaticMarkup(<List items={after} />));"], answer=3,
+             fix="  const next = [...items];",
+             expected_output="<ul><li>Book</li></ul>\n<ul><li>Book</li><li>Pen</li></ul>",
+             hint="Does next point to a new array or to the same one?",
+             explanation="const next = items is the same array, so push changes before too. [...items] makes a copy, which "
+                         "is how state must be updated."),
+        dict(id="react-i1-e3", type="order_steps", language="text",
+             prompt="Put what happens after a click on the Add pen button in order.",
+             lines=["The browser fires the click event", "React calls the onClick function",
+                    "The function calls setItems with a new array", "React renders Cart again and useState returns the new array",
+                    "React updates only the parts of the page that changed"],
+             hint="The setter does not change the page itself: it asks React for a new render.",
+             explanation="The click runs the handler, the setter schedules a render, the component runs again with the new "
+                         "state, and React updates the page where the result changed."),
+    ],
+    "react-i2": [
+        dict(id="react-i2-e1", type="predict_output", language="jsx", prompt="What does this print?",
+             code=_JSX_IMPORT + "\n\nfunction CartBadge({ count }) {\n  return <span>Cart {count && <b>({count})</b>}</span>;\n}\n\n"
+                  "console.log(renderToStaticMarkup(<CartBadge count={0} />));",
+             options=["<span>Cart 0</span>", "<span>Cart </span>", "<span>Cart <b>(0)</b></span>", "<span>Cart false</span>"],
+             answer=0, hint="What is the value of 0 && something, and does React render numbers?",
+             explanation="0 && ... is 0, and React renders the number 0. Write count > 0 && ... to show nothing."),
+        dict(id="react-i2-e2", type="fill_blank", language="jsx",
+             prompt="Complete the line so each tag becomes a list item.",
+             code=_JSX_IMPORT + "\n\nconst tags = [{ id: 1, label: \"new\" }, { id: 2, label: \"sale\" }];\n\n"
+                  "function Tags() {\n  return <ul>{tags.____((t) => <li key={t.id}>{t.label}</li>)}</ul>;\n}\n\n"
+                  "console.log(renderToStaticMarkup(<Tags />));",
+             expected_output="<ul><li>new</li><li>sale</li></ul>", answers=["map"],
+             hint="Which array method makes a new array with one result per item?",
+             explanation="map turns each tag into an li element, keyed by the tag's id."),
+        dict(id="react-i2-e3", type="find_bug", language="jsx",
+             prompt="A product in stock should show In stock, and one that is not should show Sold out. Which line is wrong?",
+             lines=[_JSX_IMPORT, "function Status({ inStock }) {", "  return <p>{inStock ? \"Sold out\" : \"In stock\"}</p>;",
+                    "}", "console.log(renderToStaticMarkup(<Status inStock={true} />));",
+                    "console.log(renderToStaticMarkup(<Status inStock={false} />));"], answer=2,
+             fix="  return <p>{inStock ? \"In stock\" : \"Sold out\"}</p>;", expected_output="<p>In stock</p>\n<p>Sold out</p>",
+             hint="cond ? a : b gives a when cond is true.",
+             explanation="The two branches of the ternary were swapped: the first one is used when inStock is true."),
+    ],
+    "react-i3": [
+        dict(id="react-i3-e1", type="predict_output", language="jsx",
+             prompt="What does the first render show? (renderToStaticMarkup renders once, like the first paint in a browser "
+                    "before any effect runs.)",
+             code="import { useEffect, useState } from \"react\";\n" + _JSX_IMPORT + "\n\nfunction Weather() {\n"
+                  "  const [temp, setTemp] = useState(null);\n  useEffect(() => {\n    setTemp(31);\n  }, []);\n"
+                  "  return <p>{temp === null ? \"Loading...\" : `${temp} C`}</p>;\n}\n\n"
+                  "console.log(renderToStaticMarkup(<Weather />));",
+             options=["<p>Loading...</p>", "<p>31 C</p>", "<p>null C</p>", "<p></p>"], answer=0,
+             hint="Effects run after the page has been updated, not during the render.",
+             explanation="The first render uses the starting state null, so it shows Loading...; the effect runs afterwards."),
+        dict(id="react-i3-e2", type="predict_output", language="text",
+             prompt="The component renders 5 times with the values of query shown. How many times does the effect run?",
+             code="useEffect(() => {\n  console.log(\"search\", query);\n}, [query]);\n\n"
+                  "Renders, in order:  query = \"lamp\", \"lamp\", \"desk\", \"desk\", \"lamp\"",
+             options=["3", "5", "2", "1"], answer=0,
+             hint="It runs after the first render, then only when query is different from the previous render.",
+             explanation="It runs for the first lamp, then when query changes to desk and when it changes back to lamp: 3 times."),
+        dict(id="react-i3-e3", type="order_steps", language="text",
+             prompt="A component has an effect with the dependency [userId] and a cleanup. It is shown with userId 1, then "
+                    "rendered with userId 2, then removed. Put the events in order.",
+             lines=["Render with userId 1", "Effect runs for userId 1", "Render with userId 2", "Cleanup runs for userId 1",
+                    "Effect runs for userId 2", "Component is removed", "Cleanup runs for userId 2"],
+             hint="The cleanup of the old effect runs just before the new effect, and once more when the component goes.",
+             explanation="Each effect runs after its render. Before the effect for user 2, React cleans up the one for user 1, "
+                         "and removing the component runs the last cleanup."),
+    ],
+    "react-a1": [
+        dict(id="react-a1-e1", type="predict_output", language="jsx", prompt="What does this print?",
+             code="import { createContext, useContext } from \"react\";\n" + _JSX_IMPORT + "\n\n"
+                  "const LangContext = createContext(\"en\");\n\n"
+                  "function Label() {\n  return <span>{useContext(LangContext)}</span>;\n}\n\n"
+                  "console.log(renderToStaticMarkup(\n  <div>\n    <Label />\n    <LangContext.Provider value=\"si\">\n"
+                  "      <Label />\n      <LangContext.Provider value=\"ta\">\n        <Label />\n"
+                  "      </LangContext.Provider>\n    </LangContext.Provider>\n  </div>\n));",
+             options=["<div><span>en</span><span>si</span><span>ta</span></div>",
+                      "<div><span>si</span><span>si</span><span>ta</span></div>",
+                      "<div><span>en</span><span>en</span><span>en</span></div>",
+                      "<div><span>ta</span><span>ta</span><span>ta</span></div>"], answer=0,
+             hint="Each Label reads the nearest Provider above it, or the default when there is none.",
+             explanation="The first Label has no Provider (en), the second is inside si, and the third's nearest Provider is ta."),
+        dict(id="react-a1-e2", type="fill_blank", language="jsx",
+             prompt="Complete the line so Welcome reads the signed-in user from the context.",
+             code="import { createContext, useContext } from \"react\";\n" + _JSX_IMPORT + "\n\n"
+                  "const UserContext = createContext(null);\n\nfunction Welcome() {\n  const user = useContext(____);\n"
+                  "  return <p>Welcome, {user.name}</p>;\n}\n\n"
+                  "console.log(renderToStaticMarkup(\n  <UserContext.Provider value={{ name: \"Ama\" }}>\n    <Welcome />\n"
+                  "  </UserContext.Provider>\n));",
+             expected_output="<p>Welcome, Ama</p>", answers=["UserContext"],
+             hint="useContext takes the context object made by createContext.",
+             explanation="useContext(UserContext) returns the value of the nearest UserContext.Provider: { name: \"Ama\" }."),
+        dict(id="react-a1-e3", type="find_bug", language="text",
+             prompt="The header and the cart page should always show the same cart count, but they drift apart. Which line of "
+                    "the design is wrong?",
+             lines=["The cart count is needed by Header and CartPage", "Their closest common parent is App",
+                    "Header and CartPage each keep their own useState for the count",
+                    "App passes the count and an add function down as props"], answer=2,
+             fix="App keeps the count in one useState and passes it down to both",
+             hint="How many copies of the count exist?",
+             explanation="Two useState calls are two copies that change separately. Lift the state up into App."),
+    ],
+    # ------------------------------------------------------------------ CI/CD (SK032), lesson batch 4: shell is run in GNU
+    # bash (cicd-b2); text answers are proven by calculation in test_batch4_proofs, or checked by structure only.
+    "cicd-b1": [
+        dict(id="cicd-b1-e1", type="predict_output", language="text",
+             prompt="The stages run in order. What happens to package and deploy?",
+             code="Pipeline #52 on branch main\n  lint     passed\n  build    passed\n  test     failed   3 of 210 tests failed\n"
+                  "  package  ?\n  deploy   ?",
+             options=["Both are skipped", "Both run, because build passed", "package runs, deploy is skipped",
+                      "Both run, but deploy is marked as failed"], answer=0,
+             hint="What does a failed stage mean for every stage after it?",
+             explanation="test failed, so every later stage is skipped: nothing is packaged or deployed."),
+        dict(id="cicd-b1-e2", type="fill_blank", language="text", prompt="Complete the sentence.",
+             code="Continuous ____ releases every change that passes the pipeline to production automatically, with no "
+                  "manual approval.",
+             answers=["deployment"], ignore_case=True,
+             hint="It goes one step further than continuous delivery.",
+             explanation="Continuous deployment has no manual step; continuous delivery waits for an approval."),
+        dict(id="cicd-b1-e3", type="find_bug", language="text", prompt="Which statement is wrong?",
+             lines=["CI builds and tests every change automatically", "A failed stage stops the later stages",
+                    "Continuous delivery does not need automated tests", "The pipeline file is versioned in the repository"],
+             answer=2, fix="Continuous delivery depends on good automated tests",
+             hint="What decides whether a change is ready to release?",
+             explanation="Every change must be releasable, so the automated tests are what continuous delivery relies on."),
+    ],
+    "cicd-b2": [
+        dict(id="cicd-b2-e1", type="predict_output", language="shell", prompt="What does this step's script print?",
+             code="set -e\nprintf 'install '\nprintf 'test '\nfalse\nprintf 'deploy '",
+             options=["install test", "install test deploy", "install", "deploy"], answer=0,
+             hint="false exits with code 1. What does set -e do then?",
+             explanation="set -e stops the script at false, so deploy is never printed and the step fails."),
+        dict(id="cicd-b2-e2", type="fill_blank", language="shell",
+             prompt="Complete the line so the step prints ready only when the build created dist/app.js.",
+             setup="mkdir dist\nprintf 'ok' > dist/app.js",
+             code="test -f dist/app.js ____ echo ready", expected_output="ready", answers=["&&"],
+             hint="Which operator runs the next command only when the first one succeeded?",
+             explanation="test -f succeeds because the file exists, and && then runs echo ready."),
+        dict(id="cicd-b2-e3", type="order_steps", language="shell",
+             prompt="Put the step's commands in order so that it prints: packaged 1 file",
+             lines=["mkdir dist", "printf 'console.log(1)' > dist/app.js", "ls dist | wc -l > count.txt",
+                    "echo \"packaged $(cat count.txt) file\""],
+             expected_output="packaged 1 file",
+             hint="Each command needs what the one before it made.",
+             explanation="The folder must exist before the file is written into it, the file before it is counted, and the "
+                         "count before it is printed."),
+    ],
+    "cicd-i1": [
+        dict(id="cicd-i1-e1", type="predict_output", language="text", prompt="Which push starts this workflow?",
+             code="on:\n  push:\n    branches: [main, 'hotfix/*']\n    paths: ['src/**', 'package.json']",
+             options=["Branch hotfix/login, changed src/auth/login.js", "Branch hotfix/2026/login, changed src/app.js",
+                      "Branch main, changed only README.md", "Branch feature/cart, changed src/cart.js"], answer=0,
+             hint="Both the branch and at least one changed file must match. Does * match a /?",
+             explanation="hotfix/login matches hotfix/* and src/auth/login.js matches src/**. hotfix/2026/login has a second "
+                         "/, README.md matches no path, and feature/cart is not listed."),
+        dict(id="cicd-i1-e2", type="find_bug", language="text",
+             prompt="This workflow should run the tests on every pull request into main and on pushes to main. Which line is "
+                    "wrong?",
+             lines=["on:", "  push:", "    branches: [main]", "  pull_request:", "    branches: ['feature/**']"], answer=4,
+             fix="    branches: [main]",
+             hint="For pull_request, the branch filter checks the branch the pull request will merge into.",
+             explanation="Pull requests into main have main as their target, so the filter must be [main]; 'feature/**' "
+                         "would match only pull requests into feature branches."),
+        dict(id="cicd-i1-e3", type="fill_blank", language="text",
+             prompt="Complete the trigger so the workflow can also be started by hand, with a Run button.",
+             code="on:\n  push:\n    branches: [main]\n  ____:", answers=["workflow_dispatch"],
+             hint="It is the event for a manual run.",
+             explanation="workflow_dispatch adds a manual Run button (and an API call) for the workflow."),
+    ],
+    "cicd-i2": [
+        dict(id="cicd-i2-e1", type="predict_output", language="text", prompt="Which jobs can run at the same time?",
+             code="jobs:\n  setup:\n    runs-on: ubuntu-latest\n  unit:\n    needs: [setup]\n    runs-on: ubuntu-latest\n"
+                  "  e2e:\n    needs: [setup]\n    runs-on: ubuntu-latest\n  report:\n    needs: [unit, e2e]\n"
+                  "    runs-on: ubuntu-latest",
+             options=["unit and e2e", "setup and unit", "e2e and report", "None: jobs always run one at a time"], answer=0,
+             hint="A job starts when every job it needs has finished.",
+             explanation="setup runs first; unit and e2e both need only setup, so they run together; report waits for both."),
+        dict(id="cicd-i2-e2", type="predict_output", language="text", prompt="What happens to deploy and notify?",
+             code="job      needs          result\nbuild    -              passed\nlint     -              passed\n"
+                  "test     build          failed\ndeploy   test, lint     ?\nnotify   lint           ?",
+             options=["deploy is skipped; notify runs", "Both run", "Both are skipped", "deploy runs; notify is skipped"],
+             answer=0, hint="A job runs only when every job it needs succeeded.",
+             explanation="deploy needs test, which failed, so it is skipped. notify needs only lint, which passed."),
+        dict(id="cicd-i2-e3", type="fill_blank", language="text",
+             prompt="Complete the cache key so the npm cache is reused until a dependency changes.",
+             code="key: npm-${{ hashFiles('____') }}", answers=["package-lock.json"],
+             hint="Which file lists the exact version of every installed package?",
+             explanation="The lockfile's hash changes only when the dependencies change, so the cache is reused otherwise."),
+    ],
+    "cicd-i3": [
+        dict(id="cicd-i3-e1", type="predict_output", language="text", prompt="Which image does this step push?",
+             code="GITHUB_SHA=8b41e0c2aa57d3f19e6b2c4a0d7f1e9b3c5a6d28\n"
+                  "docker build -t ghcr.io/acme/shop:${GITHUB_SHA::7} .\n"
+                  "docker push ghcr.io/acme/shop:${GITHUB_SHA::7}",
+             options=["ghcr.io/acme/shop:8b41e0c", "ghcr.io/acme/shop:latest", "ghcr.io/acme/shop:8b41e0c2",
+                      "ghcr.io/acme/shop:c5a6d28"], answer=0,
+             hint="${GITHUB_SHA::7} keeps the first 7 characters of the SHA.",
+             explanation="The tag is the first 7 characters of the commit SHA: 8b41e0c."),
+        dict(id="cicd-i3-e2", type="order_steps", language="text",
+             prompt="Put the steps of the image job in order.",
+             lines=["Check out the code", "Build the image, tagged with the commit SHA", "Run the tests in the image",
+                    "Log in to the registry with a secret", "Push the image"],
+             hint="Nothing is published before it has been tested.",
+             explanation="The code is checked out and built, the image is tested, and only then does the job log in and push."),
+        dict(id="cicd-i3-e3", type="find_bug", language="text",
+             prompt="This login step works, but it has a serious problem. Which line is wrong?",
+             lines=["- uses: docker/login-action@v3", "  with:", "    registry: ghcr.io", "    username: shop-bot",
+                    "    password: Sup3rS3cret!"], answer=4,
+             fix="    password: ${{ secrets.REGISTRY_TOKEN }}",
+             hint="Who can read the workflow file?",
+             explanation="Everyone who can read the repository can read the password. Store it as a secret and use "
+                         "${{ secrets.REGISTRY_TOKEN }}."),
+    ],
+    "cicd-a1": [
+        dict(id="cicd-a1-e1", type="predict_output", language="text",
+             prompt="How many batches does this rolling update take?",
+             code="instances: 10\nreplaced at a time: at most 4",
+             options=["3", "2", "4", "10"], answer=0,
+             hint="The last batch may be smaller than the others.",
+             explanation="4 + 4 + 2 = 10, so it takes ceil(10 / 4) = 3 batches."),
+        dict(id="cicd-a1-e2", type="predict_output", language="text", prompt="What is the change failure rate?",
+             code="2026-11-03  deploy v1.4.0   ok\n2026-11-05  deploy v1.4.1   caused incident INC-88, rolled back\n"
+                  "2026-11-10  deploy v1.4.2   ok\n2026-11-12  deploy v1.5.0   ok\n"
+                  "2026-11-18  deploy v1.5.1   caused incident INC-91, hotfix\n2026-11-24  deploy v1.5.2   ok\n"
+                  "2026-11-26  deploy v1.5.3   ok\n2026-11-30  deploy v1.6.0   ok",
+             options=["25%", "2%", "75%", "20%"], answer=0,
+             hint="Divide the deployments that caused a failure by all deployments.",
+             explanation="2 of the 8 deployments caused an incident: 2 / 8 = 25%."),
+        dict(id="cicd-a1-e3", type="find_bug", language="text", prompt="Which description is wrong?",
+             lines=["Rolling: replace instances in batches while the rest keep serving",
+                    "Blue-green: run two full environments and switch the traffic at once",
+                    "Canary: send all traffic to the new version, then check the errors",
+                    "Recreate: stop the old version, then start the new one (with downtime)"], answer=2,
+             fix="Canary: send a small share of the traffic to the new version first and watch the errors",
+             hint="What is special about the first step of a canary release?",
+             explanation="A canary starts with a small share of the traffic, so a bad version reaches few users."),
+    ],
+    # ------------------------------------------------------------------ ETL and Data Pipelines (SK047), lesson batch 4:
+    # every python and sql exercise is run; etl-a1-e3 (a procedure) is checked by structure only.
+    "etl-b1": [
+        dict(id="etl-b1-e1", type="predict_output", language="python", prompt="What does this transform print?",
+             code="rows = [{\"city\": \"colombo\", \"sales\": \"100\"}, {\"city\": \"Kandy\", \"sales\": \"250\"},\n"
+                  "        {\"city\": \"COLOMBO\", \"sales\": \"50\"}]\n\ntotals = {}\nfor row in rows:\n"
+                  "    city = row[\"city\"].title()\n    totals[city] = totals.get(city, 0) + int(row[\"sales\"])\n\n"
+                  "print(totals)",
+             options=["{'Colombo': 150, 'Kandy': 250}", "{'colombo': 100, 'Kandy': 250, 'COLOMBO': 50}",
+                      "{'Colombo': '10050', 'Kandy': '250'}", "{'Colombo': 50, 'Kandy': 250}"], answer=0,
+             hint="title() makes 'colombo' and 'COLOMBO' the same, and int() turns the text into numbers.",
+             explanation="Both spellings become Colombo, so their sales are added: 100 + 50 = 150."),
+        dict(id="etl-b1-e2", type="fill_blank", language="python",
+             prompt="The quantities were extracted as text. Complete the line so the total is 5.",
+             code="rows = [{\"item\": \"Pen\", \"qty\": \"3\"}, {\"item\": \"Book\", \"qty\": \"2\"}]\n"
+                  "total = sum(____(row[\"qty\"]) for row in rows)\nprint(total)",
+             expected_output="5", answers=["int"],
+             hint="Convert each text value to a whole number before adding.",
+             explanation="int(\"3\") + int(\"2\") = 5. Without the conversion, sum fails with a TypeError."),
+        dict(id="etl-b1-e3", type="order_steps", language="python",
+             prompt="Put the extract, transform and load lines in order so the program prints: loaded total: 10",
+             lines=["text = \"id,qty\\n1,4\\n2,6\"", "rows = [line.split(\",\") for line in text.split(\"\\n\")[1:]]",
+                    "total = sum(int(qty) for _, qty in rows)", "print(\"loaded total:\", total)"],
+             expected_output="loaded total: 10",
+             hint="Each line uses the variable made by the line before it.",
+             explanation="The text is extracted, split into rows, transformed into a total and finally loaded (printed)."),
+    ],
+    "etl-b2": [
+        dict(id="etl-b2-e1", type="predict_output", language="python", prompt="What does this print?",
+             code="import csv, io\n\ndata = io.StringIO(\"item,qty\\nPen,3\\nBook,2\\n\")\nrows = list(csv.DictReader(data))\n"
+                  "print(rows[0][\"qty\"] * 2)",
+             options=["33", "6", "3", "TypeError"], answer=0,
+             hint="What type does csv.DictReader give every value?",
+             explanation="qty is the string '3', and a string times 2 repeats it: '33'. Convert with int() first."),
+        dict(id="etl-b2-e2", type="fill_blank", language="python",
+             prompt="Complete the line that turns the API's JSON text into Python data.",
+             code="import json\n\ntext = '{\"customer\": \"Ama\", \"items\": [{\"sku\": \"P1\"}, {\"sku\": \"B7\"}]}'\n"
+                  "order = json.____(text)\nprint(len(order[\"items\"]))",
+             expected_output="2", answers=["loads"],
+             hint="load reads from a file; which function reads from a string?",
+             explanation="json.loads parses a string; the items list has 2 entries."),
+        dict(id="etl-b2-e3", type="find_bug", language="python",
+             prompt="Every row should have 2 values (name and city), but the first row has 3. Which line is wrong?",
+             lines=["import csv", "text = 'name,city\\nAma,\"Colombo, LK\"\\nBen,Kandy\\n'",
+                    "lines = text.strip().split(\"\\n\")[1:]", "rows = [line.split(\",\") for line in lines]",
+                    "print([len(row) for row in rows])"], answer=3,
+             fix="rows = list(csv.reader(lines))", expected_output="[2, 2]",
+             hint="One city contains a comma inside quotes.",
+             explanation="split(\",\") also splits \"Colombo, LK\". csv.reader understands the quotes and keeps it as one value."),
+    ],
+    "etl-i1": [
+        dict(id="etl-i1-e1", type="predict_output", language="python",
+             prompt="The source sent some orders twice; a later row is the newer version. What does this print?",
+             code="rows = [(\"A1\", 100), (\"B2\", 250), (\"A1\", 120), (\"C3\", 80), (\"B2\", 300)]\n\nlatest = {}\n"
+                  "for key, amount in rows:\n    latest[key] = amount\n\nprint(len(latest), sum(latest.values()))",
+             options=["3 500", "5 850", "3 430", "2 420"], answer=0,
+             hint="A dict keeps one value per key; a later assignment replaces the earlier one.",
+             explanation="The latest amounts are A1 120, B2 300 and C3 80: 3 orders, 500 in total."),
+        dict(id="etl-i1-e2", type="find_bug", language="python",
+             prompt="There are two different cities in the list, but the program prints 4. Which line is wrong?",
+             lines=["cities = [\"Colombo\", \" colombo\", \"KANDY\", \"kandy \"]", "unique = set()", "for city in cities:",
+                    "    unique.add(city.lower())", "print(len(unique))"], answer=3,
+             fix="    unique.add(city.strip().lower())", expected_output="2",
+             hint="Look closely at the spaces in the values.",
+             explanation="lower() fixes the case but not the spaces, so ' colombo' and 'kandy ' stay different. strip() them too."),
+        dict(id="etl-i1-e3", type="fill_blank", language="python",
+             prompt="Complete the rule so rows without an @ in the email go to rejects.",
+             code="rows = [{\"id\": 1, \"email\": \"ama@shop.lk\"}, {\"id\": 2, \"email\": \"\"}, {\"id\": 3, \"email\": \"ben@shop.lk\"}]\n"
+                  "good, rejects = [], []\nfor row in rows:\n    if \"@\" ____ row[\"email\"]:\n        rejects.append(row[\"id\"])\n"
+                  "    else:\n        good.append(row[\"id\"])\nprint(good, rejects)",
+             expected_output="[1, 3] [2]", answers=["not in"],
+             hint="The condition must be true when the email does NOT contain @.",
+             explanation="\"@\" not in \"\" is true, so row 2 is rejected; rows 1 and 3 are good."),
+    ],
+    "etl-i2": [
+        dict(id="etl-i2-e1", type="predict_output", language="sql", setup=_SQL_ETL_STOCK,
+             prompt="The staging rows are upserted into stock. What does the SELECT return?" + ROWS_NOTE,
+             code="INSERT INTO stock (sku, qty, updated_at)\nSELECT sku, qty, updated_at FROM staging WHERE true\n"
+                  "ON CONFLICT (sku) DO UPDATE SET qty = excluded.qty, updated_at = excluded.updated_at;\n"
+                  "SELECT sku, qty FROM stock ORDER BY sku;",
+             options=["B7, 9; L3, 2; P1, 10", "B7, 4; L3, 2; P1, 10", "B7, 4; B7, 9; L3, 2; P1, 10", "B7, 9; P1, 10"],
+             answer=0,
+             hint="B7 already exists, L3 does not. (WHERE true is how SQLite allows ON CONFLICT after a SELECT.)",
+             explanation="B7 conflicts on its key, so its qty is updated to 9; L3 is new and inserted; P1 is unchanged."),
+        dict(id="etl-i2-e2", type="fill_blank", language="sql", setup=_SQL_ETL_STOCK, ignore_case=True,
+             prompt="Complete the upsert so P1's quantity becomes the new value 7." + ROWS_NOTE,
+             code="INSERT INTO stock (sku, qty, updated_at) VALUES ('P1', 7, '2026-11-03')\n"
+                  "ON CONFLICT (sku) DO UPDATE SET qty = ____.qty;\nSELECT sku, qty FROM stock ORDER BY sku;",
+             expected_output="B7, 4; P1, 7", answers=["excluded"],
+             hint="Which name refers to the row that could not be inserted?",
+             explanation="excluded.qty is the 7 from the INSERT, so the existing P1 row is updated to 7."),
+        dict(id="etl-i2-e3", type="find_bug", language="sql", setup=_SQL_ETL_SALES,
+             prompt="The incremental load should add only sale 3, but sale 2 is loaded a second time. Which line is wrong?"
+                    + ROWS_NOTE,
+             lines=["INSERT INTO sales", "SELECT id, amount, sold_at FROM source",
+                    "WHERE sold_at >= (SELECT last_loaded FROM watermark);", "SELECT COUNT(*), SUM(amount) FROM sales;"],
+             answer=2, fix="WHERE sold_at > (SELECT last_loaded FROM watermark);", expected_output="3, 1500",
+             hint="Sale 2 was sold exactly at the watermark time.",
+             explanation=">= also selects the row at the watermark, which was loaded last time. With > only sale 3 is added."),
+    ],
+    "etl-a1": [
+        dict(id="etl-a1-e1", type="predict_output", language="python",
+             prompt="How many tasks are ready in each round? What does this print?",
+             code="from graphlib import TopologicalSorter\n\n"
+                  "dag = {\"clean\": [\"extract\"], \"features\": [\"clean\"], \"report\": [\"clean\"],\n"
+                  "       \"publish\": [\"features\", \"report\"]}\nsorter = TopologicalSorter(dag)\nsorter.prepare()\n"
+                  "rounds = []\nwhile sorter.is_active():\n    ready = sorted(sorter.get_ready())\n"
+                  "    rounds.append(len(ready))\n    sorter.done(*ready)\nprint(rounds)",
+             options=["[1, 1, 2, 1]", "[1, 1, 1, 1, 1]", "[2, 2, 1]", "[1, 2, 2]"], answer=0,
+             hint="extract has no dependencies; features and report both need only clean.",
+             explanation="extract, then clean, then features and report together, then publish: [1, 1, 2, 1]."),
+        dict(id="etl-a1-e2", type="find_bug", language="python",
+             prompt="Only timeouts should be retried; bad data must stop the task at once with ValueError on the first "
+                    "call. Which line is wrong?",
+             lines=["calls = 0", "def extract():", "    global calls", "    calls += 1",
+                    "    raise ValueError(\"bad date in row 7\")", "for attempt in range(3):", "    try:",
+                    "        extract()", "        break", "    except Exception:", "        print(\"retrying\")",
+                    "print(\"calls:\", calls)"], answer=9,
+             fix="    except TimeoutError:", expected_output="ValueError",
+             hint="Which exceptions does the except line catch?",
+             explanation="except Exception also catches the ValueError, so bad data is retried three times. Catch only "
+                         "TimeoutError and the ValueError stops the task on the first call."),
+        dict(id="etl-a1-e3", type="order_steps", language="text",
+             prompt="Put the steps of a backfill for the last 30 days in order.",
+             lines=["Fix the bug in the transform and test it", "Pause the daily schedule", "Choose the dates to rerun",
+                    "Rerun one date at a time, oldest first, with idempotent loads", "Check the row counts for each date",
+                    "Resume the daily schedule"],
+             hint="Nothing is rerun until the fix is ready and the schedule cannot interfere.",
+             explanation="Fix first, pause the schedule, choose the dates, rerun them oldest first, check them, then resume."),
+    ],
+    "etl-a2": [
+        dict(id="etl-a2-e1", type="predict_output", language="python", prompt="Which checks fail? What does this print?",
+             code="rows = [{\"id\": 1, \"city\": \"Colombo\"}, {\"id\": 2, \"city\": None},\n"
+                  "        {\"id\": 3, \"city\": \"Kandy\"}, {\"id\": 3, \"city\": \"Galle\"}]\n\nchecks = {\n"
+                  "    \"not empty\": len(rows) > 0,\n    \"city present\": all(r[\"city\"] for r in rows),\n"
+                  "    \"id unique\": len({r[\"id\"] for r in rows}) == len(rows),\n}\n"
+                  "print([name for name, ok in checks.items() if not ok])",
+             options=["['city present', 'id unique']", "[]", "['id unique']", "['not empty', 'city present', 'id unique']"],
+             answer=0, hint="Row 2 has no city, and one id appears twice.",
+             explanation="None makes all(...) false, and the set of ids has 3 values for 4 rows, so two checks fail."),
+        dict(id="etl-a2-e2", type="fill_blank", language="python",
+             prompt="Complete the freshness rule: the data is fresh only when it is less than 24 hours old.",
+             code="from datetime import datetime, timedelta\n\nlast_loaded = datetime(2026, 12, 2, 1, 0)\n"
+                  "now = datetime(2026, 12, 3, 9, 0)\nfresh = now - last_loaded ____ timedelta(hours=24)\n"
+                  "print(\"fresh\" if fresh else \"stale: alert the team\")",
+             expected_output="stale: alert the team", answers=["<", "<="],
+             hint="The age is now - last_loaded. Fresh means the age is below the limit.",
+             explanation="The data is 32 hours old, which is not under 24 hours, so the check fails and the team is alerted."),
+        dict(id="etl-a2-e3", type="find_bug", language="python",
+             prompt="The id 102 appears twice, but the check says the ids are unique. Which line is wrong?",
+             lines=["ids = [101, 102, 102, 103]", "unique = len(ids) == len(ids)",
+                    "print(\"ids unique\" if unique else \"duplicate ids found\")"], answer=1,
+             fix="unique = len(set(ids)) == len(ids)", expected_output="duplicate ids found",
+             hint="A check that compares a value with itself is always true.",
+             explanation="set(ids) drops the duplicate, so it has 3 values for 4 ids and the check correctly fails."),
     ],
 }
 
