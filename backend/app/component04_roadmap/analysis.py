@@ -218,6 +218,15 @@ EXCLUDED_RESOURCES = {
     "RS00709": "an IBM DevOps engineering certificate where Kubernetes is only one part (a fourth copy)",
     "RS00710": "an IBM DevOps and software engineering certificate where Kubernetes is only one part",
     "RS00716": "a Google Cloud database engineer specialization, not Kubernetes",
+    # Lesson batch 5b (Spring Boot SK022, Terraform SK033), the same rule. Kept on purpose: Terraform courses that use
+    # Google Cloud (RS00728, RS00731, RS00732) teach Terraform itself; Terraform always manages some provider.
+    "RS00184": "the Spring Boot project page on spring.io, a home page rather than a lesson",
+    "RS00188": "the Spring Boot project page on spring.io, a home page rather than a lesson (a second copy)",
+    "RS00648": "Spring Boot microservices that consume Google Cloud services, tied to an unrelated platform",
+    "RS00649": "Spring Boot microservices that consume Google Cloud services, tied to an unrelated platform (a second copy)",
+    "RS00650": "a microservices specialization where Spring Boot is one of three courses, not a Spring Boot course",
+    "RS00269": "the specification of the HCL language in general, not a Terraform lesson",
+    "RS00270": "the Terraform home page, not a lesson",
 }
 
 # Learner profile (see learner_profile): the system's resource-type order for each profile level. In
