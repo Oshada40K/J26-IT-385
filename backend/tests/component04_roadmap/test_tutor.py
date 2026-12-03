@@ -18,6 +18,9 @@ from app.component04_roadmap.errors import LearningError
 SOFTWARE_DEVELOPERS = "15-1252.00"
 DATA_SCIENTISTS = "15-2051.00"
 PF, GIT, PY = "SK001", "SK014", "SK002"
+# Web and Digital Interface Designers needs Angular (SK019), which has no lessons and none are planned; it is used where
+# a roadmap skill without curated lessons is needed. If Angular ever gets curated lessons, switch to another skill.
+WEB_DESIGNERS, ANGULAR = "15-1255.00", "SK019"
 BANK = curriculum.load()
 
 
@@ -356,10 +359,12 @@ class TutorScenarios(unittest.TestCase):
 
     # L - optional AI: without a key the tutor says so honestly; invalid AI output is rejected, valid output is saved
     def test_L_ai_lessons_are_optional_and_validated(self):
-        rec = self.student("l", [], {PF: 2})
+        rec = self.student("l", [], {PF: 2}, career=WEB_DESIGNERS)   # Software Developers is fully curated since batch 5
         plan = learning.plan(rec, "l")
         self.assertFalse(plan["ai"]["configured"])
-        other = next(s for s in plan["skills"] if s["lessons"] is None)
+        other = self.skill(plan, ANGULAR)
+        self.assertNotIn(ANGULAR, BANK)
+        self.assertIsNone(other["lessons"])
         self.assertEqual(other["status"], "self_study")
         with self.assertRaises(LearningError) as ctx:
             learning.generate_lessons(rec, "l", other["skill_id"])
@@ -708,7 +713,8 @@ class ModelLoading(unittest.TestCase):
 class CurriculumAndRules(unittest.TestCase):
     def test_bank_is_valid(self):
         self.assertEqual(set(BANK), {"SK001", "SK002", "SK008", "SK009", "SK010", "SK014", "SK017", "SK004", "SK003",
-                                     "SK015", "SK026", "SK027", "SK021", "SK028", "SK030", "SK018", "SK032", "SK047"})
+                                     "SK015", "SK026", "SK027", "SK021", "SK028", "SK030", "SK018", "SK032", "SK047",
+                                     "SK005", "SK031"})
         for skill_id, topics in BANK.items():
             curriculum.validate_skill(skill_id, topics)
 
@@ -804,7 +810,7 @@ class CurriculumAndRules(unittest.TestCase):
 
     def test_every_topic_has_three_valid_exercises(self):
         topics = [t for ts in BANK.values() for t in ts]
-        self.assertEqual(len(topics), 96)
+        self.assertEqual(len(topics), 108)
         for t in topics:
             self.assertEqual(len(t["exercises"]), 3, t["id"])
             self.assertGreaterEqual(len({e["type"] for e in t["exercises"]}), 2, t["id"])
@@ -812,8 +818,8 @@ class CurriculumAndRules(unittest.TestCase):
         for skill_id, topics in BANK.items():                  # every skill practises all four types
             self.assertEqual({e["type"] for t in topics for e in t["exercises"]}, set(curriculum.EXERCISE_TYPES), skill_id)
         ids = [e["id"] for _, e in self.all_exercises()]
-        self.assertEqual(len(ids), 288)
-        self.assertEqual(len(set(ids)), 288)
+        self.assertEqual(len(ids), 324)
+        self.assertEqual(len(set(ids)), 324)
         for t, e in self.all_exercises():                       # code exercises use the topic's language
             if e["language"] in curriculum.RUNNABLE_LANGUAGES:
                 self.assertEqual(e["language"], t["example"]["language"], e["id"])
@@ -847,15 +853,17 @@ class CurriculumAndRules(unittest.TestCase):
         with self.assertRaises(curriculum.CurriculumError):    # and through the topic validator used by load()
             curriculum.validate_topic(dict(topic(PF, "pf-b1"), exercises=[dict(three[0], answer=7)] + three[1:]), PF)
 
-    # Every python, sql, javascript (node), java, shell and jsx answer is checked by running the code (exercise_runner);
-    # bash/text/html/css by structure only. JavaScript/Java/JSX checks are skipped, and say so, when node/java (or the
-    # frontend's react, react-dom and esbuild) are not installed.
+    # Every python, sql, javascript (node), java, shell, jsx and typescript answer is checked by running the code
+    # (exercise_runner); bash/text/html/css by structure only. JavaScript/Java/JSX/TypeScript checks are skipped, and say
+    # so, when node/java (or the frontend's react, react-dom and esbuild) are not installed. TypeScript runs with its
+    # types removed by esbuild: what the program does is checked, the types are not.
     def test_exercise_answers_are_checked_by_running_the_code(self):
         from .exercise_runner import is_runnable, missing_tool, verify
         runnable = [e for _, e in self.all_exercises() if is_runnable(e)]
-        self.assertEqual(len(runnable), 149)                      # + 14 Linux shell (batch 2); + 34 in batch 4
+        self.assertEqual(len(runnable), 163)                      # + 14 Linux shell (batch 2); + 34 (batch 4); + 14 (batch 5)
         self.assertEqual(len([e for e in runnable if e["language"] in ("javascript", "java")]), 33)
         self.assertEqual(len([e for e in runnable if e["language"] == "jsx"]), 14)
+        self.assertEqual(len([e for e in runnable if e["language"] == "typescript"]), 14)
         for e in runnable:
             with self.subTest(exercise=e["id"]):
                 tool = missing_tool(e["language"])
@@ -866,9 +874,11 @@ class CurriculumAndRules(unittest.TestCase):
         from .test_batch2_proofs import CALCULATION, STRUCTURE_ONLY   # batch 2: proven there by calculation, or structure only
         from .test_batch3_proofs import CALCULATION as CALCULATION_3, STRUCTURE_ONLY as STRUCTURE_ONLY_3   # batch 3, likewise
         from .test_batch4_proofs import CALCULATION as CALCULATION_4, STRUCTURE_ONLY as STRUCTURE_ONLY_4   # batch 4, likewise
+        from .test_batch5_proofs import CALCULATION as CALCULATION_5, STRUCTURE_ONLY as STRUCTURE_ONLY_5   # batch 5, likewise
         self.assertEqual(structure_only, sorted(["pf-i1-e3"] + sorted(CALCULATION | STRUCTURE_ONLY)
                                                 + sorted(CALCULATION_3 | STRUCTURE_ONLY_3)
                                                 + sorted(CALCULATION_4 | STRUCTURE_ONLY_4)
+                                                + sorted(CALCULATION_5 | STRUCTURE_ONLY_5)
                                                 + [f"git-{t}-e{i}" for t in ("b1", "b2", "i1", "a1") for i in (1, 2, 3)]
                                                 + [f"html-{t}-e{i}" for t in ("b1", "b2", "i1", "i2", "a1") for i in (1, 2, 3)]))
 
@@ -988,6 +998,45 @@ class CurriculumAndRules(unittest.TestCase):
                                      ("SK047", "etl-i2", "sql-i2"), ("SK047", "etl-a2", "py-a1")):
             self.assertIn(named, topic(skill_id, tid)["explanation"], (tid, named))   # the repeated minimum is named
 
+    # Batch 5 (TypeScript, Kubernetes; Spring Boot and Terraform follow in stage 5b) meets the same standard; its videos
+    # are marked "author must watch". TypeScript's typescript exercises are run with the types removed (not checked);
+    # Kubernetes is never run (no cluster): its answers are proven by calculation in test_batch5_proofs. Skills that build
+    # on other skills repeat the minimum they need, naming the topic it comes from.
+    def test_batch_five_skills_meet_the_curated_standard(self):
+        for skill_id, prefix, count in (("SK005", "ts", 6), ("SK031", "k8s", 6)):
+            topics = BANK[skill_id]
+            self.assertEqual(len(topics), count, skill_id)
+            self.assertEqual({t["stage"] for t in topics}, set(tutor.STAGES), skill_id)
+            for t in topics:
+                self.assertTrue(t["id"].startswith(f"{prefix}-"), t["id"])
+                for key in curriculum.ENRICHMENT_KEYS:
+                    self.assertIn(key, t, (t["id"], key))
+                self.assertEqual(len(t["recall"]), 2, t["id"])
+                self.assertIs(t["video"]["author_must_watch"], True, t["id"])
+                self.assertEqual((len(t["quiz"]), len(t["diagnostic"]), len(t["exercises"])), (3, 2, 3), t["id"])
+                for r in t["requires"]:                           # prerequisites stay inside the skill
+                    self.assertTrue(r.startswith(f"{prefix}-"), (t["id"], r))
+        for t in BANK["SK031"]:                                   # Kubernetes is never run
+            for e in t["exercises"]:
+                self.assertNotIn(e["language"], curriculum.RUNNABLE_LANGUAGES, e["id"])
+        for skill_id, tid, named in (("SK005", "ts-b1", "js-b1"), ("SK005", "ts-b2", "js-b2"), ("SK005", "ts-i3", "js-i2"),
+                                     ("SK005", "ts-a1", "js-a1"), ("SK031", "k8s-b1", "docker-b1"),
+                                     ("SK031", "k8s-b2", "docker-b2"), ("SK031", "k8s-i2", "docker-i2"),
+                                     ("SK031", "k8s-i3", "docker-i2")):
+            self.assertIn(named, topic(skill_id, tid)["explanation"], (tid, named))   # the repeated minimum is named
+
+    # The TypeScript runner really catches wrong answers (so a passing run means something); every batch-5 exercise's
+    # wrong answer is also checked in test_batch5_proofs.WrongAnswersAreCaught
+    def test_exercise_runner_detects_wrong_typescript_answers(self):
+        from .exercise_runner import missing_tool, verify
+        if missing_tool("typescript"):
+            self.skipTest(f"not verified: {missing_tool('typescript')} not installed")
+        good = {e["id"]: e for _, e in self.all_exercises()}
+        for bad in (dict(good["ts-b1-e1"], answer=2), dict(good["ts-b1-e3"], answers=["size"]),
+                    dict(good["ts-i1-e3"], fix=good["ts-i1-e3"]["lines"][5]), dict(good["ts-i2-e2"], answers=["name"]),
+                    dict(good["ts-i3-e3"], expected_output="NaN"), dict(good["ts-a1-e1"], answer=1)):
+            self.assertNotEqual(verify(bad), [], bad["id"])
+
     # The JSX runner really catches wrong React answers (so a passing run means something)
     def test_exercise_runner_detects_wrong_jsx_answers(self):
         from .exercise_runner import missing_tool, verify
@@ -1064,7 +1113,7 @@ class DeliveryPolicy(unittest.TestCase):
     def test_every_curated_topic_has_an_author_assigned_type(self):
         topics = [t for ts in BANK.values() for t in ts]
         counts = {k: sum(t["delivery_type"] == k for t in topics) for k in delivery.DELIVERY_TYPES}
-        self.assertEqual(counts, dict(syntax=41, procedure=16, layout=3, concept=36))
+        self.assertEqual(counts, dict(syntax=49, procedure=18, layout=3, concept=38))
         self.assertEqual(topic(PF, "pf-i1")["delivery_type"], "procedure")
         self.assertEqual({t["delivery_type"] for t in BANK[GIT]}, {"procedure"})
         with self.assertRaises(curriculum.CurriculumError):
@@ -1107,7 +1156,7 @@ class DeliveryPolicy(unittest.TestCase):
                     if fit[baseline["lead"]] - fit[d["lead"]] >= 2:
                         self.fail(f"preference beat the topic: {t['id']} {prefs} {progress}")
                     checked += 1
-        self.assertEqual(checked, 96 * 2 * (2 + len(delivery.FORMATS)) * 5 * 256)
+        self.assertEqual(checked, 108 * 2 * (2 + len(delivery.FORMATS)) * 5 * 256)
 
     # The guard is what keeps the rule above true when a quiz result closes the topic gap
     def test_preference_guard(self):
