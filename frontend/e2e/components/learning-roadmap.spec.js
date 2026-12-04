@@ -174,6 +174,10 @@ test.describe('Component 04 - Learning roadmap', () => {
     await header.getByText("See Component 03's top 5 and unused CV skills", { exact: true }).click()
     await expectTopFive(topJobs(header), career)
     await expect(header.getByText(/^Assessment submitted .+ · CV assessed .+$/)).toBeVisible()
+    // The sample CV's "REST APIs" is mapped to REST API Design (cv_skill_map), so no CV skill is left "not covered"
+    // and nothing is "related, not counted".
+    await expect(header.getByText(/^CV skills not covered/)).toHaveCount(0)
+    await expect(header.getByText(/^Related, not counted:/)).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'Choose another career' })).toHaveCount(0)
     await expect(page.getByText(/Component 03 now recommends/)).toHaveCount(0)    // same CV: the career has not changed
 
@@ -191,6 +195,13 @@ test.describe('Component 04 - Learning roadmap', () => {
     expect(await rows.count()).toBeGreaterThan(0)
     await expect(rows.locator('.c4r-skill-row .c4r-status')).toHaveCount(await rows.count())
     expect(await rows.locator('details.c4r-row-more').evaluateAll(items => items.every(item => !item.open))).toBe(true)
+    // A mapped CV skill is named in the row's Details ("from REST APIs") when the career needs REST API Design.
+    const restApi = rows.filter({ has: page.getByRole('heading', { name: 'REST API Design', exact: true }) })
+    if (await restApi.count()) {
+      await restApi.locator('summary.c4r-skill-row').click()
+      await expect(restApi.getByText(/^CV( \(\w+\))? · from REST APIs$/)).toBeVisible()
+      await restApi.locator('summary.c4r-skill-row').click()
+    } else console.log(`Mapping e2e: ${career.name} does not require REST API Design; the "from" note is covered by the unit tests`)
 
     // Confidence Analysis: the chart labels never overlap; "No large mismatch" starts closed.
     await page.getByRole('tab', { name: 'Confidence Analysis', exact: true }).click()
