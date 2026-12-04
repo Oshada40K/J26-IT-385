@@ -27,8 +27,9 @@ from pathlib import Path
 
 import numpy as np
 
-from .c4_engine import (A_FEATURES, C_FEATURES, FIVE, GAP_TOLERANCE, LEVEL_MAX, STAGES, VERIFY_REASON, VERIFY_TYPES,
-                        UNVERIFIED_PRIORITY_FACTOR, C4Engine, _clean, band_of, cv_severity, gap_message)
+from . import cv_skill_map
+from .c4_engine import (A_FEATURES, C_FEATURES, EVIDENCE, FIVE, GAP_TOLERANCE, LEVEL_MAX, STAGES, VERIFY_REASON,
+                        VERIFY_TYPES, UNVERIFIED_PRIORITY_FACTOR, C4Engine, _clean, band_of, cv_severity, gap_message)
 from .errors import ModelsUnavailable
 
 INPUTS_DIR = Path(__file__).with_name("inputs")
@@ -267,7 +268,13 @@ LIMITATIONS = [
     "ESCO identifiers are empty in the current datasets, so ESCO data is not used.",
     "Study durations use fixed hour estimates per skill level (40, 60 and 80 hours to go from no proficiency to full proficiency) and your weekly hours. They are planning estimates only.",
     "Academic year is not collected in the form, so the readiness model uses the training average for it.",
+    "Some CV skills are counted as the catalogue skill they are part of (for example Express.js as Node.js), only when "
+    "your CV has no direct entry for that skill. This mapping was reviewed by the C4 author, not validated with employers.",
 ]
+CV_SKILL_MAPPING_METHOD = (
+    "CV skills that are not catalogue names use a reviewed table (cv_skill_map.py). A full match counts as CV evidence "
+    "for its catalogue skill only when the CV has no direct entry for that skill (direct evidence wins); a related "
+    "(partial) match is shown but never counted; other skills are listed as not covered.")
 
 _load_lock = threading.Lock()
 
@@ -336,6 +343,79 @@ class C4Analyzer(C4Engine):
         self.category = self.cat.set_index("skill_id").category.to_dict()
         r = self.req
         self.onet_flags = {(c, s): (int(h), int(d)) for c, s, h, d in zip(r.career_id, r.skill_id, r.hot_technology, r.in_demand)}
+
+    # ------------------------------------------------------------------ CV skills that are not catalogue names
+    def map_skill(self, name):
+        """c4_engine.map_skill (exact name, ALIASES, fuzzy) plus the reviewed table in cv_skill_map, checked after the
+        exact name and the aliases and before fuzzy matching. Returns (skill_id, method):
+        full -> (skill_id, "mapped"); language -> (None, "language"); partial -> (None, "related");
+        none or not in the table -> the c4_engine result."""
+        sid, method = super().map_skill(name)
+        if method in ("exact", "alias"):
+            return sid, method
+        decision = cv_skill_map.lookup(name)
+        if decision is None or decision["type"] == cv_skill_map.NONE:
+            return sid, method
+        if decision["type"] == cv_skill_map.FULL:
+            return decision["skill_id"], "mapped"
+        return None, "language" if decision["type"] == cv_skill_map.LANGUAGE else "related"
+
+    def cv_skill_levels(self, skills):
+        """{skill_id: highest Component 01 level (0-5)} with the same rules as student_from_json: a direct entry (exact
+        name, alias or fuzzy match) wins over mapped skills; related and language skills are not counted. Used by the
+        form's "In your CV" (service.assessment_skills) and the proof check (service.cv_levels)."""
+        direct, mapped, order = {}, {}, {}
+        for skill in skills:
+            sid, method = self.map_skill(skill["name"])
+            if sid:
+                levels = mapped if method == "mapped" else direct
+                levels[sid] = max(levels.get(sid, 0.0), float(skill.get("level") or 0))
+                order.setdefault(sid, None)                 # CV order, as before
+        return {s: direct[s] if s in direct else mapped[s] for s in order}
+
+    @staticmethod
+    def _strongest(skills):
+        """(proficiency 0-1, evidence strength) for one skill, computed as c4_engine.student_from_json does."""
+        prof, evid = -1.0, 1
+        for skill in skills:
+            p = float(np.clip(float(skill.get("level", 0)) / LEVEL_MAX, 0, 1))
+            if p >= prof:
+                evid = EVIDENCE.get(str(skill.get("confidence", "")).lower(), 1)
+            prof = max(prof, p)
+        return prof, evid
+
+    def student_from_json(self, c1, c3, form=None, target_career_id=None, rule=None, career_from_c3=False):
+        """c4_engine.student_from_json, then the cv_skill_map rules (a no-op for CVs without table skills):
+        1. Direct evidence wins: a mapped skill counts only when the CV has no direct entry for its catalogue skill;
+           with several mapped skills and no direct entry the highest level counts. Each mapped entry gets "counted".
+        2. Language skills feed the Programming Fundamentals rule: SK001 = highest programming-language level, low
+           evidence, only when the CV does not list SK001 itself.
+        3. Related (partial) skills get related_skill_id / related_skill_name and change no number."""
+        st = super().student_from_json(c1, c3, form, target_career_id, rule, career_from_c3)
+        skills, mapping = c1.get("skills", []), st["skill_mapping"]
+        entries = list(zip(skills, mapping))               # one mapping entry per CV skill, then "(derived)"
+        prof, evid = st["proficiencies"], st["evidence"]
+        for sid in dict.fromkeys(m["skill_id"] for _, m in entries if m["method"] == "mapped"):
+            direct = [s for s, m in entries if m["skill_id"] == sid and m["method"] != "mapped"]
+            for _, m in entries:
+                if m["skill_id"] == sid and m["method"] == "mapped":
+                    m["counted"] = not direct
+            if direct:
+                prof[sid], evid[sid] = self._strongest(direct)
+        languages = [s for s, m in entries if m["method"] == "language"]
+        if languages and not any(m["skill_id"] == "SK001" for _, m in entries):
+            prof["SK001"], evid["SK001"] = max(prof.get("SK001", 0.0), self._strongest(languages)[0]), 1
+            if not any(m["c1_name"] == "(derived)" for m in mapping):
+                mapping.append(dict(c1_name="(derived)", level=None, skill_id="SK001", skill_name=self.name["SK001"],
+                                    method="derived from programming languages"))
+        for _, m in entries:
+            if m["method"] in ("language", "related"):
+                related = cv_skill_map.lookup(m["c1_name"])["skill_id"]
+                m.update(related_skill_id=related, related_skill_name=self.name[related])
+        unmapped = [m["c1_name"] for m in mapping if m["method"] == "unmapped"]
+        st["warnings"] = [(f"C1 skills not in the C4 catalogue: {unmapped}" if w.startswith("C1 skills not in") else w)
+                          for w in st["warnings"] if unmapped or not w.startswith("C1 skills not in")]
+        return st
 
     # ------------------------------------------------------------------ models
     def models_available(self):
@@ -687,8 +767,14 @@ class C4Analyzer(C4Engine):
         prio = {p["skill_id"]: p["priority_score"] for p in priorities}
         rank_of = {p["skill_id"]: p["rank"] for p in priorities}
 
-        evidence = {m["skill_id"]: m for m in st["skill_mapping"] if m["skill_id"]}
+        evidence = {m["skill_id"]: m for m in st["skill_mapping"] if m["skill_id"] and m.get("counted", True)}
         evidence_label = {1: "low", 2: "medium", 3: "high"}
+        matched_from, related_in_cv = {}, {}                # cv_skill_map: counted full matches, related skills
+        for m in sorted(st["skill_mapping"], key=lambda m: -float(m["level"] or 0)):
+            if m.get("counted"):
+                matched_from.setdefault(m["skill_id"], []).append(m["c1_name"])
+            elif m["method"] == "related":
+                related_in_cv.setdefault(m["related_skill_id"], []).append(m["c1_name"])
         skills = []
         for r in g.itertuples():
             rating = ratings.get(r.skill_id, "not_asked")
@@ -714,6 +800,7 @@ class C4Analyzer(C4Engine):
                     "derived from your programming languages" if source and source["c1_name"] == "(derived)"
                     else "CV" if source else "none"),
                 evidence_strength=evidence_label.get(st["evidence"].get(r.skill_id)),
+                matched_from=matched_from.get(r.skill_id, []), related_in_cv=related_in_cv.get(r.skill_id, []),
                 self_rating=None if rating == "not_asked" else rating, not_studied=bool(r.not_studied),
                 status=r.status, severity=r.severity, gap_probability=r.gap_probability,
                 message=("Your CV evidence meets the level, but confirm it with practical work." if r.status == "review"
@@ -729,7 +816,9 @@ class C4Analyzer(C4Engine):
         skills.sort(key=lambda s: (order[s["status"]], s["priority_rank"] or 999, s["skill_name"]))
 
         profile = self.learner_profile(g, st["activity"])
-        unmapped = [m["c1_name"] for m in st["skill_mapping"] if not m["skill_id"]]
+        unmapped = [m["c1_name"] for m in st["skill_mapping"] if m["method"] == "unmapped"]
+        related = [dict(name=m["c1_name"], skill_id=m["related_skill_id"], skill_name=m["related_skill_name"])
+                   for m in st["skill_mapping"] if m["method"] == "related"]
         warnings_ = [w for w in st["warnings"] if not w.startswith("C1 skills not in")]
         if not c1.get("skills"):
             warnings_.append("No CV skills were found for this assessment, so every required skill is treated as missing. "
@@ -739,7 +828,7 @@ class C4Analyzer(C4Engine):
             candidate_id=st["candidate_id"],
             target_career=dict(career_id=st["career_id"], career_name=self.career_name[st["career_id"]]),
             inputs=dict(cv_skills_found=len(c1.get("skills", [])), cv_skills_matched=len({m["skill_id"] for m in st["skill_mapping"] if m["skill_id"]}),
-                        cv_skills_not_in_catalogue=unmapped, self_ratings=len(ratings),
+                        cv_skills_not_in_catalogue=unmapped, cv_skills_related=related, self_ratings=len(ratings),
                         weekly_study_hours=st["preferences"].get("weekly_study_hours"), learning_methods=methods,
                         activity={k: st["activity"][k] for k in ("num_projects", "num_certifications", "num_internships")}),
             readiness=self._readiness(g, st["activity"]),
@@ -759,6 +848,7 @@ class C4Analyzer(C4Engine):
                              "never make a gap smaller. A skill rated 4-5/5 with CV level 0-1/5 is shown as claimed but not verified. "
                              "When the evidence meets the level but the trained gap model "
                              f"(probability >= {float(self.cfg['A']['threshold']):.2f}) still flags it, it is marked for review.",
+                cv_skill_mapping=CV_SKILL_MAPPING_METHOD,
                 priority_formula="priority = " + " + ".join(f"{weights[f]:.4f} x {_lower_first(FACTORS[f][1])}" for f in FIVE)
                                  + f"; claimed but unverified skills x {UNVERIFIED_PRIORITY_FACTOR}",
                 priority_factors=[dict(key=FACTORS[f][0], label=FACTORS[f][1], definition=FACTORS[f][2], weight=weights[f]) for f in FIVE],
