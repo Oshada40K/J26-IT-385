@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { eventChip, eventLine, labelBox, lessonTone, lowerFirst, placeLabels, priorityReason, readinessDrivers, splitEventMessage,
+import { eventChip, eventLine, evidenceSourceText, labelBox, lessonTone, lowerFirst, placeLabels, priorityReason, readinessDrivers, splitEventMessage,
   statusTone } from './resultsUi.js'
 
 const fixture = JSON.parse(readFileSync(new URL('./resultsUi.fixture.json', import.meta.url), 'utf8'))
@@ -114,4 +114,15 @@ test('placeLabels keeps labels apart, inside the plot, and numbers the ones that
   assert.ok(numbers.length > 0)
   assert.deepEqual(numbers, numbers.map((_, i) => i + 1))
   assert.deepEqual(labelBox(100, 50, 'end', 40), { x1: 60, x2: 100, y1: 41, y2: 53 })
+})
+
+test('evidenceSourceText names the mapped CV skill only when the CV is the source', () => {
+  const cv = { evidence_source: 'CV', evidence_strength: 'medium' }
+  assert.equal(evidenceSourceText({ ...cv, matched_from: [] }), 'CV (medium)')
+  assert.equal(evidenceSourceText(cv), 'CV (medium)')                          // older results have no matched_from
+  assert.equal(evidenceSourceText({ ...cv, matched_from: ['Express.js'] }), 'CV (medium) · from Express.js')
+  assert.equal(evidenceSourceText({ evidence_source: 'none', matched_from: [] }), 'Not found in CV')
+  assert.equal(evidenceSourceText({ evidence_source: 'derived from your programming languages', evidence_strength: 'low' }),
+    'derived from your programming languages (low)')
+  assert.equal(evidenceSourceText({ evidence_source: 'GitHub (provisional)', matched_from: ['Express.js'] }), 'GitHub (provisional)')
 })
