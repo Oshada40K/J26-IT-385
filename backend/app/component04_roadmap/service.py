@@ -54,11 +54,7 @@ def resolve_career(career_id=None, career_name=None):
 def assessment_skills(career_id, c1_skills):
     """Pick 10-15 unique skills: the career's O*NET requirements first, then other skills from the CV."""
     eng = engine()
-    cv_levels = {}
-    for skill in c1_skills:
-        sid, _ = eng.map_skill(skill["name"])
-        if sid:
-            cv_levels[sid] = max(cv_levels.get(sid, 0), skill.get("level") or 0)
+    cv_levels = eng.cv_skill_levels(c1_skills)        # same CV skill rules as the analysis (cv_skill_map)
 
     req = eng.req_by_career[career_id].sort_values(["is_essential", "importance"], ascending=False)
     # Required skills already in the CV are kept first if the list ever needs trimming.
@@ -159,13 +155,9 @@ def save_assessment(submission, candidate_id, c3_snapshot):
 
 
 def cv_levels(c1):
-    """{skill_id: highest Component 01 level (0-5)} for the CV skills in the C4 catalogue."""
-    eng, levels = engine(), {}
-    for skill in c1.get("skills", []):
-        sid, _ = eng.map_skill(skill["name"])
-        if sid:
-            levels[sid] = max(levels.get(sid, 0.0), float(skill.get("level") or 0))
-    return levels
+    """{skill_id: highest Component 01 level (0-5)} for the CV skills in the C4 catalogue. Uses the analysis's own
+    rules (C4Analyzer.cv_skill_levels): direct evidence wins over mapped skills, related skills never count."""
+    return engine().cv_skill_levels(c1.get("skills", []))
 
 
 # Evidence status shown for a skill with several items (best wins) and source labels for the UI.
