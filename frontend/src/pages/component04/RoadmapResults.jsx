@@ -11,7 +11,7 @@ import { Activity, CoachRules, NextActivityCard, Prompt, QuestionForm, RoadmapEv
   activityRequest, lessonTotals, lessonsBySkill, useLearningPlan } from './LearningCoach.jsx'
 import { certificateCourses, deleteEvidence, generateLessons, getAnalysis, getCareerCheck, hasCvSession, listEvidence,
   openCertificateCheck, recheckEvidence, submitCertificateCheck, submitEvidence } from './assessmentApi.js'
-import { lessonTone, placeLabels, priorityReason, readinessDrivers, statusTone } from './resultsUi.js'
+import { evidenceSourceText, lessonTone, placeLabels, priorityReason, readinessDrivers, statusTone } from './resultsUi.js'
 import './RoadmapResults.css'
 
 const STATUS = {
@@ -246,9 +246,8 @@ function SkillGaps({ gaps, onEvidenceChange }) {
           <dl className="c4r-skill-facts">
             <div><dt>CV evidence</dt><dd>{skill.current_level}/5 · needed {skill.required_level}/5</dd></div>
             <div><dt>Your confidence</dt><dd>{skill.not_studied ? 'Not studied' : skill.self_rating == null ? 'Not rated' : `${skill.self_rating}/5`}</dd></div>
-            <div><dt>Evidence source</dt><dd>{skill.evidence_source === 'none' ? 'Not found in CV'
-              : skill.evidence_source === 'CV' || skill.evidence_source.startsWith('derived') ? `${skill.evidence_source}${skill.evidence_strength ? ` (${skill.evidence_strength})` : ''}`
-              : skill.evidence_source}</dd></div>
+            <div><dt>Evidence source</dt><dd>{evidenceSourceText(skill)}</dd></div>
+            {skill.related_in_cv?.length > 0 && <div><dt>Related in CV</dt><dd>{skill.related_in_cv.join(', ')} (not counted)</dd></div>}
           </dl>
           {skill.notes.filter(n => !n.startsWith('No self-rating')).map(note => <p key={note} className="c4r-note">{note}</p>)}
           {skill.status === 'unverified' && <div className="c4r-actions c4r-evidence-actions">
@@ -916,6 +915,7 @@ export default function RoadmapResults({ assessmentId, onEdit, onRegenerate }) {
         </>}
         <p className="muted c4r-dates">Assessment submitted {formatDate(result.assessment.submitted_at)} · CV assessed {formatDate(result.assessment.cv_assessed_at)}</p>
         {result.inputs.cv_skills_not_in_catalogue.length > 0 && <p className="c4r-notice">CV skills not covered by the C4 skills catalogue (not used): {result.inputs.cv_skills_not_in_catalogue.join(', ')}.</p>}
+        {result.inputs.cv_skills_related?.length > 0 && <p className="c4r-notice">Related, not counted: {result.inputs.cv_skills_related.map(r => `${r.name} (${r.skill_name})`).join(', ')}.</p>}
       </details>
     </section>
 
