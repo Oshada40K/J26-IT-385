@@ -25,6 +25,16 @@ export function statusTone(status, severity) {
   if (status === 'prerequisite') return 'prereq'
   return 'moderate'
 }
+// Skill Gap Overview "Evidence source". "· from Express.js" names the CV skills that were counted as this catalogue
+// skill (matched_from, backend cv_skill_map); it is shown only when the CV itself is the source, never for a proof.
+export function evidenceSourceText(skill) {
+  const source = skill.evidence_source
+  if (source === 'none') return 'Not found in CV'
+  if (source !== 'CV' && !source.startsWith('derived')) return source
+  const text = `${source}${skill.evidence_strength ? ` (${skill.evidence_strength})` : ''}`
+  return source === 'CV' && skill.matched_from?.length ? `${text} · from ${skill.matched_from.join(', ')}` : text
+}
+
 export const lessonTone = status => status === 'self_study' ? 'soon' : status === 'completed' ? 'met'
   : ['active', 'revision'].includes(status) ? 'active' : 'neutral'
 
