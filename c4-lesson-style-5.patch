@@ -1,0 +1,684 @@
+From 8a61a33c9c75beaee0be760796e83765de3677f3 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 6 Nov 2026 13:20:09 +0530
+Subject: [PATCH] C4 lessons: lecture-notes layout arranged by the student's
+ preferences
+
+- Every curated topic gains an everyday "explain from zero" analogy, a memory trick, an
+  interview and job hack and a memory test (curriculum/enrichment.py, validated at load).
+- Lessons follow a lecture-notes order: what you will learn, main idea, explain from zero,
+  real-life example, how it works, visual, worked example, key ideas, memory trick, hack,
+  mistakes, practice, mini summary, memory test, Q1-Q3 practice questions, what comes next.
+- "Arranged for you": lesson version from the profile and last result, video first or extra
+  reading from the learning methods (only when the dataset has such a resource at that
+  level), practical first for hands-on learners, career examples. Topic n of m header and
+  objectives in each skill's lesson roadmap.
+- Tests for the layout and preferences.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01BHWWQLHNbkHr1sS7xB4PcY
+---
+ backend/app/component04_roadmap/README.md     |   2 +
+ .../curriculum/__init__.py                    |  28 ++-
+ .../curriculum/enrichment.py                  | 210 ++++++++++++++++++
+ backend/app/component04_roadmap/learning.py   |  43 +++-
+ backend/app/component04_roadmap/tutor.py      |  29 ++-
+ .../tests/component04_roadmap/test_tutor.py   |  25 ++-
+ .../src/pages/component04/LearningCoach.css   |  28 +++
+ .../src/pages/component04/LearningCoach.jsx   |  70 +++++-
+ 8 files changed, 407 insertions(+), 28 deletions(-)
+ create mode 100644 backend/app/component04_roadmap/curriculum/enrichment.py
+
+diff --git a/backend/app/component04_roadmap/README.md b/backend/app/component04_roadmap/README.md
+index b90587a..f026d18 100644
+--- a/backend/app/component04_roadmap/README.md
++++ b/backend/app/component04_roadmap/README.md
+@@ -149,6 +149,8 @@ Rejected and pending links add nothing. Each skill has `evidence_status`, `evide
+ | "I know this – test me" passed | Topic skipped as mastered |
+ | All topics of a stage mastered | Demonstrated level (Beginner 2, Intermediate 3, Advanced 4) capped at 3/5 → merged as provisional evidence "C4 lessons and quizzes" only when higher than the CV/proof level → roadmap and readiness regenerate (existing analysis, weights unchanged) |
+ 
++**Lesson layout** (lecture-notes style): what you will learn, main idea, explain from zero (everyday analogy and steps), real-life career example, how it works, visual, worked example, key ideas, memory trick, interview and job hack, common mistakes, practice and practical task, mini summary, memory test (answers revealed on click, not graded), practice questions Q1-Q3 (graded), what comes next. The extra parts live in `curriculum/enrichment.py`. Each lesson lists how it was *arranged for* the student: lesson version (profile and last result), video first (prefers video tutorials and the dataset has a video at that level), further reading (prefers reading), practical task first (hands-on), career examples.
++
+ Opening a lesson and practical self-checks are recorded but never count as evidence. The learner profile and learning methods choose the lesson mode and order (project-first learners see the practical task first); the career chooses the worked examples (data vs software).
+ 
+ **Tables** (created automatically in the C4 database): `c4_topic_progress`, `c4_skill_learning`, `c4_learning_attempts`, `c4_learning_events`, `c4_generated_curricula`.
+diff --git a/backend/app/component04_roadmap/curriculum/__init__.py b/backend/app/component04_roadmap/curriculum/__init__.py
+index 1021fb4..684287f 100644
+--- a/backend/app/component04_roadmap/curriculum/__init__.py
++++ b/backend/app/component04_roadmap/curriculum/__init__.py
+@@ -9,6 +9,7 @@ diagnostic questions. validate_topic() checks the structure, so a broken lesson
+ lessons can be checked with the same rules.
+ """
+ from . import dsa, git, oop, programming_fundamentals, python, sql
++from .enrichment import ENRICHMENT
+ 
+ STAGES = ("Beginner", "Intermediate", "Advanced")
+ QUESTION_TYPES = ("single", "multi", "short")
+@@ -62,6 +63,7 @@ def validate_topic(topic, skill_id="?"):
+         raise CurriculumError(f"{where}: the practical task needs a task and a rubric")
+     for q in topic["quiz"] + topic["diagnostic"]:
+         validate_question(q, where)
++    validate_enrichment(topic, where)
+     return topic
+ 
+ 
+@@ -87,9 +89,29 @@ def validate_skill(skill_id, topics):
+     return topics
+ 
+ 
++ENRICHMENT_KEYS = ("from_zero", "memory_trick", "career_hack", "recall")
++
++
++def validate_enrichment(topic, where):
++    """Optional lecture-style parts (from_zero, memory_trick, career_hack, recall). Checked when present."""
++    for key in ("from_zero", "memory_trick", "career_hack"):
++        if key in topic and (not isinstance(topic[key], str) or not topic[key].strip()):
++            raise CurriculumError(f"{where}: '{key}' must be a non-empty text")
++    for item in topic.get("recall") or []:
++        if not isinstance(item, dict) or not item.get("q") or not item.get("a"):
++            raise CurriculumError(f"{where}: each recall item needs a question 'q' and an answer 'a'")
++
++
+ def load():
+-    """{skill_id: [topic, ...]} for every curated skill, validated."""
+-    bank = {}
++    """{skill_id: [topic, ...]} for every curated skill, validated, with the lecture-style parts merged in."""
++    bank, ids = {}, set()
+     for module in MODULES:
+-        bank[module.SKILL_ID] = validate_skill(module.SKILL_ID, module.TOPICS)
++        topics = [dict(t, **ENRICHMENT.get(t["id"], {})) for t in module.TOPICS]
++        for t in topics:
++            validate_enrichment(t, f"{module.SKILL_ID}/{t['id']}")
++        bank[module.SKILL_ID] = validate_skill(module.SKILL_ID, topics)
++        ids.update(t["id"] for t in topics)
++    unknown = set(ENRICHMENT) - ids
++    if unknown:
++        raise CurriculumError(f"enrichment for unknown topics: {sorted(unknown)}")
+     return bank
+diff --git a/backend/app/component04_roadmap/curriculum/enrichment.py b/backend/app/component04_roadmap/curriculum/enrichment.py
+new file mode 100644
+index 0000000..e8fc8fe
+--- /dev/null
++++ b/backend/app/component04_roadmap/curriculum/enrichment.py
+@@ -0,0 +1,210 @@
++# Owner: Dewmi - Component 04. Extra teaching parts for every curated topic, used by the "lecture notes" lesson style:
++#   from_zero    - an everyday analogy that explains the idea to a complete beginner
++#   memory_trick - a short way to remember it
++#   career_hack  - an interview / workplace tip (how the idea is checked in real jobs)
++#   recall       - memory-test questions; the answer is hidden until the student reveals it (practice, not graded)
++# Written by the C4 author, not AI-generated. Merged into the topics by curriculum.load().
++
++ENRICHMENT = {
++    # ------------------------------------------------------------------ Programming Fundamentals (SK001)
++    "pf-b1": dict(
++        from_zero="Think of a recipe. It lists exact steps in order (algorithm), uses containers that hold ingredients (variables), "
++                  "says 'if the sauce is too thick, add water' (decision) and 'stir every minute until it boils' (loop). A program "
++                  "is the same: exact steps, named values, choices and repetition.",
++        memory_trick="S-V-D-L: Steps, Variables, Decisions, Loops. Every program is built from these four.",
++        career_hack="In interviews, say the steps out loud or write pseudocode before coding. Interviewers score your plan, not only the final code.",
++        recall=[dict(q="What are the four building blocks of every program?", a="Ordered steps, variables, decisions (if/else) and loops."),
++                dict(q="In an if / elif / else chain, how many branches run?", a="Exactly one: the first condition that is true, or else.")]),
++    "pf-b2": dict(
++        from_zero="Cleaning a whole house feels hard; 'clean the kitchen', 'clean the bedroom' and 'take out the rubbish' are easy. "
++                  "Each small job is a function: it has a name, it gets what it needs (parameters) and it gives something back (return value).",
++        memory_trick="One function, one job, one good name (a verb: calculate_tax, send_email).",
++        career_hack="When a coding question looks big, say 'I will break this into three functions' and name them. It shows structured thinking.",
++        recall=[dict(q="What is decomposition?", a="Breaking a big problem into smaller parts that each do one job."),
++                dict(q="What is the difference between a parameter and a return value?", a="A parameter is input given to the function; the return value is the result it gives back.")]),
++    "pf-i1": dict(
++        from_zero="A doctor does not guess a medicine. They ask when the pain started, test one thing at a time and check that the "
++                  "treatment worked. Debugging is the same: reproduce the problem, narrow down where it happens, fix it, then prove it is fixed.",
++        memory_trick="R-N-F-P: Reproduce, Narrow down, Fix, Prove (with a test).",
++        career_hack="When you are asked about a hard bug you fixed, describe these four steps and the test you added so it never came back.",
++        recall=[dict(q="What is the first step when you meet a bug?", a="Make it happen again reliably (reproduce it) with the smallest possible input."),
++                dict(q="How do you prove a bug is fixed?", a="Write a test that failed before the fix and passes after it.")]),
++    "pf-a1": dict(
++        from_zero="Imagine writing a note for a friend who will cook your dinner next week. If it says 'do the thing with the stuff', "
++                  "they cannot follow it. Clean code is a clear note for the next developer, who may be you in six months.",
++        memory_trick="Name it, shrink it, don't repeat it: clear names, small functions, no copy-paste (DRY).",
++        career_hack="In code reviews, explain why a change is clearer (better name, smaller function, removed duplication), not only that it is.",
++        recall=[dict(q="Why is clear code important if the program already works?", a="Code is read and changed far more often than it is written; unclear code causes bugs and slows the team."),
++                dict(q="What does DRY mean?", a="Don't Repeat Yourself: put repeated logic in one place, such as a function.")]),
++
++    # ------------------------------------------------------------------ Python (SK002)
++    "py-b1": dict(
++        from_zero="A variable is like a label on a box. The label is the name (price); the box holds a value (450). The kind of value "
++                  "(number, text, true/false) decides what you can do: you can add two numbers, but '450' + 50 fails because one is text.",
++        memory_trick="Name → value → type. Ask 'what type is this?' whenever Python gives a TypeError.",
++        career_hack="Know the difference between int, float, str and bool and how to convert them (int('42')). It is a common warm-up question.",
++        recall=[dict(q="What does type(3.5) return?", a="float."),
++                dict(q="Why does '5' + 3 fail in Python?", a="You cannot add text (str) and a number (int); convert one first, e.g. int('5') + 3.")]),
++    "py-b2": dict(
++        from_zero="A list is like a numbered queue of people: order matters and you find someone by position. A dictionary is like a "
++                  "phone book: you look up a name (key) to get a number (value). A for loop is 'do this for every person in the queue'.",
++        memory_trick="List = [order]. Dict = {key: value}. Loop = 'for each item, do...'.",
++        career_hack="Interviewers often ask you to count things (word counts, frequencies). The usual answer is a dictionary updated inside a loop.",
++        recall=[dict(q="When do you use a dictionary instead of a list?", a="When you look things up by a key (name, ID) instead of by position."),
++                dict(q="What does len(['a', 'b', 'c']) return?", a="3.")]),
++    "py-i1": dict(
++        from_zero="A coffee machine is a function: you give it inputs (coffee, milk, size) and it returns a drink. You do not need to "
++                  "know how it works inside to use it. A module is a shelf of such machines you can import into any kitchen.",
++        memory_trick="def = define once, call many times. import = borrow someone else's functions.",
++        career_hack="Mention default arguments and keyword arguments (send(email, retries=3)). They show you write flexible, readable APIs.",
++        recall=[dict(q="What does a function return if it has no return statement?", a="None."),
++                dict(q="Why put functions in a separate module?", a="To reuse them in many files and keep each file small and focused.")]),
++    "py-i2": dict(
++        from_zero="When you post a parcel, the address may be wrong. A good post office has a plan: return it to the sender. "
++                  "try/except is that plan in code: try the normal action and, if a known problem happens, handle it on purpose.",
++        memory_trick="try the risky part, except the specific error, finally clean up. Use 'with open(...)' so files always close.",
++        career_hack="Never write a bare 'except:'. Catch specific errors (FileNotFoundError, ValueError); interviewers notice this.",
++        recall=[dict(q="Why use 'with open(...) as f' instead of open() alone?", a="It closes the file automatically, even if an error happens."),
++                dict(q="Which exception does int('abc') raise?", a="ValueError.")]),
++    "py-a1": dict(
++        from_zero="Before a plane takes off, pilots run a checklist every time. Tests are your program's checklist: small pieces of "
++                  "code that check other code still works after every change.",
++        memory_trick="A-A-A: Arrange the data, Act (call the code), Assert the result.",
++        career_hack="Say that you add a test for every bug you fix. Teams value developers who prevent the same bug from returning.",
++        recall=[dict(q="What are the three parts of a good test?", a="Arrange (set up), Act (run the code), Assert (check the result)."),
++                dict(q="Why are automated tests useful when you change code?", a="They quickly show if a change broke something that used to work.")]),
++
++    # ------------------------------------------------------------------ SQL (SK010)
++    "sql-b1": dict(
++        from_zero="A database table is like a spreadsheet of students. A SQL query is a polite request to it: 'show me the name and "
++                  "marks (SELECT) from the students sheet (FROM) only for Year 2 (WHERE), highest marks first (ORDER BY)'.",
++        memory_trick="Some Funny Workers Order: SELECT, FROM, WHERE, ORDER BY - the order you write them.",
++        career_hack="Read a query aloud as a sentence before running it. In interviews, explaining it this way shows you understand, not memorise.",
++        recall=[dict(q="Which clause filters rows?", a="WHERE."),
++                dict(q="How do you sort the highest value first?", a="ORDER BY column DESC.")]),
++    "sql-b2": dict(
++        from_zero="Imagine sorting exam papers into piles by class, then writing one summary per pile: how many papers, the average "
++                  "mark. GROUP BY makes the piles; COUNT, AVG and SUM write the summaries. HAVING throws away piles you do not want.",
++        memory_trick="WHERE filters rows before grouping; HAVING filters groups after grouping.",
++        career_hack="'What is the difference between WHERE and HAVING?' is one of the most common SQL interview questions.",
++        recall=[dict(q="What does GROUP BY do?", a="Puts rows with the same value into one group so an aggregate (COUNT, AVG...) gives one row per group."),
++                dict(q="Can you use AVG(marks) inside WHERE?", a="No. Aggregates are filtered with HAVING, after GROUP BY.")]),
++    "sql-i1": dict(
++        from_zero="A school keeps students in one register and marks in another, linked by student ID, so a name is not written "
++                  "100 times. A JOIN puts the two registers side by side again by matching the ID.",
++        memory_trick="INNER = only matches; LEFT = everything on the left, matches if they exist (else NULL).",
++        career_hack="Draw two overlapping circles when you explain INNER vs LEFT JOIN. It is quick and interviewers like it.",
++        recall=[dict(q="Which JOIN keeps students who have no marks?", a="LEFT JOIN from students to marks; their mark columns are NULL."),
++                dict(q="What links two tables in a JOIN?", a="A matching key, usually a primary key in one table and a foreign key in the other.")]),
++    "sql-i2": dict(
++        from_zero="To find 'students above the class average', you first work out the average, then compare each student with it. "
++                  "A subquery or a CTE (WITH ... AS) is that first step, given a name so the main query can use it.",
++        memory_trick="WITH step1 AS (...), step2 AS (...) SELECT ... - build the answer one named step at a time.",
++        career_hack="For long queries, say 'I will use a CTE to keep it readable'. Readability is part of how SQL is judged at work.",
++        recall=[dict(q="What is a CTE?", a="A named temporary result defined with WITH ... AS, used by the query that follows."),
++                dict(q="Why use a CTE instead of a deeply nested subquery?", a="It is easier to read, test step by step and reuse in the same query.")]),
++    "sql-a1": dict(
++        from_zero="In a race, you want each runner's time and their rank. GROUP BY would squash runners into one row; a window "
++                  "function looks at the other runners (the window) but still keeps one row per runner, adding the rank beside it.",
++        memory_trick="OVER(PARTITION BY group ORDER BY value): split into groups, order inside each, keep every row.",
++        career_hack="'Top 3 per category' and 'running total' are classic window-function interview tasks (ROW_NUMBER, SUM OVER).",
++        recall=[dict(q="How is a window function different from GROUP BY?", a="It keeps every row and adds the calculated value to each one."),
++                dict(q="Which function numbers rows 1, 2, 3 within each group?", a="ROW_NUMBER() OVER (PARTITION BY ... ORDER BY ...).")]),
++
++    # ------------------------------------------------------------------ Git (SK014)
++    "git-b1": dict(
++        from_zero="Imagine saving a game. Each save point lets you go back if something goes wrong. A commit is a save point for "
++                  "your project; the staging area is where you choose which changes go into that save.",
++        memory_trick="add = put in the box, commit = seal and label the box, status = look at the boxes.",
++        career_hack="Good commit messages ('Fix crash when list is empty') are noticed in team work and code reviews. Avoid 'update'.",
++        recall=[dict(q="What does git add do?", a="Stages a change so it is included in the next commit."),
++                dict(q="Which file tells Git to ignore secrets and generated files?", a=".gitignore.")]),
++    "git-b2": dict(
++        from_zero="You want to repaint your room but are not sure about the colour. You test it on a spare board first. A branch is "
++                  "that spare board: you try a feature there, and only when it looks good do you bring it into the main room (merge).",
++        memory_trick="switch -c to start, commit to work, switch main + merge to finish, branch -d to tidy up.",
++        career_hack="Explain that you never commit directly to main and use one short-lived branch per feature or ticket.",
++        recall=[dict(q="Which branch receives the changes when you run git merge feature?", a="The branch you are currently on."),
++                dict(q="What is a fast-forward merge?", a="When main has no new commits, Git just moves main forward to the feature branch's commit.")]),
++    "git-i1": dict(
++        from_zero="A shared Google Doc is the remote: everyone's copy syncs with it. A pull request is like 'suggesting mode': you "
++                  "propose changes and a teammate reviews them before they become part of the real document.",
++        memory_trick="pull before you push. Conflict = Git asks you to choose; you edit, add, commit.",
++        career_hack="Describe a merge conflict you solved and how you checked the result (ran the tests). It shows real team experience.",
++        recall=[dict(q="What is a pull request for?", a="Asking teammates to review your branch before it is merged."),
++                dict(q="What do you do after editing a file to resolve a conflict?", a="git add the file, then commit (or continue the merge/rebase).")]),
++    "git-a1": dict(
++        from_zero="Crossing out a mistake in a shared notebook keeps the history honest (revert). Tearing out the page changes "
++                  "history (reset, rebase) - fine in your private notebook, but confusing in one that others already copied.",
++        memory_trick="Shared branch? revert. Your own branch? reset or rebase is fine.",
++        career_hack="Knowing when not to force-push to a shared branch is a sign of a careful team member.",
++        recall=[dict(q="Which command undoes a commit by adding a new commit?", a="git revert."),
++                dict(q="Why is rewriting history on a shared branch risky?", a="Teammates already have the old commits, so their history no longer matches.")]),
++
++    # ------------------------------------------------------------------ OOP (SK008)
++    "oop-b1": dict(
++        from_zero="A cookie cutter is a class; each cookie is an object. All cookies have the same shape (attributes and methods), "
++                  "but each can have different decoration (its own data).",
++        memory_trick="Class = blueprint, object = the thing built from it, self = 'this particular one'.",
++        career_hack="Model a real thing in an interview (BankAccount with deposit and withdraw). Interviewers often ask this.",
++        recall=[dict(q="What is the difference between a class and an object?", a="A class is the blueprint; an object is one instance created from it."),
++                dict(q="What does __init__ do in Python?", a="It sets up a new object's starting data when the object is created.")]),
++    "oop-i1": dict(
++        from_zero="A car's engine is hidden under the bonnet; you use the steering wheel and pedals (encapsulation). A sports car "
++                  "is still a car, with extra features (inheritance): it reuses what a car has and adds more.",
++        memory_trick="Encapsulation = hide and protect. Inheritance = 'is a' (a SavingsAccount is an Account).",
++        career_hack="Say you prefer methods such as withdraw() over changing balance directly, because the method can check the rules.",
++        recall=[dict(q="What does encapsulation protect?", a="An object's data, by letting other code change it only through its methods."),
++                dict(q="Which relationship does inheritance describe?", a="'is a': the child class is a kind of the parent class.")]),
++    "oop-i2": dict(
++        from_zero="Say 'speak' to a dog and a cat: the dog barks, the cat meows. You used one instruction, and each animal answered "
++                  "in its own way. That is polymorphism. Abstraction means you only need to know 'it can speak', not how.",
++        memory_trick="Same call, different behaviour. Program to the 'what', not the 'how'.",
++        career_hack="Payment examples (card, cash, wallet all have pay()) are a clear way to explain polymorphism in interviews.",
++        recall=[dict(q="What is polymorphism?", a="Different objects respond to the same method call in their own way."),
++                dict(q="What is an abstract class for?", a="To define methods every subclass must provide, without saying how.")]),
++    "oop-a1": dict(
++        from_zero="A phone charger works with any socket of the right type because both follow a standard. Good designs work the "
++                  "same way: small parts with clear jobs that connect through agreed interfaces, so you can swap one without breaking others.",
++        memory_trick="SOLID: Single responsibility, Open/closed, Liskov, Interface segregation, Dependency inversion.",
++        career_hack="'Prefer composition over inheritance' is a common design-interview point; give one example (a Car has an Engine).",
++        recall=[dict(q="What does the Single Responsibility Principle say?", a="A class should have only one reason to change."),
++                dict(q="What is composition?", a="Building a class from other objects it has (has-a), instead of inheriting from them.")]),
++
++    # ------------------------------------------------------------------ DSA (SK009)
++    "dsa-b1": dict(
++        from_zero="Finding a name by reading every page of a phone book takes longer the bigger the book (O(n)). Opening a book "
++                  "at a known page number takes the same time for any size (O(1)). Big-O describes this growth.",
++        memory_trick="O(1) instant, O(log n) halving, O(n) look at each, O(n²) each with each.",
++        career_hack="Always state the time and space complexity of your solution at the end of a coding interview.",
++        recall=[dict(q="What is the time to read the item at a known index of an array?", a="O(1)."),
++                dict(q="What does O(n) mean?", a="The time grows in proportion to the input size.")]),
++    "dsa-b2": dict(
++        from_zero="A stack is a pile of plates: you take the top one first (last in, first out). A queue is a line at the bank: "
++                  "the first person to arrive is served first (first in, first out).",
++        memory_trick="Stack = LIFO (plates). Queue = FIFO (bank line).",
++        career_hack="Undo buttons and checking brackets use stacks; task scheduling and BFS use queues. Name a real use when asked.",
++        recall=[dict(q="Which structure is LIFO?", a="A stack."),
++                dict(q="Which structure would you use to process print jobs in arrival order?", a="A queue.")]),
++    "dsa-i1": dict(
++        from_zero="A library gives every book a shelf number from its title, so you walk straight to the shelf instead of "
++                  "checking every book. A hash function gives each key a 'shelf number', so lookups are usually instant.",
++        memory_trick="Hash the key → jump to the bucket → usually O(1).",
++        career_hack="Many interview problems (two-sum, duplicates, counting) become O(n) with a dictionary or set. Say this out loud.",
++        recall=[dict(q="What is the usual time to find a key in a hash table?", a="O(1) on average."),
++                dict(q="What is a collision?", a="When two different keys get the same position; the table must store both.")]),
++    "dsa-i2": dict(
++        from_zero="To find a word in a dictionary you open the middle, then go left or right and repeat. Each step halves the "
++                  "pages left. That is binary search, and it only works because the dictionary is sorted.",
++        memory_trick="Sorted? Then halve it: binary search is O(log n).",
++        career_hack="Before using binary search, say 'this works because the data is sorted'. Interviewers check that you know the condition.",
++        recall=[dict(q="What must be true before you can use binary search?", a="The data must be sorted."),
++                dict(q="What is the time complexity of binary search?", a="O(log n).")]),
++    "dsa-a1": dict(
++        from_zero="A city map is a graph: places are nodes and roads are edges. BFS is like ripples in water, visiting nearby places "
++                  "first; DFS is like walking one road as far as it goes before coming back to try another.",
++        memory_trick="BFS uses a Queue (wide, level by level). DFS uses a Stack or recursion (deep first).",
++        career_hack="'Shortest path in an unweighted graph' means BFS. Recognising this pattern is often half the interview answer.",
++        recall=[dict(q="Which traversal finds the shortest path in an unweighted graph?", a="Breadth-first search (BFS)."),
++                dict(q="Which data structure does BFS use?", a="A queue.")]),
++}
+diff --git a/backend/app/component04_roadmap/learning.py b/backend/app/component04_roadmap/learning.py
+index 9bcb63d..47d1b43 100644
+--- a/backend/app/component04_roadmap/learning.py
++++ b/backend/app/component04_roadmap/learning.py
+@@ -78,7 +78,7 @@ def _skill_view(ctx, step, progress_all, learning_all):
+     view.update(placement=place, mismatch=state.get("mismatch"),
+                 demonstrated_level=tutor.demonstrated_level(topics, states, ctx["cfg"]),
+                 progress=dict(done=done, total=len(in_scope), percent=round(100 * done / len(in_scope)) if in_scope else 100),
+-                topics=[dict(topic_id=t["id"], title=t["title"], stage=t["stage"], state=states[t["id"]],
++                topics=[dict(topic_id=t["id"], title=t["title"], stage=t["stage"], state=states[t["id"]], objective=t["objective"],
+                              in_scope=t["id"] in in_scope, best_score=(progress.get(t["id"]) or {}).get("best_score"),
+                              attempts=(progress.get(t["id"]) or {}).get("attempts", 0),
+                              locked=bool(locks[t["id"]]), lock_reason=locks[t["id"]]) for t in topics],
+@@ -198,7 +198,8 @@ def open_activity(record, owner, skill_id, topic_id=None, kind="lesson", mode=No
+                                   ctx["style"], step["skill_name"], ctx["career"]["career_name"])
+     engine = service.engine()
+     lesson["supplementary_resources"] = engine.recommend_resources(
+-        skill_id, step["current_level"] / 5, ctx["style"], k=2, entry_stage=topic["stage"], profile=ctx["profile"])
++        skill_id, step["current_level"] / 5, ctx["style"], k=3, entry_stage=topic["stage"], profile=ctx["profile"])
++    _personalise(lesson, ctx, prev, topics, topic)
+     lesson["why_now"] = (view["next"] or {}).get("reason") if (view["next"] or {}).get("topic_id") == topic["id"] else \
+         "You are reviewing this topic." if states[topic["id"]] == "mastered" else "You opened this topic yourself."
+     lesson["state"] = states[topic["id"]]
+@@ -208,6 +209,44 @@ def open_activity(record, owner, skill_id, topic_id=None, kind="lesson", mode=No
+     return lesson
+ 
+ 
++def _mode_reason(mode, prev, level):
++    if mode == "focused":
++        return "Focused revision: your last quiz showed which ideas to work on, so they come first."
++    if mode == "foundation" and prev.get("state") == "needs_revision":
++        return "Step-by-step again: your last score was low, so the lesson explains it more simply."
++    if mode == "foundation":
++        return f"Step-by-step version: your learner profile is {level}."
++    if mode == "challenge":
++        return f"Fast track with a challenge: your learner profile is {level}."
++    return f"Standard version: your learner profile is {level}."
++
++
++def _personalise(lesson, ctx, prev, topics, topic):
++    """Arrange the lesson for this student and say how: lesson version (profile and last result), video first or extra
++    reading (learning methods, using a level-matched resource from the dataset), practical first, career examples."""
++    methods = ctx["analysis"]["inputs"].get("learning_methods") or []
++    resources = lesson.get("supplementary_resources") or []
++    sections = lesson["sections"]
++    notes = [_mode_reason(lesson["mode"], prev, ctx["profile"]["level"])]
++    video = next((r for r in resources if r.get("type") == "video"), None)
++    if "video_tutorials" in methods and video:
++        sections.insert(1, dict(kind="watch_first", title="Watch first", resource=video,
++                                text="A short video at this level to watch before you read the lesson."))
++        notes.append("Video first: you prefer video tutorials.")
++    docs = next((r for r in resources if r.get("type") == "documentation"), None)
++    if "reading" in methods and docs:
++        at = next((i for i, x in enumerate(sections) if x["kind"] == "explanation"), len(sections) - 1) + 1
++        sections.insert(at, dict(kind="read_more", title="Read more", resource=docs,
++                                 text="Documentation at this level for a deeper read."))
++        notes.append("Further reading added: you prefer reading documentation.")
++    if "project" in (ctx["style"] or []):
++        notes.append("Practical task first: you prefer hands-on learning.")
++    notes.append(f"Examples chosen for {ctx['career']['career_name']}.")
++    lesson["personalised"] = notes
++    lesson["topic_number"] = next(i for i, t in enumerate(topics, 1) if t["id"] == topic["id"])
++    lesson["topic_total"] = len(topics)
++
++
+ def submit_attempt(record, owner, skill_id, kind, answers, topic_id=None, scope=None):
+     """Grade a quiz, diagnostic or practical self-check, apply the adaptive decision, save everything, regenerate
+     the roadmap and return feedback plus the next activity."""
+diff --git a/backend/app/component04_roadmap/tutor.py b/backend/app/component04_roadmap/tutor.py
+index 7000785..12df994 100644
+--- a/backend/app/component04_roadmap/tutor.py
++++ b/backend/app/component04_roadmap/tutor.py
+@@ -357,9 +357,11 @@ MODE_LABELS = {
+ 
+ 
+ def compose_lesson(topic, mode, family, prev=None, style_types=(), skill_name="", career_name=""):
+-    """The lesson the student sees. Content changes with the mode (not only the label):
+-    foundation adds step-by-step support and all common mistakes; focused puts the missed ideas first;
+-    challenge skips the beginner support and adds a harder task; standard is the full normal lesson."""
++    """The lesson the student sees, in a lecture-notes layout (main idea, explain from zero, real-life example, visual,
++    worked example, key ideas, memory trick, interview hack, common mistakes, practice, summary, memory test, next).
++    Content changes with the mode (not only the label): foundation opens the step-by-step part and all common mistakes;
++    focused puts the missed ideas first; challenge folds the beginner support away and adds a harder task.
++    Learning-style changes that need resources (video first, reading) are added by learning.open_activity."""
+     prev = prev or {}
+     missed = sorted((prev.get("missed") or {}).items(), key=lambda kv: -kv[1])
+     example_text = (topic.get("career_examples") or {}).get(family) or (topic.get("career_examples") or {}).get("software")
+@@ -368,19 +370,23 @@ def compose_lesson(topic, mode, family, prev=None, style_types=(), skill_name=""
+         sections.append(dict(kind="focus", title="Focus on what you missed",
+                              items=[f"{c} (missed in {n} attempt{'s' if n > 1 else ''})" for c, n in missed]))
+     sections.append(dict(kind="main_idea", title="Main idea", text=topic["main_idea"]))
++    sections.append(dict(kind="from_zero", title="Explain from zero", text=topic.get("from_zero"), items=list(topic["foundation"]),
++                         collapsed=mode == "challenge"))
+     if example_text:
+-        sections.append(dict(kind="career", title=f"Why it matters for {career_name or 'your career'}", text=example_text))
+-    if mode == "foundation":
+-        sections.append(dict(kind="steps", title="Step by step", items=list(topic["foundation"])))
+-    sections.append(dict(kind="explanation", title="Explanation", text=topic["explanation"]))
++        sections.append(dict(kind="career", title=f"Real-life example: {career_name or 'your career'}", text=example_text))
++    sections.append(dict(kind="explanation", title="How it works", text=topic["explanation"]))
+     if topic.get("visual") and mode != "challenge":
+         sections.append(dict(kind="visual", title=topic["visual"]["caption"], visual=topic["visual"]))
+     sections.append(dict(kind="worked_example", title=f"Worked example: {topic['example']['title']}", example=topic["example"]))
+     sections.append(dict(kind="key_ideas", title="Key ideas to remember", items=list(topic["key_ideas"])))
++    if topic.get("memory_trick"):
++        sections.append(dict(kind="memory_trick", title="Memory trick", text=topic["memory_trick"]))
++    if topic.get("career_hack"):
++        sections.append(dict(kind="career_hack", title="Interview and job hack", text=topic["career_hack"]))
+     if mode != "challenge" or missed:
+         sections.append(dict(kind="mistakes", title="Common mistakes", items=list(topic["mistakes"])))
+-    hands_on = any(t in ("project",) for t in style_types[:1])
+-    practice = [dict(kind="practice", title="Practice", text=topic["practice"]),
++    hands_on = "project" in style_types                    # chose hands-on projects or interactive exercises
++    practice = [dict(kind="practice", title="Try it yourself", text=topic["practice"]),
+                 dict(kind="practical", title="Practical task (self-check)", text=topic["practical"]["task"],
+                      items=list(topic["practical"]["rubric"]),
+                      note="Use the checklist to judge your own work. Self-checks are recorded as practice, not as proof of mastery.")]
+@@ -389,7 +395,10 @@ def compose_lesson(topic, mode, family, prev=None, style_types=(), skill_name=""
+     if hands_on:
+         practice.reverse()                                   # project-based learners see the practical task first
+     sections.extend(practice)
+-    sections.append(dict(kind="summary", title="Summary", text=f"{topic['main_idea']} {topic['key_ideas'][0]}"))
++    sections.append(dict(kind="summary", title="Mini summary", text=f"{topic['main_idea']} {topic['key_ideas'][0]}"))
++    if topic.get("recall"):
++        sections.append(dict(kind="recall", title="Memory test", recall=[dict(q=r["q"], a=r["a"]) for r in topic["recall"]],
++                             note="Try to answer in your own words first, then reveal the answer. This is practice and is not graded."))
+     sections.append(dict(kind="next", title="What comes next", text=topic["next_link"]))
+     return dict(topic_id=topic["id"], title=topic["title"], stage=topic["stage"], skill_name=skill_name, mode=mode,
+                 mode_label=MODE_LABELS[mode], sections=sections,
+diff --git a/backend/tests/component04_roadmap/test_tutor.py b/backend/tests/component04_roadmap/test_tutor.py
+index 0689b62..2fdb0fe 100644
+--- a/backend/tests/component04_roadmap/test_tutor.py
++++ b/backend/tests/component04_roadmap/test_tutor.py
+@@ -87,7 +87,9 @@ class TutorScenarios(unittest.TestCase):
+         self.assertEqual(plan["next_activity"]["topic_id"], "pf-b1")
+         lesson = learning.open_activity(rec, "a", PF, "pf-b1")
+         self.assertEqual(lesson["mode"], "foundation")                      # novice learners get step-by-step lessons
+-        self.assertIn("steps", [s["kind"] for s in lesson["sections"]])
++        part = next(s for s in lesson["sections"] if s["kind"] == "from_zero")
++        self.assertFalse(part["collapsed"])                                # explained from zero, open by default
++        self.assertTrue(part["text"] and part["items"])
+ 
+     # B - evidence lets a student skip the basics, confirmed by a checkpoint diagnostic first
+     def test_B_evidence_skips_basics_with_checkpoint(self):
+@@ -316,6 +318,27 @@ class TutorScenarios(unittest.TestCase):
+         if pf:                                                              # still a gap: now starts higher
+             self.assertEqual(pf["entry_stage"], "Advanced")
+ 
++    # Lessons follow the lecture-notes layout and are arranged by the student's own preferences
++    def test_lesson_layout_and_preferences(self):
++        rec = self.student("pref", [], {PF: 1}, methods=("video_tutorials", "hands_on_projects"))
++        lesson = learning.open_activity(rec, "pref", PF, "pf-b1")
++        kinds = [s["kind"] for s in lesson["sections"]]
++        for kind in ("main_idea", "from_zero", "key_ideas", "memory_trick", "career_hack", "mistakes", "summary", "recall", "next"):
++            self.assertIn(kind, kinds)
++        self.assertLess(kinds.index("main_idea"), kinds.index("from_zero"))
++        self.assertLess(kinds.index("practical"), kinds.index("practice"))          # hands-on learners: practical first
++        self.assertTrue(any("Step-by-step" in n for n in lesson["personalised"]))   # novice profile
++        self.assertTrue(any("hands-on" in n for n in lesson["personalised"]))
++        if "watch_first" in kinds:                                                  # only when the dataset has a video
++            self.assertEqual(kinds[1], "watch_first")
++            self.assertTrue(any("Video first" in n for n in lesson["personalised"]))
++        self.assertEqual((lesson["topic_number"], lesson["topic_total"]), (1, len(BANK[PF])))
++        recall = next(s for s in lesson["sections"] if s["kind"] == "recall")
++        self.assertTrue(all(r["q"] and r["a"] for r in recall["recall"]))
++        reader = self.student("read", [], {PF: 1}, methods=("reading",))
++        kinds = [s["kind"] for s in learning.open_activity(reader, "read", PF, "pf-b1")["sections"]]
++        self.assertNotIn("watch_first", kinds)                                       # no video for a reader
++
+     # Career-specific examples: the same topic uses a data example for a data career
+     def test_career_specific_examples(self):
+         rec = self.student("ds", [], {PY: 2}, career=DATA_SCIENTISTS)
+diff --git a/frontend/src/pages/component04/LearningCoach.css b/frontend/src/pages/component04/LearningCoach.css
+index 5f28377..a8abf20 100644
+--- a/frontend/src/pages/component04/LearningCoach.css
++++ b/frontend/src/pages/component04/LearningCoach.css
+@@ -93,3 +93,31 @@
+   .c4l-skill summary { grid-template-columns: minmax(0, 1fr) auto; }
+   .c4l-progress { grid-column: 1 / -1; grid-row: 2; }
+ }
++
++/* lecture-notes lesson style */
++.c4l-part h4 { display: flex; align-items: center; gap: 8px; }
++.c4l-part-icon { font-size: 15px; line-height: 1; }
++details.c4l-part > summary { cursor: pointer; list-style: none; }
++details.c4l-part > summary::-webkit-details-marker { display: none; }
++details.c4l-part > summary h4 { display: inline-flex; margin: 0; }
++details.c4l-part[open] > summary { margin-bottom: 6px; }
++.c4l-part-from_zero { background: var(--color-background); }
++.c4l-sub { font-weight: 600; font-size: 12px; margin-top: 8px !important; }
++.c4l-part-memory_trick { background: var(--color-ai-soft, var(--component-soft)); border-color: transparent; }
++.c4l-part-career_hack { background: var(--color-gold-soft); border-color: transparent; }
++.c4l-part-summary { background: var(--component-soft); border-color: transparent; font-weight: 500; }
++.c4l-part-watch_first,.c4l-part-read_more { border-left: 3px solid var(--component-accent); }
++.c4l-resource-card { display: grid; gap: 6px; justify-items: start; margin-top: 6px; }
++.c4l-resource-card .c4r-tags { margin: 0; }
++.c4l-resource-card .c4r-tag { text-transform: capitalize; }
++.c4l-resource-card .button { min-height: 34px; padding: 6px 12px; font-size: 12px; }
++.c4l-recall { list-style: none; padding: 0 !important; display: grid; gap: 8px; }
++.c4l-recall p { margin: 0; }
++.c4l-recall-answer { padding: 6px 10px; border-radius: var(--radius-sm); background: var(--color-success-soft); }
++.c4l-recall .c4l-link { padding-left: 0; }
++.c4l-arranged { padding: 10px 14px; border-radius: var(--radius-sm); border: 1px dashed var(--component-accent); font-size: 12px; }
++.c4l-arranged ul { margin: 4px 0 0; padding-left: 18px; display: grid; gap: 2px; }
++.c4l-q-level { justify-self: start; font-size: 10px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--component-accent); }
++.c4l-quiz-note { margin: -4px 0 0; font-size: 12px; }
++.c4l-objective { display: block; margin-top: 2px; color: var(--color-text-secondary); }
++details.c4l-part > summary h4 { color: var(--color-text); }
+diff --git a/frontend/src/pages/component04/LearningCoach.jsx b/frontend/src/pages/component04/LearningCoach.jsx
+index f0562a5..ac49abf 100644
+--- a/frontend/src/pages/component04/LearningCoach.jsx
++++ b/frontend/src/pages/component04/LearningCoach.jsx
+@@ -44,11 +44,45 @@ function Visual({ visual }) {
+   </figure>
+ }
+ 
++// Lecture-notes headings: the same icon always means the same kind of part.
++const PART_ICON = {
++  objective: '🎯', watch_first: '▶️', focus: '🔁', main_idea: '💡', from_zero: '🧠', career: '🌍', explanation: '📖', read_more: '📚',
++  visual: '📊', worked_example: '💻', key_ideas: '🔑', memory_trick: '🧩', career_hack: '⚡', mistakes: '⚠️', practice: '✍️',
++  practical: '🛠️', challenge: '🚀', summary: '📌', recall: '🧠', next: '➡️',
++}
++
++function ResourceCard({ resource, text }) {
++  return <div className="c4l-resource-card">
++    <div className="c4r-tags"><span className="c4r-tag">{resource.type}</span><span className="c4r-tag">{resource.level}</span>
++      {resource.duration_hours ? <span className="c4r-tag">{resource.duration_hours} h</span> : null}</div>
++    <strong>{resource.title}</strong>
++    {text && <small className="muted">{text}</small>}
++    {resource.url && <a className="button button-secondary" href={resource.url} target="_blank" rel="noopener noreferrer">
++      Open <Icon name="arrow" size={13} /></a>}
++  </div>
++}
++
++function RecallItem({ item, index }) {
++  const [shown, setShown] = useState(false)
++  return <li>
++    <p><strong>{index + 1}. {item.q}</strong></p>
++    {shown ? <p className="c4l-recall-answer">{item.a}</p>
++      : <button type="button" className="c4l-link" onClick={() => setShown(true)}>Show answer</button>}
++  </li>
++}
++
+ function Section({ section, rubric, onRubric }) {
+   const list = items => <ul>{items.map(item => <li key={item}>{item}</li>)}</ul>
+-  return <section className={`c4l-part c4l-part-${section.kind}`}>
+-    <h4>{section.title}</h4>
++  const title = <h4><span className="c4l-part-icon" aria-hidden="true">{PART_ICON[section.kind] || '•'}</span>{section.title}</h4>
++  if (section.kind === 'from_zero') return <details className="c4l-part c4l-part-from_zero" open={!section.collapsed}>
++    <summary>{title}{section.collapsed && <small className="muted"> (you can skip this: fast-track version)</small>}</summary>
+     {section.text && <p>{section.text}</p>}
++    {section.items?.length > 0 && <><p className="c4l-sub">Step by step</p><ol>{section.items.map(item => <li key={item}>{item}</li>)}</ol></>}
++  </details>
++  return <section className={`c4l-part c4l-part-${section.kind}`}>
++    {title}
++    {section.text && !['watch_first', 'read_more'].includes(section.kind) && <p>{section.text}</p>}
++    {['watch_first', 'read_more'].includes(section.kind) && <ResourceCard resource={section.resource} text={section.text} />}
+     {section.kind === 'steps' && <ol>{section.items.map(item => <li key={item}>{item}</li>)}</ol>}
+     {['focus', 'key_ideas', 'mistakes'].includes(section.kind) && list(section.items)}
+     {section.kind === 'visual' && <Visual visual={section.visual} />}
+@@ -56,6 +90,8 @@ function Section({ section, rubric, onRubric }) {
+       <pre className="c4l-code"><code>{section.example.code}</code></pre>
+       <ol>{section.example.steps.map(step => <li key={step}>{step}</li>)}</ol>
+     </>}
++    {section.kind === 'recall' && <><ol className="c4l-recall">{section.recall.map((item, i) => <RecallItem key={item.q} item={item} index={i} />)}</ol>
++      <p className="muted">{section.note}</p></>}
+     {section.kind === 'practical' && <>
+       <fieldset className="c4l-rubric"><legend>Self-check</legend>
+         {section.items.map((item, i) => <label key={item}>
+@@ -75,9 +111,12 @@ function Prompt({ text }) {
+   return <>{lines[lines.length - 1]}<pre className="c4l-code"><code>{lines.slice(0, -1).join('\n')}</code></pre></>
+ }
+ 
+-function Question({ q, index, value, onChange }) {
++const QUESTION_LEVEL = ['Quick check', 'Apply it', 'Think deeper']
++
++function Question({ q, index, value, onChange, levels }) {
+   const name = `c4l-${q.id}`
+   return <fieldset className="c4l-question" aria-labelledby={`${name}-prompt`}>
++    {levels && <span className="c4l-q-level">Q{index + 1} · {QUESTION_LEVEL[index] || 'Practice'}{q.type === 'short' ? ' · write your answer' : ''}</span>}
+     <div className="c4l-prompt" id={`${name}-prompt`}><span>{index + 1}.</span> <Prompt text={q.prompt} />{q.type === 'multi' && <small> (choose all that apply)</small>}</div>
+     {q.type === 'single' && q.options.map((option, i) => <label key={option}>
+       <input type="radio" name={name} checked={value === i} onChange={() => onChange(i)} /> {option}
+@@ -94,12 +133,12 @@ function Question({ q, index, value, onChange }) {
+   </fieldset>
+ }
+ 
+-function QuestionForm({ questions, submitLabel, busy, onSubmit }) {
++function QuestionForm({ questions, submitLabel, busy, onSubmit, levels = false }) {
+   const [answers, setAnswers] = useState({})
+   const answered = questions.filter(q => answers[q.id] !== undefined && answers[q.id] !== '' &&
+     !(Array.isArray(answers[q.id]) && answers[q.id].length === 0)).length
+   return <form className="c4l-quiz" onSubmit={event => { event.preventDefault(); onSubmit(answers) }}>
+-    {questions.map((q, i) => <Question key={q.id} q={q} index={i} value={answers[q.id]}
++    {questions.map((q, i) => <Question key={q.id} q={q} index={i} value={answers[q.id]} levels={levels}
+       onChange={value => setAnswers(a => ({ ...a, [q.id]: value }))} />)}
+     <div className="c4l-quiz-actions">
+       <small className="muted">{answered} of {questions.length} answered{answered < questions.length ? ' – unanswered questions count as wrong' : ''}</small>
+@@ -184,7 +223,7 @@ export function Activity({ assessmentId, request, onDone, onClose }) {
+   return <div className="c4l-activity">
+     <div className="c4l-activity-head">
+       <div>
+-        <p className="eyebrow">{activity.skill_name} · {isLesson ? `${activity.stage} lesson` : 'Diagnostic'}</p>
++        <p className="eyebrow">{activity.skill_name} · {isLesson ? `Topic ${activity.topic_number} of ${activity.topic_total} · ${activity.stage}` : 'Quick check'}</p>
+         <h3>{isLesson ? activity.title : activity.topics.map(t => t.title).join(' · ')}</h3>
+         <div className="c4r-tags">
+           {isLesson && <span className="c4r-tag">{activity.mode_label}</span>}
+@@ -195,12 +234,16 @@ export function Activity({ assessmentId, request, onDone, onClose }) {
+       <button type="button" className="button-secondary" onClick={onClose}>Back to my roadmap</button>
+     </div>
+     {(activity.why_now || activity.reason) && <p className="c4r-caution"><Icon name="spark" size={15} />{activity.why_now || activity.reason}</p>}
++    {isLesson && activity.personalised?.length > 0 && !result && <div className="c4l-arranged">
++      <strong>✨ Arranged for you</strong>
++      <ul>{activity.personalised.map(note => <li key={note}>{note}</li>)}</ul>
++    </div>}
+ 
+     {result ? <Feedback result={result} onContinue={onClose}
+       onRetry={isLesson && result.decision.case !== 'advance' ? () => setState(s => ({ ...s, result: null })) : null} />
+       : <>
+         {isLesson && <div className="c4l-lesson">
+-          {activity.sections.map(section => <Section key={section.kind + section.title} section={section} rubric={rubric}
++          {activity.sections.filter(x => x.kind !== 'next').map(section => <Section key={section.kind + section.title} section={section} rubric={rubric}
+             onRubric={i => setRubric(r => r.includes(i) ? r.filter(x => x !== i) : [...r, i])} />)}
+           <div className="c4r-actions">
+             <button type="button" className="button-secondary" disabled={state.busy || rubric.length === 0}
+@@ -208,18 +251,20 @@ export function Activity({ assessmentId, request, onDone, onClose }) {
+           </div>
+           {practicalNote && <p className="c4r-notice" role="status">{practicalNote}</p>}
+           {activity.supplementary_resources?.length > 0 && <section className="c4l-part">
+-            <h4>Extra resources at this level</h4>
++            <h4><span className="c4l-part-icon" aria-hidden="true">🔗</span>More resources at this level</h4>
+             <ul>{activity.supplementary_resources.map(r => <li key={r.url || r.title}>
+               {r.url ? <a href={r.url} target="_blank" rel="noreferrer">{r.title}</a> : r.title}
+               {r.type && <small className="muted"> · {r.type} · {r.level}</small>}
+             </li>)}</ul>
+           </section>}
+         </div>}
+-        <h4 className="c4l-quiz-title">{isLesson ? 'Check your understanding' : `${activity.questions.length} quick questions`}</h4>
++        <h4 className="c4l-quiz-title">{isLesson ? '❓ Practice questions' : `${activity.questions.length} quick questions`}</h4>
++        {isLesson && <p className="muted c4l-quiz-note">Answers and explanations appear after you submit. 80% or more marks this topic as mastered.</p>}
+         {state.error && <p className="error-message" role="alert">{state.error}</p>}
+         <QuestionForm key={activity.topic_id || activity.scope} questions={isLesson ? activity.quiz : activity.questions}
+-          submitLabel={isLesson ? 'Submit quiz' : 'Submit diagnostic'} busy={state.busy}
++          submitLabel={isLesson ? 'Submit quiz' : 'Submit diagnostic'} busy={state.busy} levels={isLesson}
+           onSubmit={answers => submit(isLesson ? 'quiz' : 'diagnostic', answers)} />
++        {isLesson && activity.sections.filter(x => x.kind === 'next').map(section => <Section key="next" section={section} rubric={rubric} onRubric={() => {}} />)}
+       </>}
+   </div>
+ }
+@@ -280,7 +325,7 @@ export function SkillLessons({ skill, ai, onOpen, onGenerate, busy }) {
+   </div>
+   return <div className="c4l-lessons">
+     <div className="c4l-lessons-head">
+-      <h4>Lessons</h4>
++      <h4>📚 Lesson roadmap</h4>
+       {skill.progress && <span className="c4l-progress-text">{skill.progress.done}/{skill.progress.total} done</span>}
+     </div>
+     {skill.placement?.checkpoint && <p className="c4l-note">{skill.placement.reason}
+@@ -291,7 +336,8 @@ export function SkillLessons({ skill, ai, onOpen, onGenerate, busy }) {
+       {skill.topics.filter(t => t.in_scope).map(t => <li key={t.topic_id}
+         className={`${TOPIC_STATE[t.state].className} ${t.locked ? 'is-locked' : ''}`}>
+         <span><strong>{t.locked && <span className="c4l-lock" aria-hidden="true">🔒 </span>}{t.title}</strong>
+-          <small>{t.stage}{t.best_score != null ? ` · best ${Math.round(t.best_score * 100)}%` : ''}</small></span>
++          <small>{t.stage}{t.best_score != null ? ` · best ${Math.round(t.best_score * 100)}%` : ''}</small>
++          {t.objective && <small className="c4l-objective">{t.objective}</small>}</span>
+         <span className="c4l-topic-state">{t.locked ? 'Locked' : TOPIC_STATE[t.state].label}</span>
+         <span className="c4l-topic-actions">
+           {t.locked ? <small className="c4l-lock-reason">{t.lock_reason}</small> : <>
+-- 
+2.43.0
+

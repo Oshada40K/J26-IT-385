@@ -19,6 +19,10 @@ from app.component04_roadmap.router import router
 from .c3_stub import StubC03
 
 SOFTWARE_DEVELOPERS = "15-1252.00"
+# After lesson batch 5 every skill in the Software Developers roadmap has curated lessons. Web and Digital Interface
+# Designers needs Angular (SK019), which has no lessons and none are planned, so it is used for the "no curated lessons"
+# path. If Angular ever gets curated lessons, this test must switch to another skill (and career) without lessons.
+WEB_DESIGNERS, ANGULAR = ("15-1255.00", "Web and Digital Interface Designers"), "SK019"
 BANK = curriculum.load()
 needs_models = unittest.skipUnless(service.engine().models_available(), "trained model files are not present")
 
@@ -43,13 +47,13 @@ class LearningApiTests(unittest.TestCase):
         self.env.stop()
         self.temp.cleanup()
 
-    def student(self, skills):
+    def student(self, skills, career=SOFTWARE_DEVELOPERS):
         session = c1_repository.create_candidate()
         c1_repository.save_assessment(session["candidate_id"], b"cv", {"skills": skills, "external_profiles": []})
         headers = {"Authorization": f"Bearer {session['access_token']}"}
         questions = self.client.post("/api/roadmap/assessment/questions", headers=headers,
-                                     json={"career_id": SOFTWARE_DEVELOPERS, "c1_skills": skills}).json()["skills"]
-        body = {"career_id": SOFTWARE_DEVELOPERS, "confidence": [{"skill_id": q["skill_id"], "rating": 2} for q in questions],
+                                     json={"career_id": career, "c1_skills": skills}).json()["skills"]
+        body = {"career_id": career, "confidence": [{"skill_id": q["skill_id"], "rating": 2} for q in questions],
                 "preferences": {"learning_methods": ["video_tutorials"], "weekly_hours": "4-6"},
                 "experience": {"num_projects": 0, "num_certifications": 0, "num_internships": 0}}
         saved = self.client.post("/api/roadmap/assessment", headers=headers, json=body)
@@ -150,8 +154,19 @@ class LearningApiTests(unittest.TestCase):
                                           json={"skill_id": "SK001", "kind": "quiz"}).status_code, 422)
         self.assertEqual(self.client.get(f"/api/roadmap/learning/{aid}/activity", headers=headers,
                                          params={"skill_id": "SK001", "kind": "nope"}).status_code, 400)
-        self.assertEqual(self.client.post(f"/api/roadmap/learning/{aid}/generate/SK015", headers=headers).status_code, 503)
         self.assertEqual(self.client.post(f"/api/roadmap/learning/{aid}/generate/SK004", headers=headers).status_code, 409)
+        self.assertEqual(self.client.post(f"/api/roadmap/learning/{aid}/generate/SK031", headers=headers).status_code, 409)
+        # A roadmap skill with no curated lessons and no AI key -> 503. Kubernetes (SK031) has lessons since batch 5, so a
+        # Web and Digital Interface Designers student (Component 03's #1 in this test) is used: Angular is in that
+        # roadmap and has no lessons. Both facts are checked first, so the 503 cannot come from a different path.
+        self.c3.jobs = [WEB_DESIGNERS]
+        aid, headers = self.student([], career=WEB_DESIGNERS[0])
+        self.assertNotIn(ANGULAR, BANK)
+        plan = self.client.get(f"/api/roadmap/learning/{aid}", headers=headers).json()
+        angular = next(s for s in plan["skills"] if s["skill_id"] == ANGULAR)
+        self.assertIsNone(angular["lessons"])
+        self.assertEqual(self.client.post(f"/api/roadmap/learning/{aid}/generate/{ANGULAR}", headers=headers).status_code,
+                         503)
 
 
 if __name__ == "__main__":

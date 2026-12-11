@@ -37,6 +37,23 @@
 .c4l-topic-actions { display: flex; gap: 10px; justify-content: flex-end; }
 .c4l-topic-actions .c4l-link { padding: 0; }
 .c4l-events { margin: 0; padding-left: 18px; font-size: 12px; display: grid; gap: 6px; }
+/* Roadmap Updates timeline */
+.c4l-timeline { position: relative; display: grid; gap: 14px; margin: 10px 0 0; padding: 0; list-style: none; }
+.c4l-timeline::before { content: ''; position: absolute; left: 6px; top: 8px; bottom: 8px; width: 2px; background: var(--color-border); }
+.c4l-event { position: relative; display: grid; grid-template-columns: 14px minmax(0, 1fr); gap: 12px; }
+.c4l-event-dot { position: relative; z-index: 1; width: 14px; height: 14px; margin-top: 4px; border-radius: 50%; border: 3px solid var(--color-surface); background: var(--color-text-secondary); }
+.c4l-event.is-good .c4l-event-dot { background: var(--color-success); }
+.c4l-event.is-mid .c4l-event-dot { background: var(--color-accent); }
+.c4l-event.is-low .c4l-event-dot { background: var(--color-danger); }
+.c4l-event.is-update .c4l-event-dot { background: var(--component-accent); }
+.c4l-event-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 0; font-size: 13px; }
+.c4l-event-head time { font-size: 11px; color: var(--color-text-secondary); font-family: var(--font-mono); }
+.c4l-event-head .muted { font-size: 12px; }
+.c4l-event-chip { color: var(--color-text); border-color: var(--component-accent); }
+.c4l-event-detail { margin: 2px 0 0; font-size: 12px; }
+.c4l-event-more { font-size: 12px; }
+.c4l-event-more summary { display: flex; align-items: center; min-height: 44px; padding: 0; font-weight: 600; color: var(--component-accent); }
+.c4l-event-more p { margin: 0 0 4px; }
 
 /* activity */
 .c4l-activity { display: grid; gap: 14px; margin-top: 12px; }

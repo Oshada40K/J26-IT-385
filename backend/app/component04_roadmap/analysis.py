@@ -27,8 +27,9 @@ from pathlib import Path
 
 import numpy as np
 
-from .c4_engine import (A_FEATURES, C_FEATURES, FIVE, GAP_TOLERANCE, LEVEL_MAX, STAGES, VERIFY_REASON, VERIFY_TYPES,
-                        UNVERIFIED_PRIORITY_FACTOR, C4Engine, _clean, band_of, cv_severity, gap_message)
+from . import cv_skill_map
+from .c4_engine import (A_FEATURES, C_FEATURES, EVIDENCE, FIVE, GAP_TOLERANCE, LEVEL_MAX, STAGES, VERIFY_REASON,
+                        VERIFY_TYPES, UNVERIFIED_PRIORITY_FACTOR, C4Engine, _clean, band_of, cv_severity, gap_message)
 from .errors import ModelsUnavailable
 
 INPUTS_DIR = Path(__file__).with_name("inputs")
@@ -129,9 +130,10 @@ PROJECT_LEVELS = {
     "Advanced": ("Realistic capstone", "Make it realistic: add error handling, automated tests and deployment or monitoring, "
                                        "and document your design trade-offs."),
 }
-# Courses and certifications in learning_resources.csv that the C4 author reviewed as unsuitable for this skill catalogue. They are
-# removed when the analyzer loads the resources, so no part of C4 (lesson courses, "More resources", the roadmap's
-# resources) ever recommends them. Drafted with an AI assistant and reviewed by the C4 author.
+# Resources in learning_resources.csv (mostly courses and certifications) that the C4 author reviewed as unsuitable for
+# this skill catalogue. They are removed when the analyzer loads the resources, so no part of C4 (lesson courses, extra
+# reading and videos, "More resources", the roadmap's resources) ever recommends them. Drafted with an AI assistant and
+# reviewed by the C4 author.
 EXCLUDED_RESOURCES = {
     "RS00511": "not in English (Portuguese)", "RS00512": "not in English (Portuguese)", "RS00513": "not in English (Portuguese)",
     "RS00520": "not in English (Portuguese)", "RS00565": "not in English (Portuguese)", "RS00521": "not in English (French)",
@@ -146,6 +148,86 @@ EXCLUDED_RESOURCES = {
     "RS00561": "not in English (Indonesian)", "RS00562": "not in English (Indonesian)",
     "RS00563": "not in English (Indonesian)",
     "RS00564": "not in English (Spanish), and a cybersecurity certificate, not SQL",
+    # Linux (SK015), reviewed for lesson batch 2
+    "RS00602": "not in English (Spanish)", "RS00603": "not in English (Spanish)", "RS00606": "not in English (Spanish)",
+    "RS00608": "not in English (Spanish)", "RS00613": "not in English (Spanish)",
+    "RS00604": "not in English (Portuguese)", "RS00605": "not in English (Portuguese)", "RS00609": "not in English (Portuguese)",
+    "RS00610": "not in English (Indonesian)", "RS00611": "not in English (Indonesian)", "RS00612": "not in English (Ukrainian)",
+    "RS00607": "a cybersecurity certificate where Linux is only one part, not a Linux course",
+    # Networking Fundamentals (SK026): career descriptions, not lessons
+    "RS00206": "a career page about the network engineer role, not a networking lesson",
+    "RS00207": "a career article about the network engineer role, not a networking lesson",
+    "RS00208": "a career video about the network engineer role, not a networking lesson",
+    # Lesson batch 3 (Docker SK030, REST API Design SK021, AWS SK028). One rule, the same as above: a resource is
+    # excluded when the skill is only one part of a broader course or certificate (as RS00607), when it is tied to one
+    # framework rather than the skill (as AngularJS), or when it is not a lesson (marketing, career or tracking pages).
+    "RS00243": "the Docker product home page (marketing), not a lesson",
+    "RS00250": "the Docker product home page (marketing, a second copy), not a lesson",
+    "RS00698": "a network-automation course where Docker is only one part, not a Docker course",
+    "RS00701": "a network-automation specialization where Docker is only one part, not a Docker course",
+    "RS00702": "about Ansible and a LAMP / WordPress install, not Docker",
+    "RS00704": "a back-end development capstone where Docker is only one part, not a Docker project",
+    "RS00692": "a DevOps certificate where Docker is only one part, not a Docker course",
+    "RS00693": "a DevOps certificate where Docker is only one part, not a Docker course",
+    "RS00694": "a DevOps certificate where Docker is only one part, not a Docker course",
+    "RS00695": "a DevOps certificate where Docker is only one part, not a Docker course",
+    "RS00696": "a DevOps and software engineering certificate where Docker is only one part, not a Docker course",
+    "RS00697": "a DevOps and software engineering certificate where Docker is only one part, not a Docker course",
+    "RS00181": "an ASP.NET Core Web API tutorial, tied to one framework rather than REST API design",
+    "RS00226": "an ad-tracking link to the AWS training landing page, not a lesson",
+    "RS00672": "about Google Cloud for AWS professionals, not AWS",
+    "RS00678": "a cloud product-management specialization where AWS is only one part, not an AWS course",
+    "RS00679": "a project-management course where AWS is only one part, not an AWS project",
+    # Lesson batch 4 (React SK018, CI/CD SK032, ETL and Data Pipelines SK047). The same rule, stated precisely: a
+    # resource is excluded when the skill is only one part of a broader course or certificate, when it is about something
+    # else, when it is not a lesson (marketing, career, tracking or listing pages), or when it is not in English. A tool
+    # used to teach the skill itself is acceptable (for example GitHub Actions or Azure DevOps for CI/CD: RS00263 and
+    # RS00726 are kept). A resource tied to an unrelated framework or platform (for example ASP.NET Core or React Native)
+    # is excluded.
+    "RS00156": "a video about prompt engineering, not React",
+    "RS00624": "a full-stack JavaScript certificate where React is only one part, not a React course",
+    "RS00625": "a front-end developer certificate where React is only one part, not a React course",
+    "RS00626": "a front-end developer certificate where React is only one part, not a React course (a second copy)",
+    "RS00627": "an Android developer certificate, not React",
+    "RS00628": "an iOS developer certificate, not React",
+    "RS00629": "not in English (Spanish)",
+    "RS00630": "React Native (mobile apps), a separate framework rather than React for the web",
+    "RS00631": "React Native (mobile apps), a separate framework rather than React for the web",
+    "RS00632": "React Native (mobile apps), a separate framework rather than React for the web (a second copy)",
+    "RS00267": "a CI/CD pipeline tied to ASP.NET Core, an unrelated framework, rather than CI/CD itself",
+    "RS00717": "a DevOps engineering certificate where CI/CD is only one part, not a CI/CD course",
+    "RS00718": "a DevOps engineering certificate where CI/CD is only one part, not a CI/CD course",
+    "RS00719": "a DevOps engineering certificate where CI/CD is only one part, not a CI/CD course",
+    "RS00720": "a DevOps engineering certificate where CI/CD is only one part, not a CI/CD course",
+    "RS00721": "a DevOps and software engineering certificate where CI/CD is only one part, not a CI/CD course",
+    "RS00722": "a DevOps and software engineering certificate where CI/CD is only one part, not a CI/CD course",
+    "RS00723": "an introduction to DevOps where CI/CD is only one part, not a CI/CD course",
+    "RS00725": "about operating and monitoring on AWS, not CI/CD",
+    "RS00368": "a career video about the data engineer role, not a lesson on pipelines",
+    "RS00372": "a listing page of articles, not a lesson",
+    # Lesson batch 5 (TypeScript SK005, Kubernetes SK031), the same rule. Kept on purpose: the GKE courses RS00712-715
+    # teach Kubernetes itself through one managed platform (acceptable, like GitHub Actions for CI/CD).
+    "RS00039": "TypeScript settings of the Next.js framework, an unrelated framework, rather than TypeScript itself",
+    "RS00040": "the TypeScript home page, not a lesson",
+    "RS00255": "the Kubernetes home page, not a lesson",
+    "RS00256": "the source code repository of Kubernetes itself, not a lesson or a learner project",
+    "RS00258": "about Docker Swarm, a different orchestrator, not Kubernetes",
+    "RS00705": "a Google Cloud DevOps engineer certificate where Kubernetes is only one part, not a Kubernetes course",
+    "RS00706": "an IBM DevOps engineering certificate where Kubernetes is only one part, not a Kubernetes course",
+    "RS00707": "an IBM DevOps engineering certificate where Kubernetes is only one part (a second copy)",
+    "RS00708": "an IBM DevOps engineering certificate where Kubernetes is only one part (a third copy)",
+    "RS00709": "an IBM DevOps engineering certificate where Kubernetes is only one part (a fourth copy)",
+    "RS00710": "an IBM DevOps and software engineering certificate where Kubernetes is only one part",
+    "RS00716": "a Google Cloud database engineer specialization, not Kubernetes",
+    # Lesson batch 5b (Spring Boot SK022, Terraform SK033), the same rule. Kept on purpose: Terraform courses that use
+    # Google Cloud (RS00728, RS00731, RS00732) teach Terraform itself; Terraform always manages some provider.
+    "RS00184": "the Spring Boot project page on spring.io, a home page rather than a lesson",
+    "RS00188": "the Spring Boot project page on spring.io, a home page rather than a lesson (a second copy)",
+    "RS00648": "Spring Boot microservices that consume Google Cloud services, tied to an unrelated platform",
+    "RS00649": "Spring Boot microservices that consume Google Cloud services, tied to an unrelated platform (a second copy)",
+    "RS00650": "a microservices specialization where Spring Boot is one of three courses, not a Spring Boot course",
+    "RS00269": "the specification of the HCL language in general, not a Terraform lesson",
+    "RS00270": "the Terraform home page, not a lesson",
 }
 
 # Learner profile (see learner_profile): the system's resource-type order for each profile level. In
@@ -186,7 +268,13 @@ LIMITATIONS = [
     "ESCO identifiers are empty in the current datasets, so ESCO data is not used.",
     "Study durations use fixed hour estimates per skill level (40, 60 and 80 hours to go from no proficiency to full proficiency) and your weekly hours. They are planning estimates only.",
     "Academic year is not collected in the form, so the readiness model uses the training average for it.",
+    "Some CV skills are counted as the catalogue skill they are part of (for example Express.js as Node.js), only when "
+    "your CV has no direct entry for that skill. This mapping was reviewed by the C4 author, not validated with employers.",
 ]
+CV_SKILL_MAPPING_METHOD = (
+    "CV skills that are not catalogue names use a reviewed table (cv_skill_map.py). A full match counts as CV evidence "
+    "for its catalogue skill only when the CV has no direct entry for that skill (direct evidence wins); a related "
+    "(partial) match is shown but never counted; other skills are listed as not covered.")
 
 _load_lock = threading.Lock()
 
@@ -255,6 +343,79 @@ class C4Analyzer(C4Engine):
         self.category = self.cat.set_index("skill_id").category.to_dict()
         r = self.req
         self.onet_flags = {(c, s): (int(h), int(d)) for c, s, h, d in zip(r.career_id, r.skill_id, r.hot_technology, r.in_demand)}
+
+    # ------------------------------------------------------------------ CV skills that are not catalogue names
+    def map_skill(self, name):
+        """c4_engine.map_skill (exact name, ALIASES, fuzzy) plus the reviewed table in cv_skill_map, checked after the
+        exact name and the aliases and before fuzzy matching. Returns (skill_id, method):
+        full -> (skill_id, "mapped"); language -> (None, "language"); partial -> (None, "related");
+        none or not in the table -> the c4_engine result."""
+        sid, method = super().map_skill(name)
+        if method in ("exact", "alias"):
+            return sid, method
+        decision = cv_skill_map.lookup(name)
+        if decision is None or decision["type"] == cv_skill_map.NONE:
+            return sid, method
+        if decision["type"] == cv_skill_map.FULL:
+            return decision["skill_id"], "mapped"
+        return None, "language" if decision["type"] == cv_skill_map.LANGUAGE else "related"
+
+    def cv_skill_levels(self, skills):
+        """{skill_id: highest Component 01 level (0-5)} with the same rules as student_from_json: a direct entry (exact
+        name, alias or fuzzy match) wins over mapped skills; related and language skills are not counted. Used by the
+        form's "In your CV" (service.assessment_skills) and the proof check (service.cv_levels)."""
+        direct, mapped, order = {}, {}, {}
+        for skill in skills:
+            sid, method = self.map_skill(skill["name"])
+            if sid:
+                levels = mapped if method == "mapped" else direct
+                levels[sid] = max(levels.get(sid, 0.0), float(skill.get("level") or 0))
+                order.setdefault(sid, None)                 # CV order, as before
+        return {s: direct[s] if s in direct else mapped[s] for s in order}
+
+    @staticmethod
+    def _strongest(skills):
+        """(proficiency 0-1, evidence strength) for one skill, computed as c4_engine.student_from_json does."""
+        prof, evid = -1.0, 1
+        for skill in skills:
+            p = float(np.clip(float(skill.get("level", 0)) / LEVEL_MAX, 0, 1))
+            if p >= prof:
+                evid = EVIDENCE.get(str(skill.get("confidence", "")).lower(), 1)
+            prof = max(prof, p)
+        return prof, evid
+
+    def student_from_json(self, c1, c3, form=None, target_career_id=None, rule=None, career_from_c3=False):
+        """c4_engine.student_from_json, then the cv_skill_map rules (a no-op for CVs without table skills):
+        1. Direct evidence wins: a mapped skill counts only when the CV has no direct entry for its catalogue skill;
+           with several mapped skills and no direct entry the highest level counts. Each mapped entry gets "counted".
+        2. Language skills feed the Programming Fundamentals rule: SK001 = highest programming-language level, low
+           evidence, only when the CV does not list SK001 itself.
+        3. Related (partial) skills get related_skill_id / related_skill_name and change no number."""
+        st = super().student_from_json(c1, c3, form, target_career_id, rule, career_from_c3)
+        skills, mapping = c1.get("skills", []), st["skill_mapping"]
+        entries = list(zip(skills, mapping))               # one mapping entry per CV skill, then "(derived)"
+        prof, evid = st["proficiencies"], st["evidence"]
+        for sid in dict.fromkeys(m["skill_id"] for _, m in entries if m["method"] == "mapped"):
+            direct = [s for s, m in entries if m["skill_id"] == sid and m["method"] != "mapped"]
+            for _, m in entries:
+                if m["skill_id"] == sid and m["method"] == "mapped":
+                    m["counted"] = not direct
+            if direct:
+                prof[sid], evid[sid] = self._strongest(direct)
+        languages = [s for s, m in entries if m["method"] == "language"]
+        if languages and not any(m["skill_id"] == "SK001" for _, m in entries):
+            prof["SK001"], evid["SK001"] = max(prof.get("SK001", 0.0), self._strongest(languages)[0]), 1
+            if not any(m["c1_name"] == "(derived)" for m in mapping):
+                mapping.append(dict(c1_name="(derived)", level=None, skill_id="SK001", skill_name=self.name["SK001"],
+                                    method="derived from programming languages"))
+        for _, m in entries:
+            if m["method"] in ("language", "related"):
+                related = cv_skill_map.lookup(m["c1_name"])["skill_id"]
+                m.update(related_skill_id=related, related_skill_name=self.name[related])
+        unmapped = [m["c1_name"] for m in mapping if m["method"] == "unmapped"]
+        st["warnings"] = [(f"C1 skills not in the C4 catalogue: {unmapped}" if w.startswith("C1 skills not in") else w)
+                          for w in st["warnings"] if unmapped or not w.startswith("C1 skills not in")]
+        return st
 
     # ------------------------------------------------------------------ models
     def models_available(self):
@@ -606,8 +767,14 @@ class C4Analyzer(C4Engine):
         prio = {p["skill_id"]: p["priority_score"] for p in priorities}
         rank_of = {p["skill_id"]: p["rank"] for p in priorities}
 
-        evidence = {m["skill_id"]: m for m in st["skill_mapping"] if m["skill_id"]}
+        evidence = {m["skill_id"]: m for m in st["skill_mapping"] if m["skill_id"] and m.get("counted", True)}
         evidence_label = {1: "low", 2: "medium", 3: "high"}
+        matched_from, related_in_cv = {}, {}                # cv_skill_map: counted full matches, related skills
+        for m in sorted(st["skill_mapping"], key=lambda m: -float(m["level"] or 0)):
+            if m.get("counted"):
+                matched_from.setdefault(m["skill_id"], []).append(m["c1_name"])
+            elif m["method"] == "related":
+                related_in_cv.setdefault(m["related_skill_id"], []).append(m["c1_name"])
         skills = []
         for r in g.itertuples():
             rating = ratings.get(r.skill_id, "not_asked")
@@ -633,6 +800,7 @@ class C4Analyzer(C4Engine):
                     "derived from your programming languages" if source and source["c1_name"] == "(derived)"
                     else "CV" if source else "none"),
                 evidence_strength=evidence_label.get(st["evidence"].get(r.skill_id)),
+                matched_from=matched_from.get(r.skill_id, []), related_in_cv=related_in_cv.get(r.skill_id, []),
                 self_rating=None if rating == "not_asked" else rating, not_studied=bool(r.not_studied),
                 status=r.status, severity=r.severity, gap_probability=r.gap_probability,
                 message=("Your CV evidence meets the level, but confirm it with practical work." if r.status == "review"
@@ -648,7 +816,9 @@ class C4Analyzer(C4Engine):
         skills.sort(key=lambda s: (order[s["status"]], s["priority_rank"] or 999, s["skill_name"]))
 
         profile = self.learner_profile(g, st["activity"])
-        unmapped = [m["c1_name"] for m in st["skill_mapping"] if not m["skill_id"]]
+        unmapped = [m["c1_name"] for m in st["skill_mapping"] if m["method"] == "unmapped"]
+        related = [dict(name=m["c1_name"], skill_id=m["related_skill_id"], skill_name=m["related_skill_name"])
+                   for m in st["skill_mapping"] if m["method"] == "related"]
         warnings_ = [w for w in st["warnings"] if not w.startswith("C1 skills not in")]
         if not c1.get("skills"):
             warnings_.append("No CV skills were found for this assessment, so every required skill is treated as missing. "
@@ -658,7 +828,7 @@ class C4Analyzer(C4Engine):
             candidate_id=st["candidate_id"],
             target_career=dict(career_id=st["career_id"], career_name=self.career_name[st["career_id"]]),
             inputs=dict(cv_skills_found=len(c1.get("skills", [])), cv_skills_matched=len({m["skill_id"] for m in st["skill_mapping"] if m["skill_id"]}),
-                        cv_skills_not_in_catalogue=unmapped, self_ratings=len(ratings),
+                        cv_skills_not_in_catalogue=unmapped, cv_skills_related=related, self_ratings=len(ratings),
                         weekly_study_hours=st["preferences"].get("weekly_study_hours"), learning_methods=methods,
                         activity={k: st["activity"][k] for k in ("num_projects", "num_certifications", "num_internships")}),
             readiness=self._readiness(g, st["activity"]),
@@ -678,15 +848,18 @@ class C4Analyzer(C4Engine):
                              "never make a gap smaller. A skill rated 4-5/5 with CV level 0-1/5 is shown as claimed but not verified. "
                              "When the evidence meets the level but the trained gap model "
                              f"(probability >= {float(self.cfg['A']['threshold']):.2f}) still flags it, it is marked for review.",
+                cv_skill_mapping=CV_SKILL_MAPPING_METHOD,
                 priority_formula="priority = " + " + ".join(f"{weights[f]:.4f} x {_lower_first(FACTORS[f][1])}" for f in FIVE)
                                  + f"; claimed but unverified skills x {UNVERIFIED_PRIORITY_FACTOR}",
                 priority_factors=[dict(key=FACTORS[f][0], label=FACTORS[f][1], definition=FACTORS[f][2], weight=weights[f]) for f in FIVE],
                 priority_weights_source="Weights learned in the C4 training notebook (c4_config.json 'B') and used as a transparent weighted sum.",
-                resource_ranking="Resources below your starting stage for a skill are never shown. Resources at your starting stage "
-                                 "come first, then the next stage up; within a level they are ranked by your learning methods, "
-                                 "then by your learner profile, free access and rating (when available). At most two resources "
-                                 "of the same type are shown. If the dataset has nothing at or above your starting stage, the "
-                                 "practical project is recommended instead.",
+                resource_ranking="Resources below your starting stage for a skill are never shown. For a claimed but unverified "
+                                 "skill, projects and certificates that can verify it come first. Then resources at your starting "
+                                 "stage come first, then the next stage up. Within a level, each resource type gets points from "
+                                 "your learner profile (2 for its first type, 1 for its second) plus 1 if it matches one of your "
+                                 "learning methods; ties go to the profile's type order, then free access and rating (when "
+                                 "available). At most two resources of the same type are shown. If the dataset has nothing at or "
+                                 "above your starting stage, the practical project is recommended instead.",
                 roadmap_ordering="Skills are ordered so that prerequisites come first, then by your starting stage (Beginner, "
                                  "Intermediate, Advanced) and by priority. Missing prerequisites with CV proficiency below 0.5 "
                                  "are added automatically.",
@@ -700,8 +873,9 @@ class C4Analyzer(C4Engine):
                                "repeated low scores go back to the prerequisite. Fully mastered stages count as C4 evidence up to "
                                "level 3/5 (source 'C4 lessons and quizzes'), only when higher than your CV or proof, and the "
                                "roadmap and readiness are recalculated with the same method and weights.",
-                learner_profile=PROFILE_RULE + " The profile orders resource types after your own learning methods, sets "
-                                               "project difficulty and gives a pace note.",
+                learner_profile=PROFILE_RULE + " The profile sets the resource-type order (its first two types count most; "
+                                               "each of your learning methods adds one point to its type, and ties go to the "
+                                               "profile order), sets project difficulty and gives a pace note.",
                 data_sources=["O*NET 31.0 occupation requirements, Hot Technology and In Demand flags (occupation_skill_requirements.csv)",
                               "C4 skills catalogue and prerequisite graph (skills_catalog.csv, skill_prerequisites.csv)",
                               "Learning resources from roadmap.sh and the Coursera dataset on Kaggle (learning_resources.csv)",

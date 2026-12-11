@@ -22,7 +22,9 @@ from app.component04_roadmap.router import router
 from .c3_stub import StubC03
 
 SOFTWARE_DEVELOPERS = "15-1252.00"
-JAVA, AWS, DSA = "SK003", "SK028", "SK009"
+# Angular has no lessons and none are planned (Kubernetes has had lessons since batch 5). If Angular ever gets curated
+# lessons, these tests must switch to another skill without lessons, or the "no check" path is no longer tested.
+JAVA, ANGULAR, DSA = "SK003", "SK019", "SK009"
 BANK = curriculum.load()
 PDF = b"%PDF-1.4\n% test certificate\n"
 needs_models = unittest.skipUnless(service.engine().models_available(), "trained model files are not present")
@@ -41,8 +43,10 @@ class CertificateRules(unittest.TestCase):
 
     def test_question_banks_are_curated_only(self):
         self.assertEqual(sorted(s for s in BANK if certificate_check.has_check(s)),
-                         ["SK001", "SK002", "SK003", "SK004", "SK008", "SK009", "SK010", "SK014", "SK017"])
-        self.assertFalse(certificate_check.has_check(AWS))
+                         ["SK001", "SK002", "SK003", "SK004", "SK005", "SK008", "SK009", "SK010", "SK014", "SK015",
+                          "SK017", "SK018", "SK021", "SK022", "SK026", "SK027", "SK028", "SK030", "SK031", "SK032",
+                          "SK033", "SK047"])
+        self.assertFalse(certificate_check.has_check(ANGULAR))
         self.assertEqual(len(service.engine().name), 85)
 
     def test_level_is_capped_at_3(self):
@@ -267,26 +271,26 @@ class CertificateCheckApi(unittest.TestCase):
     def test_skill_without_a_question_bank(self):
         candidate_id, headers, _ = self.student()
         # An AI-generated course with diagnostic questions is never used for a certificate check.
-        repository.save_generated_curriculum(AWS, "test", "test", [{"id": "aws-b1", "stage": "Beginner",
-                                             "diagnostic": [{"id": "aws-b1-d1", "type": "single", "prompt": "?",
-                                                             "options": ["a", "b"], "answer": 0}]}], "2026-01-01")
-        body = self.certificate(headers, AWS, link="https://www.credly.com/badges/aws").json()
+        repository.save_generated_curriculum(ANGULAR, "test", "test", [{"id": "ng-b1", "stage": "Beginner",
+                                                    "diagnostic": [{"id": "ng-b1-d1", "type": "single", "prompt": "?",
+                                                                    "options": ["a", "b"], "answer": 0}]}], "2026-01-01")
+        body = self.certificate(headers, ANGULAR, link="https://www.credly.com/badges/angular").json()
         self.assertEqual((body["certificate"]["state"], body["certificate"]["label"], body["usable_level"]),
                          ("no_check", "No check available yet for this skill", None))
-        self.assertIn("There is no check for AWS in C4 yet, so this certificate does not count on its own. It still "
-                      "counts when a reviewer approves it, or when your updated CV in Component 01 shows the skill.",
+        self.assertIn("There is no check for Angular in C4 yet, so this certificate does not count on its own. It "
+                      "still counts when a reviewer approves it, or when your updated CV in Component 01 shows the skill.",
                       body["status_reason"])
         self.assertIn("GitHub", body["status_reason"])
         response = self.client.get(self.url(body["evidence_id"]), headers=headers)
         self.assertEqual(response.status_code, 409)
-        self.assertIn("There is no check for AWS", response.json()["detail"])
-        self.assertIsNone(service.evidence_summary(candidate_id)[AWS]["level"])
+        self.assertIn("There is no check for Angular", response.json()["detail"])
+        self.assertIsNone(service.evidence_summary(candidate_id)[ANGULAR]["level"])
         # The reviewer path stays: approval still counts without the check, capped at 3/5.
         with patch.dict(os.environ, {"C4_ALLOW_REVIEW": "1"}):
             approved = self.client.post(f"/api/roadmap/evidence/{body['evidence_id']}/review",
                                         json={"decision": "approve"}).json()
         self.assertEqual((approved["certificate"]["state"], approved["usable_level"]), ("reviewer_approved", 3.0))
-        self.assertEqual(service.evidence_summary(candidate_id)[AWS]["source"], "Certificate (reviewer approved)")
+        self.assertEqual(service.evidence_summary(candidate_id)[ANGULAR]["source"], "Certificate (reviewer approved)")
 
     def test_old_rows_are_re_evaluated_without_changing_stored_values(self):
         candidate_id, headers, aid = self.student()

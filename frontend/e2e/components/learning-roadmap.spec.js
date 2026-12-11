@@ -67,14 +67,28 @@ async function submitAndExpectRoadmap(page, careerName) {
   await expectAnalysis(page, careerName)
   await expect(page.getByRole('img', { name: /^Readiness score \d+ out of 100$/ })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Career readiness score' })).toBeVisible()
-  // The results are arranged in tabs: open each main section as a student would.
+  // The results are arranged in tabs with these exact names, in this order.
+  await expect(page.getByRole('tab')).toHaveText(TAB_NAMES)
+  for (const tab of await page.getByRole('tab').all()) {
+    expect(Math.round((await tab.boundingBox()).height), 'tab touch target (whole px)').toBeGreaterThanOrEqual(44)
+  }
+  // Open each main section as a student would.
   for (const [tab, heading] of [['Skill Gap Overview', 'Skill gap analysis'], ['Priority Engine', 'Skill priorities'],
     ['Adaptive Roadmap', 'Adaptive learning roadmap'], ['Roadmap Dashboard', 'Career readiness score']]) {
     await page.getByRole('tab', { name: tab, exact: true }).click()
     await expect(page.getByRole('heading', { name: heading })).toBeVisible()
   }
+  // Long explanations are on demand: the method section starts closed.
+  expect(await page.locator('details.c4r-method').evaluate(el => el.open)).toBe(false)
   await expect(page.getByRole('alert')).toHaveCount(0)
 }
+
+const TAB_NAMES = ['Roadmap Dashboard', 'Skill Gap Overview', 'Confidence Analysis', 'Learning Style', 'Priority Engine',
+  'Adaptive Roadmap', 'Resources', 'Roadmap Updates']
+
+// Stages and skills of the Adaptive Roadmap are collapsible: open them all, as a student clicking through would.
+const openRoadmapDetails = page =>
+  page.locator('details.c4r-stage, details.c4r-step').evaluateAll(items => items.forEach(item => { item.open = true }))
 
 test.describe('Component 04 - Learning roadmap', () => {
   // Every test except the first uploads a CV, and each upload runs Component 03's model, which serves one request
@@ -152,12 +166,58 @@ test.describe('Component 04 - Learning roadmap', () => {
     await fillForm(page)
     await submitAndExpectRoadmap(page, career.name)
 
-    // The results header shows where the career came from; there is no way to choose another one.
+    // The results header shows where the career came from (the same rank and score as the form); there is no way to
+    // choose another one. Component 03's top 5 is behind one toggle, closed at first.
     const header = page.locator('.c4r-overview')
-    await expect(header.getByText(`Recommended by Component 03 — rank ${career.rank}, match score ${career.score}`)).toBeVisible()
+    await expect(header.getByText(`Recommended by Component 03 · rank ${career.rank} · match ${career.score}`, { exact: true })).toBeVisible()
+    await expect(topJobs(header)).toHaveCount(0)                                   // closed: not shown
+    await header.getByText("See Component 03's top 5 and unused CV skills", { exact: true }).click()
     await expectTopFive(topJobs(header), career)
+    await expect(header.getByText(/^Assessment submitted .+ · CV assessed .+$/)).toBeVisible()
+    // The sample CV's "REST APIs" is mapped to REST API Design (cv_skill_map), so no CV skill is left "not covered"
+    // and nothing is "related, not counted".
+    await expect(header.getByText(/^CV skills not covered/)).toHaveCount(0)
+    await expect(header.getByText(/^Related, not counted:/)).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'Choose another career' })).toHaveCount(0)
     await expect(page.getByText(/Component 03 now recommends/)).toHaveCount(0)    // same CV: the career has not changed
+
+    // Learning Style: one true sentence; the old preference-first rules are gone; the chosen methods are chips.
+    await page.getByRole('tab', { name: 'Learning Style', exact: true }).click()
+    await expect(page.getByText('The system decides how each lesson is taught. Your choices are one input.', { exact: true })).toBeVisible()
+    await expect(page.getByText(/Practical first|ranked by your learning methods first/)).toHaveCount(0)
+    for (const method of ['Online courses', 'Hands-on projects']) {
+      await expect(page.locator('.c4r-methods').getByText(method, { exact: true })).toBeVisible()
+    }
+
+    // Skill Gap Overview: one row per skill with a status chip; the other chips are in the row's Details, closed at first.
+    await page.getByRole('tab', { name: 'Skill Gap Overview', exact: true }).click()
+    const rows = page.locator('article.c4r-skill')
+    expect(await rows.count()).toBeGreaterThan(0)
+    await expect(rows.locator('.c4r-skill-row .c4r-status')).toHaveCount(await rows.count())
+    expect(await rows.locator('details.c4r-row-more').evaluateAll(items => items.every(item => !item.open))).toBe(true)
+    // A mapped CV skill is named in the row's Details ("from REST APIs") when the career needs REST API Design.
+    const restApi = rows.filter({ has: page.getByRole('heading', { name: 'REST API Design', exact: true }) })
+    if (await restApi.count()) {
+      await restApi.locator('summary.c4r-skill-row').click()
+      await expect(restApi.getByText(/^CV( \(\w+\))? · from REST APIs$/)).toBeVisible()
+      await restApi.locator('summary.c4r-skill-row').click()
+    } else console.log(`Mapping e2e: ${career.name} does not require REST API Design; the "from" note is covered by the unit tests`)
+
+    // Confidence Analysis: the chart labels never overlap; "No large mismatch" starts closed.
+    await page.getByRole('tab', { name: 'Confidence Analysis', exact: true }).click()
+    expect(await page.locator('.c4r-confidence-chart .point').count()).toBeGreaterThan(0)
+    const boxes = await page.locator('.c4r-confidence-chart .c4r-point-label').evaluateAll(labels =>
+      labels.map(label => { const b = label.getBBox(); return [b.x, b.y, b.x + b.width, b.y + b.height] }))
+    for (const [i, a] of boxes.entries()) {
+      for (const b of boxes.slice(i + 1)) expect(a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3], 'chart labels overlap').toBe(false)
+    }
+    const aligned = page.locator('details.c4r-confidence-group.is-aligned')
+    if (await aligned.count()) expect(await aligned.evaluate(el => el.open)).toBe(false)
+
+    // Resources: one line per resource with a 44 px "Open" link.
+    await page.getByRole('tab', { name: 'Resources', exact: true }).click()
+    const open = page.locator('.c4r-res-row a.c4r-open').first()
+    if (await open.count()) expect(Math.round((await open.boundingBox()).height), 'Open link touch target (whole px)').toBeGreaterThanOrEqual(44)
 
     await page.reload()
     await expect(page.getByRole('heading', { name: 'Your learning roadmap' })).toBeVisible({ timeout: ANALYSIS_TIMEOUT })
@@ -181,7 +241,7 @@ test.describe('Component 04 - Learning roadmap', () => {
     await submitAndExpectRoadmap(page, career.name)
     await page.getByRole('tab', { name: 'Adaptive Roadmap', exact: true }).click()
     await expect(page.getByText('Loading your lessons…')).toHaveCount(0, { timeout: ANALYSIS_TIMEOUT })
-    await page.locator('details.c4r-step').evaluateAll(steps => steps.forEach(step => { step.open = true }))
+    await openRoadmapDetails(page)
     const openLesson = page.getByRole('button', { name: 'Open lesson' })
     if (await openLesson.count() === 0) {
       const reason = `No curated lesson is open in the roadmap Component 03 decided for this CV (${career.name}); ` +
@@ -290,7 +350,7 @@ test.describe('Component 04 - Learning roadmap', () => {
     await submitAndExpectRoadmap(page, career.name)
     await page.getByRole('tab', { name: 'Adaptive Roadmap', exact: true }).click()
     await expect(page.getByText('Loading your lessons…')).toHaveCount(0, { timeout: ANALYSIS_TIMEOUT })
-    await page.locator('details.c4r-step').evaluateAll(steps => steps.forEach(step => { step.open = true }))
+    await openRoadmapDetails(page)
     const openLesson = page.getByRole('button', { name: 'Open lesson' })
     if (await openLesson.count() === 0) {
       const reason = `No curated lesson is open in the roadmap Component 03 decided for this CV (${career.name}); ` +
@@ -338,7 +398,9 @@ test.describe('Component 04 - Learning roadmap', () => {
     await page.getByRole('tab', { name: 'Skill Gap Overview', exact: true }).click()
 
     const BANKS = ['Programming Fundamentals', 'Python', 'SQL', 'Git', 'Object-Oriented Programming',
-      'Data Structures and Algorithms', 'HTML and CSS', 'JavaScript', 'Java']
+      'Data Structures and Algorithms', 'HTML and CSS', 'JavaScript', 'Java', 'Linux', 'Networking Fundamentals',
+      'Cloud Computing Fundamentals', 'Docker', 'REST API Design', 'AWS', 'React', 'CI/CD', 'ETL and Data Pipelines',
+      'TypeScript', 'Kubernetes', 'Spring Boot', 'Terraform']
     const claimed = page.locator('article.c4r-skill').filter({ has: page.getByRole('button', { name: '+ Add proof' }) })
     const names = await claimed.locator('h3').allInnerTexts()
     if (!names.length) {

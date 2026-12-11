@@ -4,6 +4,7 @@
 import { useEffect, useState } from 'react'
 import Icon from '../../components/Icon.jsx'
 import { checkExercise, checkWalkthrough, getLearningPlan, hasCvSession, openActivity, submitLearningAttempt } from './assessmentApi.js'
+import { eventLine } from './resultsUi.js'
 import './LearningCoach.css'
 
 const TOPIC_STATE = {
@@ -556,11 +557,29 @@ export function SkillLessons({ skill, ai, onOpen, onGenerate, busy }) {
   </div>
 }
 
-export function RoadmapEvents({ events }) {
+// Timeline of roadmap events: date, short title, one line of detail, and a chip for the key change. The chip only
+// quotes a value written in the message (eventChip); the full message is kept behind "Full message".
+const EVENT_TITLE = { roadmap_regenerated: 'Roadmap updated', ai_lessons_generated: 'AI lessons created' }
+export function RoadmapEvents({ events, skillNames = {} }) {
   if (!events?.length) return <p className="muted">No changes yet. Your roadmap updates when you pass lessons and quizzes, add proof, or upload an updated CV.</p>
-  return <ul className="c4l-events">{events.map(e => <li key={`${e.created_at}-${e.kind}-${e.message}`}>
-    <small className="muted">{formatDate(e.created_at)}</small> {e.message}
-  </li>)}</ul>
+  return <ol className="c4l-timeline">{events.map(e => {
+    const name = skillNames[e.skill_id]
+    const { skill, chip, detail, more } = eventLine(e.message, name ? [name] : [])
+    const look = DECISION[e.kind]
+    return <li key={`${e.created_at}-${e.kind}-${e.message}`} className={`c4l-event ${look?.className || 'is-update'}`}>
+      <span className="c4l-event-dot" aria-hidden="true" />
+      <div className="c4l-event-body">
+        <p className="c4l-event-head">
+          <time dateTime={e.created_at}>{formatDate(e.created_at)}</time>
+          <strong>{look?.title || EVENT_TITLE[e.kind] || 'Roadmap event'}</strong>
+          {(skill || name) && <span className="muted">{skill || name}</span>}
+          {chip && <span className="c4r-tag c4l-event-chip">{chip}</span>}
+        </p>
+        <p className="c4l-event-detail">{detail}</p>
+        {more && <details className="c4l-event-more"><summary>Full message</summary><p>{e.message}</p></details>}
+      </div>
+    </li>
+  })}</ol>
 }
 
 export function CoachRules({ plan }) {
