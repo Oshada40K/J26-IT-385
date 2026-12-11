@@ -1,0 +1,102 @@
+From 788aadcf7d80b7a9e88d20f75d2095a608f0c45b Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sun, 1 Nov 2026 13:08:37 +0530
+Subject: [PATCH] C4: explain how to link an assessment to the CV and unlock
+ lessons
+
+An assessment submitted before the CV upload has no candidate, so it shows no CV evidence
+and the lessons cannot load. The results page now says so, with "Submit again with my CV"
+(CV uploaded) or "Upload my CV" (no CV yet), and the dashboard explains why lessons are
+missing. The tutor API returns a clear 409 message for such assessments. Test added.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01BHWWQLHNbkHr1sS7xB4PcY
+---
+ backend/app/component04_roadmap/learning.py      |  3 +++
+ backend/tests/component04_roadmap/test_tutor.py  |  9 +++++++++
+ .../src/pages/component04/RoadmapResults.css     |  3 +++
+ .../src/pages/component04/RoadmapResults.jsx     | 16 ++++++++++++++--
+ 4 files changed, 29 insertions(+), 2 deletions(-)
+
+diff --git a/backend/app/component04_roadmap/learning.py b/backend/app/component04_roadmap/learning.py
+index 93454c6..9bcb63d 100644
+--- a/backend/app/component04_roadmap/learning.py
++++ b/backend/app/component04_roadmap/learning.py
+@@ -42,6 +42,9 @@ def _context(record, owner):
+     """Ownership check, then the student's current analysis and the facts the tutor needs."""
+     if not owner:
+         raise LearningError("Upload your CV in Component 01 to use the learning tutor, so your progress can be saved.", 401)
++    if not record.get("candidate_id"):
++        raise LearningError("This assessment was submitted before your CV was uploaded, so it is not linked to your CV. "
++                            "Submit the assessment again to unlock the lessons.", 409)
+     if record.get("candidate_id") != owner:
+         raise LearningError("You can only see your own learning progress.", 403)
+     analysis = service.analysis(record)
+diff --git a/backend/tests/component04_roadmap/test_tutor.py b/backend/tests/component04_roadmap/test_tutor.py
+index 9784a0a..0689b62 100644
+--- a/backend/tests/component04_roadmap/test_tutor.py
++++ b/backend/tests/component04_roadmap/test_tutor.py
+@@ -228,6 +228,15 @@ class TutorScenarios(unittest.TestCase):
+         self.quiz(rec, "lk", PF, "pf-b1")                                   # mastered -> stays open for review
+         self.assertEqual(learning.open_activity(rec, "lk", PF, "pf-b1")["why_now"], "You are reviewing this topic.")
+ 
++    # An assessment submitted before the CV upload (no candidate) gets a clear "submit again" message, not "forbidden"
++    def test_assessment_without_cv_explains_how_to_unlock_lessons(self):
++        rec = self.student("nocv", [], {PF: 2})
++        rec = dict(rec, candidate_id=None)
++        with self.assertRaises(LearningError) as ctx:
++            learning.plan(rec, "nocv")
++        self.assertEqual(ctx.exception.status_code, 409)
++        self.assertIn("Submit the assessment again", str(ctx.exception))
++
+     # J - a claimed skill (rated 5/5, nothing in the CV) is checked before teaching; a confirmed claim is recorded
+     def test_J_claimed_skill_gets_a_claim_check(self):
+         rec = self.student("j", [], {GIT: 5})
+diff --git a/frontend/src/pages/component04/RoadmapResults.css b/frontend/src/pages/component04/RoadmapResults.css
+index 16931dc..813202e 100644
+--- a/frontend/src/pages/component04/RoadmapResults.css
++++ b/frontend/src/pages/component04/RoadmapResults.css
+@@ -278,3 +278,6 @@
+   .c4r-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+   .c4r-confidence { grid-template-columns: 1fr; }
+ }
++.c4r-link-cv { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
++.c4r-link-cv span { flex: 1 1 360px; }
++.c4r-link-cv button,.c4r-link-cv .button { min-height: 38px; padding: 8px 14px; }
+diff --git a/frontend/src/pages/component04/RoadmapResults.jsx b/frontend/src/pages/component04/RoadmapResults.jsx
+index e610e15..2c901e2 100644
+--- a/frontend/src/pages/component04/RoadmapResults.jsx
++++ b/frontend/src/pages/component04/RoadmapResults.jsx
+@@ -424,7 +424,9 @@ function Dashboard({ result, coach, onOpen, onTab }) {
+   const { skill_gaps: { summary }, roadmap } = result
+   const totals = lessonTotals(coach.plan)
+   return <>
+-    {coach.plan && <NextActivityCard plan={coach.plan} onOpen={onOpen} />}
++    {coach.plan ? <NextActivityCard plan={coach.plan} onOpen={onOpen} />
++      : !coach.loading && <p className="c4r-notice" role="status">{coach.error ||
++        'Upload your CV in Component 01 and submit your assessment to unlock the interactive lessons.'}</p>}
+     <div className="c4r-kpis">
+       <button type="button" className="c4r-kpi" onClick={() => onTab('gaps')}><strong>{summary.met}/{summary.required}</strong><span>Required skills met</span></button>
+       <button type="button" className="c4r-kpi" onClick={() => onTab('roadmap')}><strong>{roadmap.total_steps}</strong><span>Skills to develop</span></button>
+@@ -693,7 +695,17 @@ export default function RoadmapResults({ assessmentId, onEdit, onNew }) {
+         <button type="button" className="button-secondary" onClick={onNew}>Choose another career</button>
+         <ReloadButton onClick={refresh} loading={state.loading} label="Refresh roadmap" />
+       </div>
+-      {[...result.assessment.changes, ...result.warnings].map(message => <p key={message} className="c4r-notice" role="status">{message}</p>)}
++      {!result.candidate_id && hasCvSession() ? <div className="c4r-notice c4r-link-cv" role="status">
++        <span>Your CV is uploaded, but this assessment was submitted before it, so it does not use your CV evidence and the lessons
++          are locked. Submit the assessment again to link it to your CV.</span>
++        <button type="button" onClick={onEdit}>Submit again with my CV</button>
++      </div> : !result.candidate_id && <div className="c4r-notice c4r-link-cv" role="status">
++        <span>Upload your CV in Component 01, then submit this assessment again: your roadmap will use your CV evidence and the
++          interactive lessons will unlock.</span>
++        <Link className="button" to="/component01">Upload my CV</Link>
++      </div>}
++      {[...result.assessment.changes, ...result.warnings.filter(w => result.candidate_id || !w.startsWith('No CV skills'))]
++        .map(message => <p key={message} className="c4r-notice" role="status">{message}</p>)}
+       {result.inputs.cv_skills_not_in_catalogue.length > 0 && <p className="c4r-notice">CV skills not covered by the C4 skills catalogue (not used): {result.inputs.cv_skills_not_in_catalogue.join(', ')}.</p>}
+     </section>
+ 
+-- 
+2.43.0
+
