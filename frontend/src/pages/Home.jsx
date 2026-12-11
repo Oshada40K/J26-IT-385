@@ -81,6 +81,12 @@ export default function Home() {
               {line.map(word => <m.span key={word} className="hero-word" variants={wordVariants}>{word} </m.span>)}
             </span>)}
           </m.h1>
+          <p className="hero-lead">Upload your CV and CareerNova shows the careers that fit you best, explains why in plain words, and helps you plan what to learn next.</p>
+          <ol className="hero-how" aria-label="How it works">
+            <li><span aria-hidden="true">1</span>Upload your CV</li>
+            <li><span aria-hidden="true">2</span>Add your personality <small>(optional, about 10 minutes)</small></li>
+            <li><span aria-hidden="true">3</span>See your best careers and why</li>
+          </ol>
         </div>
         <div className="hero-grid">
           <HeroUpload />

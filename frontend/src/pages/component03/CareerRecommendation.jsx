@@ -10,9 +10,18 @@ import Icon from '../../components/Icon.jsx'
 import { useInViewport } from '../home/viewport.js'
 import { gainsByTechnology, isTechnicalFactor } from './c3Model.js'
 import { ConfidenceSection, Hero, MethodSection, PathsSection, SkillsSection, TopJobsSection, WhatIfSection, WhySection } from './c3Sections.jsx'
+import { WhyNotSection } from './c3WhyNot.jsx'
+import { GoalSection, QualitySection } from './c3Goal.jsx'
+import { MarketFitSection } from './c3Market.jsx'
+import { ExploreSection, NarrativeSection } from './c3Explore.jsx'
+import { PersonalityXaiSection } from './c3PersonalityXai.jsx'
+import { ExperienceBanner, ManualSkills } from './c3Manual.jsx'
+import { setPersonalityChoice } from '../home/personalityChoice.js'
+import { FeedbackButtons, FeedbackNote, FeedbackProvider, StudySection } from './c3Research.jsx'
+import { CHAPTERS, Chapter, NoCvState } from './c3Guide.jsx'
 import { API_BASE_URL } from '../../api/client.js'
 import { savedSession } from '../component01/skillApi.js'
-import { ENDPOINTS, describeCareerError, getCareerInsights, getCareerResult } from './careerApi.js'
+import { ENDPOINTS, NO_SKILLS_CODE, describeCareerError, getCareerInsights, getCareerResult } from './careerApi.js'
 import { PageLoader, ReloadButton, SkeletonCareer, Spinner } from '../../components/loading/index.js'
 import { cached, candidateKey, hasCached, peek, prime } from '../../api/resourceCache.js'
 import './CareerRecommendation.css'
@@ -31,6 +40,10 @@ export default function CareerRecommendation() {
   // Results passed from the CV upload, else the last results seen on this page, else nothing yet.
   const [results, setResults] = useState(() => prediction || Object.fromEntries(Object.keys(ENDPOINTS).map((key) =>
     [key, hasCached(cacheKey(key)) ? { ...emptyState, data: peek(cacheKey(key)) } : emptyState])))
+  // Before a CV is uploaded nothing is shown as if it were the student's result; an example
+  // (the sample profile) is shown only when they ask for it.
+  const noCv = !savedSession()?.candidate_id
+  const [example, setExample] = useState(false)
   const [insights, setInsights] = useState(() =>
     hasCached(cacheKey(INSIGHTS_KEY)) ? { ...emptyState, data: peek(cacheKey(INSIGHTS_KEY)) } : emptyState)
 
@@ -39,9 +52,11 @@ export default function CareerRecommendation() {
     try {
       const data = await cached(cacheKey(key), () => getCareerResult(key, API_BASE_URL, savedSession()))
       setResults((prev) => ({ ...prev, [key]: { loading: false, data, error: null } }))
+      return data
     } catch (err) {
       // Keep results already on screen; the error banner offers a retry.
       setResults((prev) => ({ ...prev, [key]: { loading: false, data: prev[key].data, error: describeCareerError(err, API_BASE_URL) } }))
+      return null
     }
   }
 
@@ -57,18 +72,25 @@ export default function CareerRecommendation() {
     }
   }
 
-  const loadAll = () => Promise.all([...Object.keys(ENDPOINTS).map(load), loadInsights()])
+  // The what-if / confidence insights need the trained tools model, so they load after the core
+  // results and are skipped for CVs matched from job titles and knowledge (experience mode).
+  const loadAll = async () => {
+    const loaded = await Promise.all(Object.keys(ENDPOINTS).map(load))
+    if (loaded.some(Boolean) && !loaded.some(data => data?.mode === 'experience')) await loadInsights()
+  }
   const states = Object.values(results)
   const anyLoading = states.some((r) => r.loading)
   const errors = [...new Set(states.map((r) => r.error).filter(Boolean))]
+  // Component 1 found no usable skills in the CV: ask for tools instead of showing a raw error.
+  const noSkills = errors.some(e => e.includes(NO_SKILLS_CODE))
 
   // Load automatically unless results were passed from the CV upload (those are cached for later
   // visits). Cached results stay on screen while they are refreshed in the background.
   useEffect(() => {
     if (prediction) {
       Object.entries(prediction).forEach(([key, r]) => { if (r.data) prime(cacheKey(key), r.data) })
-      loadInsights()
-    } else loadAll()
+      if (!Object.values(prediction).some(r => r.data?.mode === 'experience')) loadInsights()
+    } else if (!noCv) loadAll()
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   const best = results.bestJob.data
@@ -78,6 +100,12 @@ export default function CareerRecommendation() {
   const isSample = !savedSession()?.candidate_id
   // Only show insights that belong to the recommendation on screen.
   const extra = insights.data && (!metadata || insights.data.candidate_id === metadata.candidate_id) ? insights.data : null
+  // Experience mode: the CV names no tools, so careers were matched from job titles and knowledge
+  // (Component 1 career evidence). Tool-based analyses are not offered in this mode.
+  const experienceMode = [best, top, why].some(r => r?.mode === 'experience')
+  // Soft skills from the student's own saved Personality analysis (Component 2), not the sample profile.
+  const ownPersonality = [best, top, why].some(r => r?.soft_source === 'component02')
+  const skippedPersonality = [best, top, why].some(r => r?.soft_source === 'skipped')
 
   // Interactions: what-if preview on the gauge, factor -> reason highlight, chip -> what-if row.
   const heroRef = useRef(null)
@@ -95,27 +123,51 @@ export default function CareerRecommendation() {
   }
   const busy = anyLoading || insights.loading
 
+  if (noCv && !example) return (
+    <div className="page accent-career c3-page">
+      <div className="c3-header">
+        <div>
+          <p className="eyebrow">CAREER PREDICTION</p>
+          <h1 className="c3-title">Find your direction. Understand why.</h1>
+          <p className="page-description">Your best career match, your top 5 careers and clear reasons for each, with ideas for what to learn next.</p>
+        </div>
+      </div>
+      <NoCvState onExample={() => { setExample(true); loadAll() }} />
+    </div>
+  )
+
   return (
     <div className={`page accent-career c3-page ${busy && metadata ? 'is-refreshing' : ''}`} aria-busy={busy}>
       <div className="c3-header">
         <div>
-          <p className="eyebrow">COMPONENT 03 / EXPLAINABLE CAREER INTELLIGENCE</p>
+          <p className="eyebrow">CAREER PREDICTION</p>
           <h1 className="c3-title" aria-label="Find your direction. Understand why.">
             {'Find your direction. Understand why.'.split(' ').map((word, index) => <span key={index} className="c3-word" aria-hidden="true"><span style={{ '--i': index }}>{word}</span></span>)}
           </h1>
-          <p className="page-description">Your strongest career match, five ranked possibilities, and the evidence behind the recommendation.</p>
-          {!isSample && <span className="c3-pill">● Based on your CV skills and personality profile</span>}
+          <p className="page-description">Your best career match, your top 5 careers and clear reasons for each, with ideas for what to learn next.</p>
+          {!isSample && (ownPersonality
+            ? <span className="c3-pill">● Based on your CV skills and your personality results</span>
+            : skippedPersonality
+            ? <span className="c3-pill c3-pill-muted">● Based on your CV only (you skipped the personality analysis) · <Link to="/component02" state={{ fromCv: true }} onClick={() => setPersonalityChoice(savedSession()?.candidate_id, 'fill')}>Add your personality</Link></span>
+            : <span className="c3-pill c3-pill-muted">● Based on your CV and a standard personality profile · <Link to="/component02">Complete Personality analysis</Link> to use your own</span>)}
         </div>
         <ReloadButton className="c3-refresh" onClick={loadAll} loading={busy} loadingLabel="Analysing…" />
       </div>
 
+      {experienceMode && <ExperienceBanner evidence={best?.evidence} sentences={why?.evidence_sentences} />}
+
       {isSample && <div className="c3-sample" role="note">
         <span className="c3-sample-icon"><Icon name="alert" size={18} /></span>
-        <div><strong>You are looking at a sample profile.</strong><p>Upload your CV in Skill assessment to personalise these recommendations.</p></div>
-        <Link to="/component01" className="c3-sample-button">Upload your CV <Icon name="arrow" size={15} /></Link>
+        <div><strong>You are looking at an example result.</strong><p>Upload your CV on the Home page to see careers that fit you.</p></div>
+        <div className="c3-sample-actions">
+          <Link to="/" className="c3-sample-button">Upload your CV <Icon name="arrow" size={15} /></Link>
+          <button type="button" className="c3-sample-hide" onClick={() => setExample(false)}>Hide example</button>
+        </div>
       </div>}
 
-      {errors.map((error) => (
+      {noSkills && <ManualSkills candidateId={savedSession()?.candidate_id} required />}
+
+      {errors.filter(e => !e.includes(NO_SKILLS_CODE)).map((error) => (
         <div className="c3-error fx-reveal" role="alert" key={error}>
           <span>{error}</span>
           <ReloadButton onClick={loadAll} loading={anyLoading} label="Try again" loadingLabel="Retrying…" />
@@ -124,9 +176,11 @@ export default function CareerRecommendation() {
 
       {anyLoading && !metadata && <PageLoader variant="career" label="Finding your best career matches…" skeleton={<SkeletonCareer />} />}
 
-      {metadata && <SectionNav heroRef={heroRef} onGo={scrollTo} hasWhy={Boolean(why)} hasInsights={Boolean(extra)} hasTop={Boolean(top)} />}
+      {metadata && <SectionNav heroRef={heroRef} onGo={scrollTo} hasWhy={Boolean(why)} hasTop={Boolean(top)} experienceMode={experienceMode} />}
 
       <div className={fresh ? 'fx-stagger' : undefined}>
+        {/* 1. Your best match */}
+        {(best || top) && <Chapter id="c3-ch-match" />}
         {(best || top) && (
           <Hero
             heroRef={heroRef}
@@ -141,59 +195,71 @@ export default function CareerRecommendation() {
             onWhy={() => scrollTo('c3-why')}
           />
         )}
-
         {why && (
           <>
-            <WhySection reasons={why.key_reasons} factors={why.factors} shapText={why.explanation.split(/(?<=\.)\s+/).filter(Boolean)} focus={focus} onFocus={setFocus} />
+            <WhySection reasons={why.key_reasons} factors={why.factors} score={why.match_score} shapText={why.explanation.split(/(?<=\.)\s+/).filter(Boolean)} focus={focus} onFocus={setFocus} />
+            {!experienceMode && <NarrativeSection />}
             <SkillsSection matched={why.matched_technologies} toLearn={why.skills_to_learn} gains={gainsByTechnology(extra?.counterfactuals?.actions)}
               target={extra?.counterfactuals?.target || best?.best_job} highlightMatched={Boolean(focus && isTechnicalFactor(focus))} onLearn={showSkill} />
           </>
         )}
 
-        {metadata && !extra && insights.loading && (
+        {/* 2. Your personality (not used when the CV was matched from job titles) */}
+        {why && !experienceMode && <Chapter id="c3-ch-personality" />}
+        {why && !experienceMode && <PersonalityXaiSection ownPersonality={ownPersonality} skipped={skippedPersonality} />}
+
+        {/* 3. Compare careers */}
+        {top && <Chapter id="c3-ch-compare" />}
+        {top && <FeedbackProvider candidateId={metadata.candidate_id}><TopJobsSection jobs={top.jobs} renderExtra={job => <FeedbackButtons job={job} />} footer={<FeedbackNote />} /></FeedbackProvider>}
+        {top && <WhyNotSection bestTitle={best?.best_job || top.jobs[0].job} topJobs={top.jobs} candidateId={metadata.candidate_id} />}
+        {top && <MarketFitSection candidateId={metadata.candidate_id} />}
+
+        {/* 4. Plan your next steps */}
+        {top && <Chapter id="c3-ch-plan" />}
+        {top && <GoalSection bestTitle={best?.best_job || top.jobs[0].job} topJobs={top.jobs} candidateId={metadata.candidate_id} />}
+        {metadata && !extra && insights.loading && !experienceMode && (
           <div className="c3-card c3-full c3-insights-pending" role="status">
-            <Spinner /> <span>Computing what-if scenarios and confidence ranges…</span>
+            <Spinner /> <span>Working out which skill changes would raise your score…</span>
           </div>
         )}
-        {metadata && !extra && insights.error && !insights.loading && (
+        {metadata && !extra && insights.error && !insights.loading && !insights.error.includes('EXPERIENCE_MODE') && (
           <div className="c3-error fx-reveal" role="alert">
-            <span>Insights unavailable: {insights.error}</span>
-            <ReloadButton onClick={loadInsights} loading={insights.loading} label="Retry insights" loadingLabel="Retrying…" />
+            <span>The what-if ideas could not be loaded: {insights.error}</span>
+            <ReloadButton onClick={loadInsights} loading={insights.loading} label="Try again" loadingLabel="Retrying…" />
           </div>
         )}
-
         {extra && (
-          <>
-            <div className="c3-grid">
-              <WhatIfSection cf={extra.counterfactuals} preview={preview} pinned={pinned} flash={flash}
-                onHover={setHovered} onPin={action => setPinned(current => current?.technology === action.technology ? null : action)} />
-              <PathsSection cf={extra.counterfactuals} />
-            </div>
-            <ConfidenceSection unc={extra.uncertainty} stability={extra.explanation_stability} />
-          </>
+          <div className="c3-grid">
+            <WhatIfSection cf={extra.counterfactuals} preview={preview} pinned={pinned} flash={flash}
+              onHover={setHovered} onPin={action => setPinned(current => current?.technology === action.technology ? null : action)} />
+            <PathsSection cf={extra.counterfactuals} />
+          </div>
         )}
+        {top && <ExploreSection bestTitle={best?.best_job || top.jobs[0].job} skillsToLearn={why?.skills_to_learn || []} experienceMode={experienceMode}
+          detectedAreas={(best?.evidence?.knowledge_areas || []).map(a => a.area)} ownPersonality={ownPersonality} />}
 
-        {top && <TopJobsSection jobs={top.jobs} />}
-
+        {/* 5. How sure can you be? */}
+        {metadata && <Chapter id="c3-ch-trust" />}
+        {extra && <ConfidenceSection unc={extra.uncertainty} stability={extra.explanation_stability} />}
+        {metadata && !experienceMode && <QualitySection candidateId={metadata.candidate_id} />}
         {best?.unrecognised_skills?.length > 0 && (
           <p className="c3-note c3-unrecognised">
-            Not used in matching (not in the O*NET skill catalogue): {best.unrecognised_skills.join(', ')}
+            Skills in your CV that are not in the O*NET catalogue, so they were not used: {best.unrecognised_skills.join(', ')}
           </p>
         )}
-
         {metadata && <MethodSection data={metadata} />}
+        {metadata && <StudySection />}
       </div>
     </div>
   )
 }
 
-// Sticky section pills, shown once the hero has scrolled away. The active pill follows scroll.
-function SectionNav({ heroRef, onGo, hasWhy, hasInsights, hasTop }) {
+// Sticky chapter menu, shown once the hero has scrolled away. The active chapter follows scroll.
+function SectionNav({ heroRef, onGo, hasWhy, hasTop, experienceMode }) {
   const heroVisible = useInViewport(heroRef)
-  const items = [
-    ['c3-best', 'Best match', true], ['c3-why', 'Why', hasWhy], ['c3-skills', 'Skills', hasWhy], ['c3-whatif', 'What-if', hasInsights],
-    ['c3-paths', 'Other paths', hasInsights], ['c3-confidence', 'Confidence', hasInsights], ['c3-top5', 'Top 5', hasTop], ['c3-method', 'Method', true],
-  ].filter(([, , shown]) => shown)
+  const shownChapters = { 'c3-ch-match': true, 'c3-ch-personality': hasWhy && !experienceMode, 'c3-ch-compare': hasTop,
+    'c3-ch-plan': hasTop, 'c3-ch-trust': true }
+  const items = CHAPTERS.filter(chapter => shownChapters[chapter.id]).map(chapter => [chapter.id, `${chapter.number}. ${chapter.title}`])
   const ids = items.map(([id]) => id).join()
   const [active, setActive] = useState(items[0][0])
   useEffect(() => {

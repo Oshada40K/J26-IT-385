@@ -77,6 +77,9 @@ class Metadata(BaseModel):
     mapping_audit: list[dict]
 
 class BestJobResponse(BaseModel):
+    soft_source: Literal["component02", "skipped"] | None = Field(default=None, description="Present when the soft skills come from the candidate's own Component 2 assessment (else the sample profile)")
+    evidence: dict | None = Field(default=None, description="Job titles and knowledge areas found in the CV (experience mode only)")
+    mode: Literal["experience"] | None = Field(default=None, description="Present only as \"experience\" when the CV names no tools and careers were matched from job titles and knowledge")
     candidate_id: str
     onet_version: str
     model_type: str
@@ -91,6 +94,8 @@ class TopJob(BaseModel):
     score: float = Field(ge=0, le=100, description="Prototype skill-evidence match score from 0 to 100; not a hiring probability.")
 
 class TopJobsResponse(BaseModel):
+    soft_source: Literal["component02", "skipped"] | None = Field(default=None, description="Present when the soft skills come from the candidate's own Component 2 assessment (else the sample profile)")
+    mode: Literal["experience"] | None = Field(default=None, description="Present only as \"experience\" when the CV names no tools and careers were matched from job titles and knowledge")
     candidate_id: str
     onet_version: str
     model_type: str
@@ -105,6 +110,9 @@ class ExplanationFactor(BaseModel):
     effect: Literal["positive", "negative"]
 
 class ExplanationResponse(BaseModel):
+    soft_source: Literal["component02", "skipped"] | None = Field(default=None, description="Present when the soft skills come from the candidate's own Component 2 assessment (else the sample profile)")
+    evidence_sentences: list[str] | None = Field(default=None, description="CV sentences behind the best job (experience mode only)")
+    mode: Literal["experience"] | None = Field(default=None, description="Present only as \"experience\" when the CV names no tools and careers were matched from job titles and knowledge")
     candidate_id: str
     onet_version: str
     model_type: str
@@ -197,6 +205,150 @@ class InsightsResponse(BaseModel):
     uncertainty: Uncertainty
     explanation_stability: ExplanationStability
     insight_meaning: str
+
+
+class ContrastFactor(BaseModel):
+    label: str
+    feature: str
+    best_points: float = Field(description="SHAP points this feature adds to the best job's score.")
+    target_points: float = Field(description="SHAP points this feature adds to the chosen job's score.")
+    difference: float = Field(description="best_points minus target_points; positive favours the best job.")
+    favours: Literal["best", "target"]
+    best_value: float
+    target_value: float
+
+
+class ContrastMove(BaseModel):
+    action: Literal["learn", "improve"]
+    technology: str
+    from_level: float
+    to_level: float
+    new_score: float = Field(description="Chosen job's re-scored 0-100 match after this single change.")
+    score_gain: float
+    new_rank: int = Field(ge=1)
+    rank_change: int
+    new_gap: float = Field(description="Best job's new score minus the chosen job's new score.")
+    overtakes_best: bool = Field(description="True if the chosen job now ranks above the current best match.")
+    becomes_best: bool
+
+
+class ContrastPath(BaseModel):
+    steps: list[ContrastMove]
+    overtakes_best: bool
+
+
+class ContrastSkills(BaseModel):
+    used_by_both: list[str]
+    used_only_by_target: list[str]
+    missing_in_demand_for_target: list[str]
+
+
+class ContrastResponse(BaseModel):
+    candidate_id: str
+    onet_version: str
+    model_type: str
+    score_meaning: str
+    eligible_occupations: int
+    best_job: str
+    best_code: str
+    target_job: str
+    target_code: str
+    best_score: float
+    target_score: float
+    target_rank: int = Field(ge=1)
+    score_gap: float
+    raw_gap: float
+    scores_clipped: bool
+    factors: list[ContrastFactor] = Field(description="Largest differences first; they add up to raw_gap.")
+    skills: ContrastSkills
+    moves: list[ContrastMove]
+    path: ContrastPath
+    meaning: str
+
+
+class Occupation(BaseModel):
+    code: str
+    title: str
+
+
+class OccupationsResponse(BaseModel):
+    count: int
+    occupations: list[Occupation]
+
+
+class GoalStep(BaseModel):
+    action: Literal["learn", "improve"]
+    technology: str
+    in_demand: bool
+    from_level: float
+    to_level: float
+    new_score: float
+    score_gain: float
+    new_rank: int = Field(ge=1)
+    rank_change: int
+    gap_to_top: float = Field(description="Points still behind the #1 job after this step (0 once it leads).")
+    leader: str = Field(description="The job ranked #1 after this step, other than the goal job.")
+    reaches_rank_1: bool
+
+
+class GoalPoint(BaseModel):
+    score: float
+    rank: int = Field(ge=1)
+
+
+class GoalStart(GoalPoint):
+    leader: str
+    gap_to_top: float
+
+
+class GoalResponse(BaseModel):
+    candidate_id: str
+    onet_version: str
+    model_type: str
+    score_meaning: str
+    eligible_occupations: int
+    target_job: str
+    target_code: str
+    best_job: str
+    is_best: bool
+    start: GoalStart
+    steps: list[GoalStep]
+    reaches_rank_1: bool
+    final: GoalPoint
+    max_steps: int
+    meaning: str
+    note: str | None = Field(default=None, description="Set in experience mode, where no skill plan can be computed")
+    knowledge_gaps: list[str] = Field(default_factory=list)
+
+
+class JobQuality(BaseModel):
+    job: str
+    score: float
+    additivity_error: float
+    features: int
+    features_for_80: int
+    features_for_90: int
+    top3_share: float
+    deletion_drop_shap: float
+    deletion_drop_random: float
+    deletion_win_rate: Annotated[float, Field(ge=0, le=1)]
+    deletion_curve_shap: list[float]
+    deletion_curve_random: list[float]
+    ablation_spearman: float
+
+
+class QualityResponse(BaseModel):
+    candidate_id: str
+    onet_version: str
+    model_type: str
+    score_meaning: str
+    eligible_occupations: int
+    best: JobQuality
+    top5_mean: dict[str, float]
+    random_orders: int
+    deletion_k: int
+    reference: str
+    meaning: str
 
 
 class ErrorResponse(BaseModel):

@@ -1,0 +1,124 @@
+{
+  "profiles": 201,
+  "synthetic_profiles": 200,
+  "stability_profiles": 40,
+  "seed": 20261129,
+  "random_orders": 30,
+  "deletion_k": 5,
+  "onet_version": "30.0",
+  "summary": {
+    "additivity_error": {
+      "mean": 1.55121e-05,
+      "sd": 1.31021e-05,
+      "ci95": [
+        1.37008e-05,
+        1.73234e-05
+      ],
+      "median": 0.0,
+      "min": 0.0,
+      "max": 0.0001
+    },
+    "features_for_80": {
+      "mean": 3.46766,
+      "sd": 1.83581,
+      "ci95": [
+        3.21387,
+        3.72146
+      ],
+      "median": 3.0,
+      "min": 1.0,
+      "max": 10.0
+    },
+    "features_for_90": {
+      "mean": 8.96517,
+      "sd": 1.80936,
+      "ci95": [
+        8.71503,
+        9.21531
+      ],
+      "median": 9.0,
+      "min": 4.0,
+      "max": 14.0
+    },
+    "top3_share": {
+      "mean": 0.803121,
+      "sd": 0.0494295,
+      "ci95": [
+        0.796288,
+        0.809955
+      ],
+      "median": 0.8148,
+      "min": 0.6294,
+      "max": 0.8917
+    },
+    "deletion_drop_shap": {
+      "mean": 37.3847,
+      "sd": 9.46526,
+      "ci95": [
+        36.0762,
+        38.6933
+      ],
+      "median": 38.406,
+      "min": 18.803,
+      "max": 55.883
+    },
+    "deletion_drop_random": {
+      "mean": 5.4407,
+      "sd": 2.45232,
+      "ci95": [
+        5.10167,
+        5.77973
+      ],
+      "median": 5.008,
+      "min": 0.539,
+      "max": 13.621
+    },
+    "deletion_win_rate": {
+      "mean": 0.997017,
+      "sd": 0.0101003,
+      "ci95": [
+        0.995621,
+        0.998414
+      ],
+      "median": 1.0,
+      "min": 0.9333,
+      "max": 1.0
+    },
+    "ablation_spearman": {
+      "mean": 0.471772,
+      "sd": 0.198272,
+      "ci95": [
+        0.444361,
+        0.499182
+      ],
+      "median": 0.4863,
+      "min": -0.1524,
+      "max": 0.8899
+    },
+    "top_factor_agreement": {
+      "mean": 1.0,
+      "sd": 0.0,
+      "ci95": [
+        1.0,
+        1.0
+      ],
+      "median": 1.0,
+      "min": 1.0,
+      "max": 1.0
+    },
+    "mean_top3_overlap": {
+      "mean": 0.939425,
+      "sd": 0.105814,
+      "ci95": [
+        0.906633,
+        0.972217
+      ],
+      "median": 1.0,
+      "min": 0.603,
+      "max": 1.0
+    }
+  },
+  "share_profiles_shap_deletion_beats_random": 1.0,
+  "sanity_source_occupation_in_top5": 0.95,
+  "note": "Synthetic profiles measure explanation fidelity to the prototype model, not career validity. Stability uses the insights.py Monte Carlo with all CV skills at medium confidence."
+}

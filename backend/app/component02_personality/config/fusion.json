@@ -1,6 +1,7 @@
 {
-  "version": "0.1-draft",
+  "version": "0.2-draft",
   "note": "Prototype settings for confidence-weighted late fusion and the Personality Consistency Score. Tune with the supervisor and the evaluation data; changing this file needs no code change.",
+  "scale": "Percentile vs a reference sample for the questionnaire and text (config/norms.json); range-scaled tendency for the scenarios, which have no reference sample yet.",
   "confidence": {
     "questionnaire_valid": 1.0,
     "questionnaire_invalid": 0.5,

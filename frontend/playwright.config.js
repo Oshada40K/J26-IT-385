@@ -52,6 +52,10 @@ export default defineConfig({
         SKILL_DATABASE_PATH: join(data, 'skills.sqlite3'),
         C4_DATABASE_PATH: join(data, 'component04.sqlite3'),
         C4_EVIDENCE_DIR: join(data, 'component04_evidence'),
+        // Component 02: isolated profile and research-study storage; collection switched on for the consent tests.
+        PERSONALITY_DATABASE_PATH: join(data, 'personality.sqlite3'),
+        PERSONALITY_STUDY_DATABASE_PATH: join(data, 'personality_study.sqlite3'),
+        PERSONALITY_STUDY_OPEN: '1',
         // Component 03 fetches profiles over HTTP; without this it calls port 8000.
         CAREER_UPSTREAM_BASE_URL: API_URL,
         AUTH_SECRET_KEY: process.env.E2E_AUTH_SECRET,

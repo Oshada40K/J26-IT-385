@@ -6,7 +6,7 @@ import { useCountUp } from '../home/useCountUp.js'
 import { Link } from 'react-router-dom'
 import Icon from '../../components/Icon.jsx'
 import { Accordion, Count, Mark, Section, Tip, useSeen } from './c3Ui.jsx'
-import { confidenceShares, gapToTop, isNarrow, isTechnicalFactor, pct, rangeLabel, reasonMatches, zoomAxis } from './c3Model.js'
+import { confidenceShares, gapToTop, isNarrow, isTechnicalFactor, pct, rangeLabel, reasonMatches, scoreBuild, zoomAxis } from './c3Model.js'
 
 const RADIUS = 64
 const CIRCUMFERENCE = 2 * Math.PI * RADIUS
@@ -101,21 +101,22 @@ export function Hero({ heroRef, title, score, occupations, matchedCount, skills 
 }
 
 // ---------- 2. Why this career + what shaped the score ----------
-export function WhySection({ reasons, factors, shapText, focus, onFocus }) {
+export function WhySection({ reasons, factors, shapText, focus, onFocus, score }) {
   const linked = focus ? reasonMatches(focus, reasons) : []
   const max = Math.max(...factors.map(f => Math.abs(f.points)), 1)
   const [ref, seen] = useSeen(0.2)
   return <Section id="c3-why" className="c3-grid c3-grid-stretch">
     <div className="c3-card c3-why-card">
       <h3>Why this career?</h3>
-      <p className="c3-card-sub">The main reasons behind your recommendation</p>
+      <p className="c3-card-sub">How your match score was built, and the main reasons behind it</p>
+      <ScoreBuild factors={factors} score={score} />
+      <p className="c3-build-subtitle">In words</p>
       <ul className="c3-reasons">{reasons.map((reason, index) => {
         const down = reason.startsWith('What lowered')
         return <li key={reason} style={{ '--i': index }} className={linked.includes(index) ? 'is-linked' : ''}>
           <span className={`c3-reason-icon ${down ? 'down' : ''}`}><Mark down={down} /></span><span>{reason}</span>
         </li>
       })}</ul>
-      <ScoreGlance factors={factors} />
     </div>
     <div ref={ref} className={`c3-card ${seen ? 'is-in' : ''}`}>
       <h3>What shaped your score</h3>
@@ -144,34 +145,27 @@ export function WhySection({ reasons, factors, shapText, focus, onFocus }) {
   </Section>
 }
 
-// "Your score at a glance": totals, biggest boost and drag, and how the boost is made up,
-// computed only from the factors the explanation API returned.
-const SEGMENT_COLORS = ['#10B981', '#22D3EE', '#818CF8', '#A78BFA', '#F59E0B', '#F472B6']
-function ScoreGlance({ factors }) {
+// "How your score was built": a waterfall from the starting point, through each group of
+// factors, to the match score. Built only from the explanation API's factors and score.
+const BUILD_TIPS = {
+  start: 'The model\'s average starting score plus factors too small to list separately.',
+  total: 'Your match score out of 100 for this career.',
+}
+function ScoreBuild({ factors, score }) {
   const [ref, seen] = useSeen(0.3)
-  const ups = factors.filter(f => f.points > 0).sort((a, b) => b.points - a.points)
-  const downs = factors.filter(f => f.points < 0).sort((a, b) => a.points - b.points)
-  const raised = ups.reduce((sum, f) => sum + f.points, 0)
-  const lowered = downs.reduce((sum, f) => sum + f.points, 0)
-  if (!factors.length) return null
-  return <div ref={ref} className={`c3-glance ${seen ? 'is-in' : ''}`}>
-    <p className="c3-glance-title">Your score at a glance <span>from the factors shown</span></p>
-    <div className="c3-glance-totals">
-      <div className="up"><small>Raised by</small><strong>+<Count value={raised} active={seen} decimals={1} /></strong><span>pts</span></div>
-      <div className="down"><small>Lowered by</small><strong>−<Count value={Math.abs(lowered)} active={seen} decimals={1} /></strong><span>pts</span></div>
-    </div>
-    <dl className="c3-glance-facts">
-      {ups[0] && <div><dt><Icon name="arrow" size={13} /> Biggest boost</dt><dd>{ups[0].label} <b className="up">+{ups[0].points.toFixed(1)}</b></dd></div>}
-      {downs[0] && <div><dt><Icon name="arrow" size={13} /> Biggest drag</dt><dd>{downs[0].label} <b className="down">−{Math.abs(downs[0].points).toFixed(1)}</b></dd></div>}
-    </dl>
-    {ups.length > 0 && <div className="c3-glance-mix">
-      <small>What makes up the boost</small>
-      <div className="c3-glance-bar" role="img" aria-label={ups.map(f => `${f.label} ${Math.round((f.points / raised) * 100)}%`).join(', ')}>
-        {ups.map((f, index) => <i key={f.label} style={{ flexGrow: f.points / raised, '--c': SEGMENT_COLORS[index % SEGMENT_COLORS.length], '--i': index }} />)}
-      </div>
-      <ul className="c3-glance-legend" aria-hidden="true">{ups.slice(0, 4).map((f, index) => <li key={f.label}><i style={{ '--c': SEGMENT_COLORS[index] }} />{f.label} <b>{Math.round((f.points / raised) * 100)}%</b></li>)}</ul>
-    </div>}
-    <p className="c3-glance-hint"><Icon name="spark" size={13} /> Select a factor on the right to see which reason it belongs to.</p>
+  if (!factors.length || score == null) return null
+  const rows = scoreBuild(factors, score)
+  const tip = row => BUILD_TIPS[row.key] || row.items.map(f => `${f.label} ${f.points >= 0 ? '+' : '−'}${Math.abs(f.points).toFixed(1)}`).join(' · ')
+  return <div ref={ref} className={`c3-build ${seen ? 'is-in' : ''}`}>
+    <ul className="c3-build-rows">{rows.map((row, index) => <li key={row.key} className={`c3-build-row ${row.kind}`} style={{ '--i': index }}>
+      <Tip text={tip(row)} className="c3-build-label">{row.label}</Tip>
+      <span className="c3-build-track" aria-hidden="true">
+        <i style={{ left: `${row.left * 100}%`, width: `${Math.max(row.width * 100, 1)}%` }} />
+      </span>
+      <b className="c3-build-value">{row.kind === 'total' ? row.value.toFixed(1)
+        : `${row.value >= 0 ? '+' : '−'}${Math.abs(row.value).toFixed(1)}`}<span className="sr-only"> points</span></b>
+    </li>)}</ul>
+    <p className="c3-build-key" aria-hidden="true"><span><i className="up" />Added points</span><span><i className="down" />Took points away</span><span><i className="total" />Your score</span></p>
   </div>
 }
 
@@ -181,6 +175,15 @@ export function SkillsSection({ matched, toLearn, gains, target, highlightMatche
     <div className={`c3-card ${highlightMatched ? 'is-linked' : ''}`}>
       <h3>Your matching skills</h3>
       <p className="c3-card-sub">Skills from your CV that this job uses</p>
+      {(matched.length > 0 || toLearn.length > 0) && <div className="c3-balance" role="img"
+        aria-label={`${matched.length} skills you already have for this job, ${toLearn.length} in-demand tools to learn`}>
+        <div className="c3-balance-bar">
+          {matched.length > 0 && <i className="have" style={{ flexGrow: matched.length }} />}
+          {toLearn.length > 0 && <i className="learn" style={{ flexGrow: toLearn.length }} />}
+        </div>
+        <div className="c3-balance-key"><span><i className="have" /><b>{matched.length}</b> you have</span>
+          <span><i className="learn" /><b>{toLearn.length}</b> to learn</span></div>
+      </div>}
       {matched.length ? <ul className="c3-chips">{matched.map((skill, index) => <li key={skill} className="c3-chip have" style={{ '--i': index }}><Mark />{skill}</li>)}</ul>
         : <p className="c3-empty">None found.</p>}
     </div>
@@ -210,6 +213,7 @@ export function SkillsSection({ matched, toLearn, gains, target, highlightMatche
 // ---------- 4. What if ----------
 export function WhatIfSection({ cf, preview, pinned, onHover, onPin, flash }) {
   const helpful = cf.actions.filter(a => a.score_gain > 0).slice(0, 5)
+  const maxGain = Math.max(...helpful.map(a => a.score_gain), 0.01)
   const [ref, seen] = useSeen(0.2)
   return <Section id="c3-whatif" className="c3-card c3-whatif-card">
     <div className="c3-card-head">
@@ -229,6 +233,7 @@ export function WhatIfSection({ cf, preview, pinned, onHover, onPin, flash }) {
             <span className={`c3-action ${action.action}`}>{action.action === 'learn' ? 'Learn' : 'Improve'}</span>
             <span className="c3-action-text"><strong>{action.technology}</strong>
               <small>{action.action === 'learn' ? `new, to level ${action.to_level}` : `level ${action.from_level} → ${action.to_level}`}</small></span>
+            <span className="c3-gain-bar" aria-hidden="true"><i style={{ '--w': action.score_gain / maxGain }} /></span>
             <span className="c3-action-gain">+<Count value={action.score_gain} active={seen} decimals={1} /><small>→ {action.new_score.toFixed(1)}</small></span>
           </button>
         </li>
@@ -320,7 +325,7 @@ export function ConfidenceSection({ unc, stability }) {
 }
 
 // ---------- 7. Top 5 ----------
-export function TopJobsSection({ jobs }) {
+export function TopJobsSection({ jobs, renderExtra, footer }) {
   const [zoom, setZoom] = useState(false)
   const [ref, seen] = useSeen(0.2)
   const top = jobs[0].score
@@ -340,10 +345,11 @@ export function TopJobsSection({ jobs }) {
           <span className="c3-job-title">{job.job}
             <span className="c3-job-tag">{job.ranking === 1 ? 'Best match' : gap.tied ? <b className="c3-tie">Tied for #1</b> : `${gap.label} vs #1`}</span></span>
           <div className="c3-bar" aria-hidden="true"><i style={{ '--w': Math.max(width, 1) / 100 }} /></div>
-          <span className="c3-job-score">{job.score.toFixed(2)}</span>
+          <span className="c3-job-score">{job.score.toFixed(2)}{renderExtra?.(job)}</span>
         </li>
       })}
     </ol>
+    {footer}
   </Section>
 }
 
