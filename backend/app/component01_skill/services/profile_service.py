@@ -10,15 +10,9 @@ from .github_usage import assess_github_usage
 from .linkedin_evidence import analyze_linkedin
 from .profile_evidence import combine_evidence
 from .profile_identifier import detect_identifiers
-<<<<<<< HEAD
 from .recommendation_engine import build_recommendations
 from .skill_assessor import LEVEL_LABELS, SCORE_DISCLAIMER, assess_skills
 from .skill_extractor import extract_skills, get_skill_metadata
-=======
-from .skill_assessor import assess_skills
-from .skill_extractor import extract_skills
-from .career_evidence import extract_career_evidence
->>>>>>> 127cc4288332beabde1be92ecf6165f959e4cee4
 
 
 def _independent_external_skills(records: list[dict], source_name: str, detected_domain: dict) -> list[dict]:
@@ -148,7 +142,6 @@ def process_cv(candidate_id, filename, content, github_username=None, linkedin_u
     if github_skill:
         skills = [skill for skill in skills if skill['name'] != 'GitHub'] + [github_skill]
         skills.sort(key=lambda skill: skill['name'].casefold())
-<<<<<<< HEAD
 
     cross_source_comparison = compare_sources(source_profiles, skills)
     recommendations = build_recommendations(skills, detected_domain)
@@ -165,13 +158,4 @@ def process_cv(candidate_id, filename, content, github_username=None, linkedin_u
         'warnings': warnings,
         'limitations': 'Estimated levels and percentages from available evidence, not verified competency. Missing external profiles do not reduce levels.',
     }
-=======
-    details = {'assessment_method': METHOD_VERSION, 'model_version': model_version, 'skills': skills, 'external_profiles': profiles, 'warnings': warnings, 'limitations': 'Estimated levels from CV evidence, not verified competency. Missing external profiles do not reduce levels.'}
-    # Job titles and knowledge areas for Component 03 (non-IT CVs often name no tools). Separate from
-    # the skills above, which it never changes; a failure here must never block the assessment.
-    try:
-        details['career_evidence'] = extract_career_evidence(text)
-    except Exception:
-        warnings.append('Career evidence (job titles, knowledge areas) could not be extracted.')
->>>>>>> 127cc4288332beabde1be92ecf6165f959e4cee4
     return repository.save_assessment(candidate_id, content, details)
