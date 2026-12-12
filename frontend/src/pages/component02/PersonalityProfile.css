@@ -33,6 +33,7 @@
 .personality-likert { margin: 0; padding: 16px 0; border: 0; border-bottom: 1px solid var(--color-border); min-width: 0; }
 .personality-likert legend { display: flex; gap: 10px; align-items: baseline; float: left; width: 100%; margin-bottom: 12px; padding: 0; font-weight: 600; }
 .personality-likert-number { flex-shrink: 0; min-width: 22px; color: var(--component-accent); font: 11px var(--font-mono); }
+.personality-likert-hint { clear: both; margin: -6px 0 10px 32px; color: var(--color-text-secondary); font-size: 12px; font-style: italic; }
 .personality-likert-options { clear: both; display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
 .personality-likert-options label { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; padding: 6px 8px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); font-size: 11px; line-height: 1.25; text-align: center; cursor: pointer; transition: background var(--motion), border-color var(--motion); }
 .personality-likert-options label:hover { background: var(--component-soft); }
@@ -142,3 +143,40 @@
   .personality-likert-options { grid-template-columns: 1fr; }
   .personality-likert-options label { justify-content: flex-start; min-height: 40px; }
 }
+
+/* CV upload -> personality -> career matches flow */
+.personality-from-cv, .personality-next { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-bottom: 18px; }
+.personality-from-cv p, .personality-next p { flex: 1 1 320px; margin: 0; }
+.personality-next h2 { margin: 0 0 2px; font-size: 17px; }
+.personality-next > div { flex: 1 1 320px; }
+.personality-next-icon { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 12px; color: var(--color-primary); background: var(--color-primary-soft); }
+.personality-next { border-color: color-mix(in srgb, var(--color-primary) 45%, transparent); }
+
+/* "Why this score?": SHAP evidence per trait (explain.py) */
+.personality-why { margin-top: 10px; font-size: 12px; }
+.personality-why summary { cursor: pointer; color: var(--component-accent); font-weight: 600; width: fit-content; }
+.personality-why summary:focus-visible { outline: 3px solid var(--color-primary); outline-offset: 2px; border-radius: 4px; }
+.personality-why > p { margin: 8px 0; }
+.personality-why ol { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.personality-why li { display: grid; grid-template-columns: 18px minmax(0, 1fr) 72px; align-items: center; gap: 10px; }
+.personality-why-direction { font-weight: 700; text-align: center; }
+.personality-why-direction.is-raises { color: var(--color-primary); }
+.personality-why-direction.is-lowers { color: var(--color-text-secondary); }
+.personality-why-text { line-height: 1.45; color: var(--color-text); }
+.personality-why-text small { display: block; color: var(--color-text-secondary); font-size: 10px; font-weight: 700; letter-spacing: .5px; text-transform: uppercase; }
+.personality-why-bar { height: 6px; border-radius: 999px; background: var(--color-background); overflow: hidden; }
+.personality-why-bar span { display: block; height: 100%; border-radius: inherit; background: var(--component-accent); }
+
+/* Research participation (consent) */
+.personality-study { display: grid; gap: 12px; }
+.personality-study h2 { margin: 0; }
+.personality-study p { margin: 0; }
+.personality-study details summary { cursor: pointer; color: var(--component-accent); font-weight: 600; width: fit-content; }
+.personality-study ul { margin: 10px 0; padding-left: 20px; display: grid; gap: 6px; font-size: 13px; line-height: 1.5; }
+.personality-study-context { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+.personality-study-context label { display: grid; gap: 6px; font-size: 12px; font-weight: 600; }
+.personality-study-agree { display: flex; align-items: flex-start; gap: 10px; font-size: 13px; line-height: 1.45; cursor: pointer; }
+.personality-study-agree input { margin-top: 3px; }
+.personality-study-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+.personality-study.is-compact { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; font-size: 13px; }
+.personality-study code { font: 600 12px var(--font-mono); }

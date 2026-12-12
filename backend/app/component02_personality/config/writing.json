@@ -1,0 +1,10 @@
+{
+  "version": "1.1",
+  "note": "Open-ended answers (proposal Table 4, FR-02): approximately 80-150 words per response. The text model was trained on ~650-word essays, so short answers are scored less reliably. The maximums stop one request from tying up the language model (a 400-word answer takes 3 Sentence-BERT windows); they are far above what the prompts need. The page (PersonalityProfile.jsx, MIN_WORDS_PER_ANSWER / MAX_WORDS_PER_ANSWER / MAX_CHARACTERS_PER_ANSWER) must use the same limits.",
+  "min_answers": 4,
+  "max_answers": 4,
+  "min_words_per_answer": 80,
+  "suggested_max_words_per_answer": 150,
+  "max_words_per_answer": 400,
+  "max_characters_per_answer": 4000
+}

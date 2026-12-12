@@ -1,4 +1,6 @@
 import { API_BASE_URL } from '../../api/client.js'
+import { invalidate } from '../../api/resourceCache.js'
+import { savedSession } from '../component01/skillApi.js'
 
 async function request(path, options = {}) {
   let response
@@ -42,13 +44,29 @@ export function scoreScenarios(responses) {
   })
 }
 
+// Research participation: consent information, background questions, and whether collection is open.
+export function getStudy() {
+  return request('/study')
+}
+
+// Withdraw from the study: deletes everything saved under this study ID.
+export function withdrawStudy(studyId) {
+  return request(`/study/${encodeURIComponent(studyId)}`, { method: 'DELETE' })
+}
+
 // All completed parts -> fused profile + Personality Consistency Score (versioned JSON for Component 3).
-export function assessProfile({ questionnaire, sjt, answers }) {
-  return request('/assess', {
+// With `study` (only after consent), the backend also saves the answers anonymously for the research.
+export async function assessProfile({ questionnaire, sjt, answers, study }) {
+  // With a CV session (Skill assessment), the backend saves the result so Career prediction
+  // (Component 03) uses this student's own soft skills instead of the sample profile.
+  const token = savedSession()?.access_token
+  const result = await request('/assess', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ questionnaire, sjt, answers }),
+    headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    body: JSON.stringify({ questionnaire, sjt, answers, study }),
   })
+  if (result.saved_for_candidate) invalidate('c03')     // career results must be recalculated
+  return result
 }
 
 // Behavioural text model: free-text answers -> P(high trait) for each Big Five trait.

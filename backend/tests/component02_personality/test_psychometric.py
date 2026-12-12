@@ -35,7 +35,15 @@ class InstrumentTests(unittest.TestCase):
         shown = psychometric.presented_items(INSTRUMENT)
         self.assertEqual(len(shown), 52)
         self.assertEqual({"AC1", "AC2"}, {i["id"] for i in shown} & {"AC1", "AC2"})
-        self.assertTrue(all(set(i) == {"id", "text"} for i in shown))
+        self.assertTrue(all(set(i) <= {"id", "text", "hint"} for i in shown))     # never trait or keying
+
+    def test_hints_explain_difficult_words_without_changing_the_statement(self):
+        shown = {i["id"]: i for i in psychometric.presented_items(INSTRUMENT)}
+        self.assertEqual(shown["C8"]["text"], "I shirk my duties.")                  # original wording kept
+        self.assertIn("shirk", shown["C8"]["hint"])
+        self.assertIn("feel blue", shown["N4"]["hint"])
+        self.assertNotIn("hint", shown["E3"])                                       # plain statements have none
+        self.assertNotIn("hint", shown["AC1"])
 
 
 class ScoringTests(unittest.TestCase):

@@ -663,6 +663,7 @@
   color: #0a66c2;
 }
 
+<<<<<<< HEAD
 .skill-compare-list {
   display: grid;
   gap: 10px;
@@ -750,3 +751,21 @@
     grid-template-columns: 1fr;
   }
 }
+=======
+/* Professional experience found in the CV (job titles and areas of expertise) */
+.skill-evidence { display: grid; gap: 16px; }
+.skill-evidence h2 { margin: 0; }
+.skill-evidence > p { margin: 0; color: var(--color-text-secondary); }
+.skill-evidence-group h3 { margin: 0 0 10px; font-size: 14px; color: var(--color-text-secondary); }
+.skill-evidence-list { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.skill-evidence-list li { display: grid; gap: 4px; padding: 12px 14px; border-radius: var(--radius-md, 12px); border: 1px solid var(--color-border); background: var(--color-raised, var(--color-surface)); }
+.skill-evidence-meta { font-size: 12.5px; color: var(--color-text-secondary); }
+.skill-evidence blockquote { margin: 6px 0 0; padding: 8px 12px; border-left: 3px solid var(--color-primary); font-size: 13px; color: var(--color-text); }
+.skill-evidence blockquote small { display: block; margin-bottom: 2px; font-size: 11px; color: var(--color-text-secondary); }
+.skill-evidence-areas { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+.skill-evidence-area { display: grid; gap: 8px; align-content: start; padding: 14px; border-radius: var(--radius-md, 12px); border: 1px solid var(--color-border); background: var(--color-raised, var(--color-surface)); }
+.skill-evidence-terms { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.skill-evidence-terms li { padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 500; color: var(--color-primary); background: var(--color-primary-soft); }
+.skill-evidence-area summary { cursor: pointer; font-size: 12.5px; color: var(--color-text-secondary); }
+.skill-evidence-note { font-size: 12px !important; }
+>>>>>>> 127cc4288332beabde1be92ecf6165f959e4cee4

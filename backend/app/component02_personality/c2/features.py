@@ -179,7 +179,12 @@ class SbertBlock(BaseEstimator, TransformerMixin):
                 raise ImportError(
                     "The 'sbert' block needs sentence-transformers: pip install sentence-transformers"
                 ) from e
-            self._model = SentenceTransformer(self.model_name, device=self.device)
+            try:
+                # Use the downloaded copy without contacting the Hugging Face Hub: its update check alone
+                # took ~5 minutes per server start on a slow connection (15 s offline).
+                self._model = SentenceTransformer(self.model_name, device=self.device, local_files_only=True)
+            except OSError:   # not downloaded yet: fetch it once (~420 MB)
+                self._model = SentenceTransformer(self.model_name, device=self.device)
         return self._model
 
     def _encode_chunks(self, chunks: list[str]) -> np.ndarray:

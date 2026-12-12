@@ -1,0 +1,66 @@
+From e4d9778315d36b05f235120a3b07298d869707b8 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 28 Oct 2026 15:58:24 +0530
+Subject: [PATCH] C4 coach: hide lesson evidence that is not higher than the CV
+ level
+
+Lesson (tutor) evidence below or equal to the CV level added nothing but still showed a
+"Provisionally verified" badge. It is now ignored in that case; added a test.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01BHWWQLHNbkHr1sS7xB4PcY
+---
+ backend/app/component04_roadmap/analysis.py     | 3 +++
+ backend/app/component04_roadmap/service.py      | 2 +-
+ backend/tests/component04_roadmap/test_tutor.py | 8 ++++++++
+ 3 files changed, 12 insertions(+), 1 deletion(-)
+
+diff --git a/backend/app/component04_roadmap/analysis.py b/backend/app/component04_roadmap/analysis.py
+index a7fbc0a..cf3b47c 100644
+--- a/backend/app/component04_roadmap/analysis.py
++++ b/backend/app/component04_roadmap/analysis.py
+@@ -506,6 +506,9 @@ class C4Analyzer(C4Engine):
+         self.ensure_models()
+         st = self.student_from_json(c1, {}, form, form["career_id"])
+         proof = {sid: (e if isinstance(e, dict) else {"status": e}) for sid, e in (evidence or {}).items()}
++        # Lesson-only evidence (C4 tutor) is shown only when it is higher than the CV level; otherwise it adds nothing.
++        proof = {sid: e for sid, e in proof.items() if not (e.get("tutor_only") and
++                 (e.get("level") or 0) / LEVEL_MAX <= st["proficiencies"].get(sid, 0.0))}
+         st["evidence_status"] = {sid: e.get("status", "none") for sid, e in proof.items()}
+         st["verified_skills"] = [s for s, v in st["evidence_status"].items() if v == "verified"]
+         st["evidence_source"] = {}
+diff --git a/backend/app/component04_roadmap/service.py b/backend/app/component04_roadmap/service.py
+index f734fe3..ce29c1b 100644
+--- a/backend/app/component04_roadmap/service.py
++++ b/backend/app/component04_roadmap/service.py
+@@ -371,7 +371,7 @@ def merge_tutor_evidence(evidence, candidate_id):
+             continue
+         entry = evidence.get(sid)
+         if entry is None:
+-            evidence[sid] = {"status": "provisional", "level": level, "source": TUTOR_SOURCE,
++            evidence[sid] = {"status": "provisional", "level": level, "source": TUTOR_SOURCE, "tutor_only": True,
+                              "detail": f"Demonstrated in C4 lesson quizzes up to level {level:g}/5 (practice evidence, not verified).",
+                              "evidence_id": None}
+         elif entry.get("level") is None or level > entry["level"]:
+diff --git a/backend/tests/component04_roadmap/test_tutor.py b/backend/tests/component04_roadmap/test_tutor.py
+index 280b017..9840da1 100644
+--- a/backend/tests/component04_roadmap/test_tutor.py
++++ b/backend/tests/component04_roadmap/test_tutor.py
+@@ -197,6 +197,14 @@ class TutorScenarios(unittest.TestCase):
+         stronger = service.merge_tutor_evidence({PF: {"status": "verified", "level": 4, "source": "Component 01 (verified)"}}, "i")
+         self.assertEqual(stronger[PF]["level"], 4)                         # stronger proof is never replaced
+ 
++    # Lesson evidence below the CV level adds nothing and shows no "provisionally verified" badge
++    def test_lesson_evidence_below_cv_level_is_ignored(self):
++        rec = self.student("cv3", [{"name": "Programming Fundamentals", "level": 3}], {PF: 3})
++        repository.save_skill_learning("cv3", PF, "2026-10-01", demonstrated_level=2)
++        gap = next(s for s in service.analysis(rec)["skill_gaps"]["skills"] if s["skill_id"] == PF)
++        self.assertEqual(gap["evidence_status"], "none")
++        self.assertEqual(gap["current_level"], 3)
++
+     # J - a claimed skill (rated 5/5, nothing in the CV) is checked before teaching; a confirmed claim is recorded
+     def test_J_claimed_skill_gets_a_claim_check(self):
+         rec = self.student("j", [], {GIT: 5})
+-- 
+2.43.0
+

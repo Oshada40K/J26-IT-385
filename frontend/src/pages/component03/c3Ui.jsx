@@ -1,7 +1,7 @@
 // Small building blocks for the Career prediction page: scroll reveal (once), tooltips,
 // count-up numbers and an accordion. Animation is CSS (transform/opacity), started by a class
 // when the element is first seen; the global reduced-motion rule turns it off.
-import { useId, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { useInViewport } from '../home/viewport.js'
 import { useCountUp } from '../home/useCountUp.js'
 
@@ -9,6 +9,23 @@ import { useCountUp } from '../home/useCountUp.js'
 export function useSeen(amount = 0.2) {
   const ref = useRef(null)
   return [ref, useInViewport(ref, { amount, once: true })]
+}
+
+// Width of an element in pixels (updates on resize), for charts drawn at their real size.
+export function useWidth(fallback = 560) {
+  const ref = useRef(null)
+  const [width, setWidth] = useState(fallback)
+  useEffect(() => {
+    const element = ref.current
+    if (!element) return undefined
+    const measure = () => setWidth(Math.max(280, Math.round(element.getBoundingClientRect().width)))
+    measure()
+    if (typeof ResizeObserver === 'undefined') return undefined
+    const observer = new ResizeObserver(measure)
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [])
+  return [ref, width]
 }
 
 // A page section that rises in once. `id` is used by the section nav.

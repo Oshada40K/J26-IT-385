@@ -138,3 +138,65 @@ export function rupees(usd, rate) {
 }
 
 export const DEMAND_TEXT = { high: 'High demand', medium: 'Medium demand', low: 'Low demand', none: 'No listings seen' }
+
+// ---------- Charts ----------
+// Groups for the "How your score was built" waterfall (works for the tools model and for
+// experience mode, where the factors are job titles and knowledge areas).
+const BUILD_GROUPS = [
+  ['tech', 'Your technical skills', label => /technical skills used|tool category coverage|in-demand tool coverage|technolog/i.test(label)],
+  ['title', 'Job titles in your CV', label => /^job title in your cv/i.test(label)],
+  ['knowledge', 'Your knowledge', label => /^knowledge:/i.test(label)],
+  ['soft', 'Your soft skills', () => true],
+]
+
+// Waterfall rows: start -> each positive group -> what lowered it -> the match score.
+// Only the explanation API's factors and score are used; "Starting point" is whatever the
+// listed factors do not cover (the model's average start plus factors too small to list).
+export function scoreBuild(factors = [], score = 0) {
+  const groups = BUILD_GROUPS.map(([key, label]) => ({ key, label, value: 0, items: [] }))
+  const lowered = { key: 'lowered', label: 'What lowered it', value: 0, items: [] }
+  for (const factor of factors) {
+    if (factor.points < 0) { lowered.value += factor.points; lowered.items.push(factor); continue }
+    const group = groups[BUILD_GROUPS.findIndex(([, , test]) => test(factor.label))]
+    group.value += factor.points
+    group.items.push(factor)
+  }
+  const listed = factors.reduce((sum, factor) => sum + factor.points, 0)
+  const rest = score - listed
+  const rows = []
+  if (Math.abs(rest) >= 0.05) rows.push({ key: 'start', label: 'Starting point and small factors', value: rest, items: [] })
+  rows.push(...groups.filter(group => group.value > 0), ...(lowered.value < 0 ? [lowered] : []))
+  let running = 0
+  const steps = rows.map(row => {
+    const start = running
+    running += row.value
+    return { ...row, start, end: running, kind: row.value < 0 ? 'down' : row.key === 'start' ? 'base' : 'up' }
+  })
+  steps.push({ key: 'total', label: 'Your match score', value: score, start: 0, end: score, items: [], kind: 'total' })
+  const lo = Math.min(0, ...steps.map(s => Math.min(s.start, s.end)))
+  const hi = Math.max(...steps.map(s => Math.max(s.start, s.end)), 1)
+  return steps.map(s => ({ ...s, left: (Math.min(s.start, s.end) - lo) / (hi - lo), width: Math.abs(s.end - s.start) / (hi - lo) }))
+}
+
+// "Fit vs demand" bubble chart: fit on a zoomed x-axis, open listings on a square-root y-axis.
+export function fitDemandChart(jobs = [], market) {
+  const rows = jobs.filter(job => job.demand?.[market])
+  if (!rows.length) return null
+  const axis = zoomAxis(rows.map(job => job.fit_score))
+  const maxListings = Math.max(...rows.map(job => job.demand[market].active_listings), 1)
+  return {
+    axis, maxListings,
+    points: rows.map(job => {
+      const demand = job.demand[market]
+      return { ranking: job.ranking, job: job.job, fit: job.fit_score, listings: demand.active_listings, level: demand.demand_level,
+        x: axis.position(job.fit_score) / 100, y: Math.sqrt(demand.active_listings) / Math.sqrt(maxListings) }
+    }),
+  }
+}
+
+// Dream-career chart: the goal career's score and the #1 career's score before and after each step.
+export function goalSeries(g) {
+  const points = [{ step: 0, score: g.start.score, leader: g.start.score + g.start.gap_to_top, rank: g.start.rank }]
+  g.steps.forEach((step, index) => points.push({ step: index + 1, score: step.new_score, leader: step.new_score + step.gap_to_top, rank: step.new_rank }))
+  return points
+}

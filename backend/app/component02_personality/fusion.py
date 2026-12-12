@@ -1,9 +1,12 @@
 """Confidence-weighted late fusion and the Personality Consistency Score (PCS).
 
-Inputs are the per-trait scores of each source, all on 0-1:
-    T_psy  questionnaire trait level          (psychometric.score_responses)
-    T_sjt  situational judgement tendency     (sjt.score_responses)
-    T_txt  text model P(high trait)           (text_trait predictor)
+Inputs are the per-trait scores of each source, compared on ONE scale (see norms.py):
+    T_psy  questionnaire percentile           (psychometric.score_responses -> "percentiles")
+    T_sjt  situational judgement tendency     (sjt.score_responses -> "traits"; no reference sample yet)
+    T_txt  text model percentile              (text_trait predictor P(high) -> norms.text_percentiles)
+
+A source's "percentiles" are used when it has them; a raw questionnaire level and a text-model
+probability are different kinds of number and must not be subtracted or averaged directly.
 
 1. Each source gets a confidence from response-quality indicators (attention checks,
    scenario coverage of the trait, amount of text).
@@ -24,6 +27,11 @@ CONFIG_PATH = Path(__file__).parent / "config" / "fusion.json"
 @lru_cache(maxsize=1)
 def load_config(path: Path = CONFIG_PATH) -> dict:
     return json.loads(Path(path).read_text(encoding="utf-8"))
+
+
+def comparable(source: dict | None) -> dict | None:
+    """The source's scores on the shared scale: percentiles when available, else its own 0-1 scores."""
+    return None if not source else source.get("percentiles") or source["traits"]
 
 
 def _weighted(pairs):
@@ -57,14 +65,15 @@ def combine(questionnaire=None, sjt=None, text=None, cfg: dict | None = None) ->
     if not (questionnaire or sjt or text):
         raise ValueError("At least one source is needed.")
     conf = source_confidence(cfg, questionnaire, sjt, text)
+    q_scores, sjt_scores, text_scores = comparable(questionnaire), comparable(sjt), comparable(text)
 
     behavioural, fused, per_trait = {}, {}, {}
     for t in TRAITS:
         beh, c_beh = _weighted([
-            (sjt["traits"][t] if sjt else None, conf.get("situational_judgement", {}).get(t, 0)),
-            (text["traits"][t] if text else None, conf.get("text", 0)),
+            (sjt_scores[t] if sjt else None, conf.get("situational_judgement", {}).get(t, 0)),
+            (text_scores[t] if text else None, conf.get("text", 0)),
         ])
-        psy = questionnaire["traits"][t] if questionnaire else None
+        psy = q_scores[t] if questionnaire else None
         value, _ = _weighted([(psy, conf.get("questionnaire", 0)), (beh, c_beh)])
         behavioural[t] = None if beh is None else round(beh, 4)
         fused[t] = round(value, 4)
@@ -95,6 +104,7 @@ def combine(questionnaire=None, sjt=None, text=None, cfg: dict | None = None) ->
         notes.append("Questionnaire answers failed a quality check, so they were given half weight.")
     return {
         "fusion_version": cfg["version"],
+        "scale": cfg["scale"],
         "traits": fused,
         "behavioural": behavioural,
         "confidence": conf,

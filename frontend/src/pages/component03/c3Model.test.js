@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { confidenceShares, contrastSummary, money, rupees, salaryAxis, goalSummary, linePath, contrastWidths, searchOccupations, gainsByTechnology, gapToTop, isNarrow, isTechnicalFactor, rangeLabel, reasonMatches, zoomAxis } from './c3Model.js'
+import { confidenceShares, contrastSummary, scoreBuild, fitDemandChart, goalSeries, money, rupees, salaryAxis, goalSummary, linePath, contrastWidths, searchOccupations, gainsByTechnology, gapToTop, isNarrow, isTechnicalFactor, rangeLabel, reasonMatches, zoomAxis } from './c3Model.js'
 
 const REASONS = [
   'The main reason for this match: how many of your technical skills this job actually uses.',
@@ -82,4 +82,31 @@ test('rupee conversion uses the given rate and never guesses one', () => {
   assert.equal(rupees(15000, 332.5), 'Rs 4.99M')
   assert.equal(rupees(2000, 332.5), 'Rs 665K')
   assert.equal(rupees(180000, null), '\u2014')
+})
+
+test('score build-up waterfall adds up to the match score', () => {
+  const factors = [{ label: 'Technical skills used in this job', points: 43.6 }, { label: 'Speaking', points: 0.9 },
+    { label: 'Writing', points: 0.8 }, { label: 'Tool category coverage', points: -1.6 }, { label: 'Reading Comprehension', points: -0.9 }]
+  const rows = scoreBuild(factors, 42.3)
+  assert.deepEqual(rows.map(r => r.key), ['start', 'tech', 'soft', 'lowered', 'total'])
+  const last = rows[rows.length - 2]
+  assert.ok(Math.abs(last.end - 42.3) < 1e-9)                       // the steps end at the score
+  assert.ok(Math.abs(rows.find(r => r.key === 'soft').value - 1.7) < 1e-9)
+  assert.ok(rows.every(r => r.left >= 0 && r.left + r.width <= 1 + 1e-9))
+  const doctor = scoreBuild([{ label: 'Job title in your CV: “obstetrician”', points: 60 }, { label: 'Knowledge: Medicine and Dentistry', points: 28.3 }], 88.3)
+  assert.deepEqual(doctor.map(r => r.key), ['title', 'knowledge', 'total'])
+})
+
+test('fit vs demand points and goal series', () => {
+  const jobs = [{ ranking: 1, job: 'A', fit_score: 42.3, demand: { remote: { active_listings: 400, demand_level: 'high' } } },
+    { ranking: 2, job: 'B', fit_score: 41.7, demand: { remote: { active_listings: 0, demand_level: 'none' } } },
+    { ranking: 3, job: 'C', fit_score: 41.0, demand: { remote: null } }]
+  const chart = fitDemandChart(jobs, 'remote')
+  assert.equal(chart.points.length, 2)
+  assert.equal(chart.points[0].y, 1)
+  assert.equal(chart.points[1].y, 0)
+  assert.ok(chart.points[0].x > chart.points[1].x)
+  assert.equal(fitDemandChart(jobs, 'global'), null)
+  const series = goalSeries({ start: { score: 30, gap_to_top: 12, rank: 40 }, steps: [{ new_score: 38, gap_to_top: 4, new_rank: 6 }, { new_score: 43, gap_to_top: 0, new_rank: 1 }] })
+  assert.deepEqual(series.map(p => [p.score, p.leader, p.rank]), [[30, 42, 40], [38, 42, 6], [43, 43, 1]])
 })

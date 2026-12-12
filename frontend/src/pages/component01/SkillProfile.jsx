@@ -15,6 +15,7 @@ function ProfileIcon({ platform }) {
   </svg>
 }
 
+<<<<<<< HEAD
 function ScoreRing({ value }) {
   const clamped = Math.max(0, Math.min(100, Math.round(value)))
   const radius = 46
@@ -52,6 +53,33 @@ const CLAIM_LABELS = {
   cv_practical_only: 'Practical evidence in CV only',
   external_only: 'External profile only',
   claimed_only: 'Claimed without practical evidence',
+=======
+// Job titles and knowledge areas found in the CV (career_evidence). Shown for every CV; for CVs that
+// name no software tools (e.g. medicine) it is the main result, and Career prediction matches from it.
+const hasCareerEvidence = result => Boolean(result?.career_evidence?.occupations?.length || result?.career_evidence?.knowledge_areas?.length)
+
+function CareerEvidence({ evidence, noTools }) {
+  const titles = evidence.occupations || []
+  const areas = (evidence.knowledge_areas || []).slice(0, 6)
+  return <section className="card skill-evidence" aria-labelledby="skill-evidence-title">
+    <h2 id="skill-evidence-title">Professional experience found in your CV</h2>
+    <p>{noTools
+      ? 'Your CV describes professional experience rather than software tools, so no technical skill levels were estimated. These job titles and areas of expertise were found instead; Career prediction uses them to match your careers.'
+      : 'Besides the technical skills, these job titles and areas of expertise were found in your CV.'}</p>
+    {titles.length > 0 && <div className="skill-evidence-group"><h3>Job titles (O*NET occupations)</h3>
+      <ul className="skill-evidence-list">{titles.slice(0, 5).map(item => <li key={item.code}>
+        <strong>{item.title}</strong><span className="skill-evidence-meta">matched “{item.matched[0]}” · {item.mentions} mention{item.mentions > 1 ? 's' : ''}</span>
+        {item.evidence[0] && <blockquote><small>from your CV</small>{item.evidence[0]}</blockquote>}
+      </li>)}</ul></div>}
+    {areas.length > 0 && <div className="skill-evidence-group"><h3>Areas of expertise</h3>
+      <div className="skill-evidence-areas">{areas.map(area => <article key={area.area} className="skill-evidence-area">
+        <strong>{area.area}</strong>
+        <ul className="skill-evidence-terms">{area.terms.map(term => <li key={term}>{term}</li>)}</ul>
+        {area.examples?.[0] && <details><summary>View CV evidence</summary><blockquote>{area.examples[0]}</blockquote></details>}
+      </article>)}</div></div>}
+    <p className="skill-evidence-note">Explicit matches against O*NET 30.0 job titles and knowledge areas. They describe what your CV mentions, not a verified competency level.</p>
+  </section>
+>>>>>>> 127cc4288332beabde1be92ecf6165f959e4cee4
 }
 
 export default function SkillProfile() {
@@ -238,6 +266,7 @@ export default function SkillProfile() {
 
     {loading && !result ? <PageLoader variant="skills" label="Loading your assessment…" skeleton={<SkeletonDashboard />} /> : error && !result ? <ErrorState title="We could not load your skills" message={error} onRetry={retry} /> : !result ? <div className={`card skill-empty ${fresh ? 'fx-reveal' : ''}`}><span className="component-icon"><Icon name="document" size={25} /></span><h2>Start with your CV</h2><p>Upload a PDF or DOCX to view your overall score, top strengths, and skill evidence.</p><div className="skill-empty-actions"><Link className="button" to="/">Choose your CV <Icon name="arrow" size={17} /></Link><button type="button" className="button button-secondary" onClick={() => setShowMultiUpload(true)}>Submit CV + GitHub / LinkedIn</button></div></div> : <div className={fresh ? 'fx-stagger' : ''} aria-busy={loading}>
       {error && <ErrorState title="We could not refresh your skills" message={error} onRetry={retry} />}
+<<<<<<< HEAD
 
       {/* 1. HERO KPI & TOP STRENGTHS SUMMARY */}
       <section className="sp-hero-grid" aria-label="Overall score and top strengths">
@@ -515,6 +544,17 @@ export default function SkillProfile() {
           </details>
         </div>
       </details>
+=======
+      <div className="skill-result-summary card"><span className="status status-ai"><Icon name="check" size={15} /> Assessment complete</span><strong>{result.skills.length} technical skills identified</strong><p>{result.limitations}</p></div>
+      {['github', 'linkedin'].some(platform => result.external_profiles?.some(profile => profile.platform === platform)) && <div className="skill-profile-detection" aria-label="Detected profiles">
+        {['github', 'linkedin'].filter(platform => result.external_profiles.some(profile => profile.platform === platform)).map(platform => <span className={`skill-profile-chip skill-profile-chip-${platform}`} key={platform}><ProfileIcon platform={platform} />{platform === 'github' ? 'GitHub Profile Detected' : 'LinkedIn Profile Detected'}</span>)}
+      </div>}
+      {result.skills.length === 0 && !hasCareerEvidence(result) && <div className="card"><h2>No recognized technical skills found</h2><p>Your CV was processed successfully. Add specific technologies and examples of your work, then upload an updated CV.</p></div>}
+      {hasCareerEvidence(result) && <CareerEvidence evidence={result.career_evidence} noTools={result.skills.length === 0} />}
+      <div className={`skill-results-grid ${fresh ? 'fx-stagger' : ''}`}>{result.skills.map(skill => <article className="card skill-result" key={skill.name}><div className="skill-result-heading"><h2>{skill.name}</h2><span className="skill-level">{skill.level}<small>/ 5 estimated</small></span></div><div className="skill-level-bars" aria-hidden="true">{[1,2,3,4,5].map(level => <span key={level} className={level <= skill.level ? 'filled' : ''} />)}</div><p className="skill-confidence">{skill.confidence === 'low' ? 'Limited evidence · review recommended' : 'Moderate evidence'} · {skill.status.replaceAll('_', ' ')}</p><p>{skill.reason}</p><details><summary>View CV evidence ({skill.evidence.length})</summary>{skill.evidence.map((evidence, index) => <blockquote key={index}><small>{evidence.section}</small>{evidence.text}</blockquote>)}</details></article>)}</div>
+      {!!result.external_profiles.length && <section className="card skill-profile-links"><h2>Profiles found in your CV</h2><p>Identifiers only. Ownership and external experience have not been verified.</p>{result.external_profiles.map(profile => <a key={profile.platform} href={profile.url} target="_blank" rel="noopener noreferrer">{profile.platform === 'github' ? 'GitHub' : 'LinkedIn'}: {profile.handle} <Icon name="arrow" size={15} /></a>)}</section>}
+      <details className="card skill-method"><summary>Assessment method and limitations</summary><p>{result.assessment_method} · {result.model_version}</p>{result.warnings.map((warning, index) => <p key={index}>{warning}</p>)}</details>
+>>>>>>> 127cc4288332beabde1be92ecf6165f959e4cee4
     </div>}
   </div>
 }
