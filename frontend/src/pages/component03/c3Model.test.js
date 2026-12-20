@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { confidenceShares, contrastSummary, scoreBuild, fitDemandChart, goalSeries, money, rupees, salaryAxis, goalSummary, linePath, contrastWidths, searchOccupations, gainsByTechnology, gapToTop, isNarrow, isTechnicalFactor, rangeLabel, reasonMatches, zoomAxis } from './c3Model.js'
+import { confidenceShares, contrastSummary, scoreBuild, fitDemandChart, goalSeries, money, rupees, salaryAxis, goalSummary, linePath, contrastWidths, searchOccupations, gainsByTechnology, gapToTop, isNarrow, isTechnicalFactor, rangeLabel, reasonMatches, zoomAxis,
+  dec1, signed1, toolName, shortenTools, factorName, plainFactors, levelPhrase, linkTerms, usableUnknownSkills } from './c3Model.js'
 
 const REASONS = [
   'The main reason for this match: how many of your technical skills this job actually uses.',
@@ -9,7 +10,7 @@ const REASONS = [
 ]
 
 test('a range that rounds to one number reads as stable', () => {
-  assert.equal(rangeLabel(42.32, 42.35), 'Stable at ~42')
+  assert.equal(rangeLabel(42.32, 42.35), 'about 42')
   assert.equal(rangeLabel(40.2, 44.9), '40–45')
   assert.equal(isNarrow(42.32, 42.35), true)
   assert.equal(isNarrow(40, 44), false)
@@ -25,9 +26,56 @@ test('factors link to the reasons that mention them', () => {
   assert.equal(isTechnicalFactor('Speaking'), false)
 })
 
-test('gap to the top score uses the reported precision', () => {
+test('gap to the top score: ties at the reported precision, label with one decimal', () => {
   assert.deepEqual(gapToTop(42.33, 42.33), { gap: 0, tied: true, label: 'Tied for #1' })
-  assert.equal(gapToTop(42.29, 42.33).label, '−0.04 pts')
+  assert.equal(gapToTop(39.81, 42.33).label, '2.5 points behind #1')
+  assert.equal(gapToTop(42.29, 42.33).label, '<0.1 points behind #1')
+})
+
+test('numbers use one decimal everywhere', () => {
+  assert.equal(dec1(32.27), '32.3')
+  assert.equal(dec1(0), '0.0')
+  assert.equal(dec1(0.04), '<0.1')
+  assert.equal(dec1(-1.26), '−1.3')
+  assert.equal(dec1(null), '—')
+  assert.equal(signed1(2.56), '+2.6')
+  assert.equal(signed1(-0.3), '−0.3')
+  assert.equal(signed1(0.02), '+<0.1')
+})
+
+test('long O*NET tool names get short display names', () => {
+  const pairs = {
+    'Hypertext markup language HTML': 'HTML', 'Cascading style sheets CSS': 'CSS', 'Structured query language SQL': 'SQL',
+    'Amazon Web Services AWS software': 'AWS', 'Oracle Java': 'Java', 'Atlassian JIRA': 'Jira', 'Google Angular': 'Angular',
+    'IBM Terraform': 'Terraform', 'Apache Kafka': 'Kafka', 'Extensible markup language XML': 'XML', 'JavaScript Object Notation JSON': 'JSON',
+    'Apache Subversion SVN': 'SVN', 'The MathWorks MATLAB': 'MATLAB', 'Oracle PeopleSoft': 'PeopleSoft', 'IBM DB2': 'DB2',
+    'Microsoft Azure software': 'Microsoft Azure',
+  }
+  for (const [name, short] of Object.entries(pairs)) assert.equal(toolName(name), short, name)
+  // Not spelled out, too general, or already short: unchanged.
+  for (const name of ['Microsoft Power BI', 'Microsoft Dynamics AX', 'Sun Microsystems Java Persistence API', 'Google Docs', 'Oracle Database',
+    'Spreadsheet software', 'Apache HTTP Server', 'Git', 'C++']) assert.equal(toolName(name), name, name)
+  assert.equal(shortenTools('Your skills in Oracle Java and Structured query language SQL are used.', ['Oracle Java', 'Structured query language SQL', 'Git']),
+    'Your skills in Java and SQL are used.')
+  assert.equal(factorName('Tool category coverage'), 'Covering all types of tools this job needs')
+  assert.equal(factorName('Speaking'), 'Speaking')
+  assert.equal(plainFactors('Tool category coverage lowered your score by 1.7 points. Speaking raised it.'),
+    'Covering all types of tools this job needs lowered your score by 1.7 points. Speaking raised it.')
+  assert.equal(levelPhrase(3), 'a good level')
+  assert.equal(levelPhrase(4.6), 'an expert level')
+})
+
+test('technical words are found once per text block', () => {
+  const parts = linkTerms('Two methods (SHAP and LIME) explain the match score. SHAP is exact.', ['SHAP', 'LIME', 'match score', 'O*NET'])
+  assert.deepEqual(parts.filter(p => p.term).map(p => p.term), ['SHAP', 'LIME', 'match score'])
+  assert.equal(parts.map(p => p.text).join(''), 'Two methods (SHAP and LIME) explain the match score. SHAP is exact.')
+  assert.deepEqual(linkTerms('Job data from O*NET.', ['O*NET']).map(p => p.text), ['Job data from ', 'O*NET', '.'])
+  assert.deepEqual(linkTerms('SHAPE and limes', ['SHAP', 'LIME']).filter(p => p.term), [])
+})
+
+test('CV headings and page numbers are not listed as unused skills', () => {
+  assert.deepEqual(usableUnknownSkills(['NON-RELATED REFERENCES', 'Page 2', 'Figma', 'figma', 'MS SQL', '2019', 'References', 'AWS EC2']),
+    ['Figma', 'MS SQL', 'AWS EC2'])
 })
 
 test('zoomed axis spans the scores with padding', () => {
@@ -47,9 +95,9 @@ test('why-not summary and widths come from the contrast numbers', () => {
   const c = { best_job: 'Software Developers', target_job: 'Data Scientists', target_rank: 7, score_gap: 3.1,
     factors: [{ label: 'Tool category coverage', difference: 2.5, favours: 'best' }, { label: 'Mathematics', difference: -0.8, favours: 'target' }] }
   const lines = contrastSummary(c)
-  assert.match(lines[0], /3\.10 pts higher than Data Scientists \(rank #7\)/)
-  assert.match(lines[1], /Tool category coverage gives Software Developers 2\.50 pts more/)
-  assert.match(lines[2], /Data Scientists is ahead on Mathematics \(\+0\.80 pts\)/)
+  assert.match(lines[0], /3\.1 points higher than Data Scientists \(#7\)/)
+  assert.match(lines[1], /Covering all types of tools this job needs gives Software Developers 2\.5 more points/)
+  assert.match(lines[2], /Data Scientists is ahead on Mathematics \(\+0\.8 points\)/)
   assert.deepEqual(contrastWidths(c.factors), [1, 0.32])
 })
 
@@ -62,9 +110,9 @@ test('occupation search ranks prefix matches first and skips excluded codes', ()
 
 test('goal summary and line path', () => {
   const base = { target_job: 'Civil Engineers', is_best: false, start: { rank: 335 }, final: { rank: 7 } }
-  assert.match(goalSummary({ ...base, reaches_rank_1: false, steps: [{ gap_to_top: 0.7, leader: 'Software Developers' }] }), /from #335 to #7; it would still be 0\.70 pts behind Software Developers/)
-  assert.match(goalSummary({ ...base, reaches_rank_1: true, final: { rank: 1 }, steps: [{}, {}] }), /2 skill changes would make Civil Engineers your #1 match/)
-  assert.equal(goalSummary({ ...base, is_best: true, steps: [] }), 'Civil Engineers is already your best match.')
+  assert.match(goalSummary({ ...base, reaches_rank_1: false, steps: [{ gap_to_top: 0.7, leader: 'Software Developers' }] }), /from #335 to #7; it would still be 0\.7 points behind Software Developers/)
+  assert.match(goalSummary({ ...base, reaches_rank_1: true, final: { rank: 1 }, steps: [{}, {}] }), /2 skill changes would make Civil Engineers your #1/)
+  assert.equal(goalSummary({ ...base, is_best: true, steps: [] }), 'Civil Engineers is already your #1.')
   assert.equal(linePath([0, 10], 100, 50, 0, 10), 'M0.0,50.0 L100.0,0.0')
 })
 

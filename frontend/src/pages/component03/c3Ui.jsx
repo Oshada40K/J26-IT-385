@@ -1,9 +1,14 @@
 // Small building blocks for the Career prediction page: scroll reveal (once), tooltips,
-// count-up numbers and an accordion. Animation is CSS (transform/opacity), started by a class
-// when the element is first seen; the global reduced-motion rule turns it off.
-import { useEffect, useId, useRef, useState } from 'react'
+// count-up numbers, an accordion and plain-language panel headings. Animation is CSS
+// (transform/opacity), started by a class when the element is first seen; the global
+// reduced-motion rule turns it off.
+import { Fragment, useEffect, useId, useRef, useState } from 'react'
 import { useInViewport } from '../home/viewport.js'
 import { useCountUp } from '../home/useCountUp.js'
+import { LABELS, TERMS } from '../../content/component03Text.js'
+import { linkTerms } from './c3Model.js'
+
+const TERM_NAMES = Object.keys(TERMS)
 
 // Fires once when the element is first on screen.
 export function useSeen(amount = 0.2) {
@@ -40,6 +45,31 @@ export function Tip({ text, children, className = '', as: Tag = 'span' }) {
   return <Tag className={`c3-tip ${className}`} tabIndex={0} aria-describedby={id}>
     {children}<span role="tooltip" id={id} className="c3-tip-body">{text}</span>
   </Tag>
+}
+
+// A technical word with an ⓘ tooltip that gives its plain meaning (from TERMS).
+export function Term({ name, children }) {
+  return <Tip text={TERMS[name]} className="c3-term">{children ?? name}<span className="c3-term-i" aria-hidden="true">ⓘ</span></Tip>
+}
+
+// Text in which the first mention of each technical word gets an ⓘ tooltip.
+export function Rich({ text }) {
+  if (typeof text !== 'string') return text ?? null
+  return linkTerms(text, TERM_NAMES).map((part, index) => part.term
+    ? <Term key={index} name={part.term}>{part.text}</Term>
+    : <Fragment key={index}>{part.text}</Fragment>)
+}
+
+// Panel heading: a plain title, an optional lead line, the technical method in a small grey tag,
+// then one line on what the panel shows and one on how to read it.
+export function PanelHead({ title, lead, method, shows, read, as: Heading = 'h3', id }) {
+  return <div className="c3-panel-head">
+    <Heading id={id}>{title}</Heading>
+    {lead && <p className="c3-lead">{lead}</p>}
+    {method && <span className="c3-method-tag"><Rich text={method} /></span>}
+    {shows && <p className="c3-shows"><b>{LABELS.shows}</b> <Rich text={shows} /></p>}
+    {read && <p className="c3-read"><b>{LABELS.read}</b> <Rich text={read} /></p>}
+  </div>
 }
 
 // Counts from 0 once `active` (critically damped; reduced motion jumps straight to the value).

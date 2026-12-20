@@ -293,7 +293,7 @@ html[data-theme='dark'] .c3-factor-tip { color: #0B1020; background: #E6E8F2; }
 
 /* ---------- Confidence ---------- */
 .c3-ranges { display: grid; gap: 10px; }
-.c3-range { display: grid; grid-template-columns: minmax(120px, 28%) minmax(0, 1fr) 110px 110px; align-items: center; gap: 14px; font-size: 12.5px; }
+.c3-range { display: grid; grid-template-columns: minmax(120px, 26%) minmax(0, 1fr) 84px 176px; align-items: center; gap: 14px; font-size: 12.5px; }
 .c3-range-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
 .c3-range-track { position: relative; height: 12px; border-radius: 6px; background: var(--c3-raised); border: 1px solid var(--color-border); }
 .c3-range-band { position: absolute; top: 1px; bottom: 1px; min-width: 6px; border-radius: 5px; background: color-mix(in srgb, var(--color-primary) 30%, transparent); transform-origin: center; transform: scaleX(0); transition: transform 700ms var(--c3-ease); transition-delay: calc(var(--i) * 70ms); }
@@ -305,7 +305,7 @@ html[data-theme='dark'] .c3-factor-tip { color: #0B1020; background: #E6E8F2; }
 .c3-ranges.is-in .c3-range-point { opacity: 1; }
 .c3-ranges.is-in .c3-range-dot { transform: scale(1); }
 .c3-range-value { font: 500 12px var(--font-mono); color: var(--color-text-secondary); }
-.c3-range-prob { display: inline-flex; align-items: center; gap: 6px; font: 600 12px var(--font-mono); }
+.c3-range-prob { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; white-space: nowrap; }
 .c3-prob-ring circle { fill: none; stroke-width: 4; }
 .c3-prob-ring .track { stroke: var(--color-primary-soft); }
 .c3-prob-ring .value { stroke: var(--color-primary); stroke-linecap: round; stroke-dashoffset: 88; transition: stroke-dashoffset 900ms var(--c3-ease); }
@@ -319,9 +319,10 @@ html[data-theme='dark'] .c3-factor-tip { color: #0B1020; background: #E6E8F2; }
 .c3-stat { display: grid; gap: 4px; padding: 14px; border-radius: 12px; background: var(--c3-raised); border: 1px solid var(--color-border); }
 .c3-stat > small { font-size: 11.5px; color: var(--color-text-secondary); }
 .c3-stat > strong { font: 600 18px var(--font-heading); }
-.c3-stat > strong.c3-stability-text { text-transform: capitalize; }
+.c3-stat > strong.c3-stability-text { font-size: 16px; }
+.c3-stat > small.c3-stat-sub { margin-top: -2px; }
 .c3-stat-icon { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 9px; color: var(--color-primary); background: var(--color-primary-soft); }
-.c3-stability-text.high { color: var(--c3-up-text); } .c3-stability-text.low { color: var(--c3-down-text); } .c3-stability-text.medium { color: var(--c3-amber); }
+.c3-stability-text.high { color: var(--c3-up-text); } .c3-stability-text.low { color: var(--c3-down-text); } .c3-stability-text.medium,.c3-stability-text.moderate { color: var(--c3-amber); }
 
 /* ---------- Top 5 ---------- */
 .c3-jobs { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
@@ -890,6 +891,37 @@ html[data-theme='dark'] .c3-gc-dot circle:not(.top) { fill: #A5B4FC; }
   .c3-nocv { padding: 28px 16px; }
   .c3-sample-actions { margin-left: 52px; }
 }
+
+/* ---------- Plain-language panel heads: method tag, "What this shows", "How to read it", ⓘ terms ---------- */
+.c3-panel-head { margin-bottom: 16px; }
+.c3-panel-head > h3 { margin: 0 0 6px; }
+.c3-lead { margin: 0 0 8px; font-size: 14px; font-weight: 600; color: var(--color-text); }
+.c3-method-tag { display: inline-block; margin: 0 0 8px; padding: 2px 9px; border-radius: 6px; font-size: 11px; font-weight: 600; line-height: 1.6;
+  color: var(--color-text-secondary); background: var(--c3-raised); border: 1px solid var(--color-border); }
+.c3-shows, .c3-read { margin: 0; font-size: 13px; line-height: 1.55; color: var(--color-text-secondary); }
+.c3-shows + .c3-read { margin-top: 3px; }
+.c3-shows > b, .c3-read > b { font-weight: 600; color: var(--color-text); }
+.c3-term { border-bottom: 1px dotted currentColor; cursor: help; }
+.c3-term-i { margin-left: 2px; font-size: .85em; font-weight: 700; color: var(--color-primary); }
+.c3-hero .c3-term-i { color: #C7D2FE; }
+.c3-hero .c3-term .c3-tip-body { top: calc(100% + 8px); bottom: auto; }
+.c3-hint { margin: 0 0 10px; font-size: 12.5px; line-height: 1.5; color: var(--color-text-secondary); }
+.c3-subhead { margin: 22px 0 4px; font-size: 14px; }
+.c3-tab-help { margin: 0 0 16px; padding: 10px 12px; border-radius: 12px; background: var(--c3-raised); border: 1px solid var(--color-border); }
+.c3-tab-help .c3-method-tag { background: var(--color-surface); }
+
+/* Hero: "Your best job:" above the title and the note under the score. */
+.c3-hero-lead { display: block; margin-bottom: 2px; font-size: .5em; font-weight: 600; letter-spacing: 0; }
+.c3-gauge-note { max-width: 230px; margin: 0; text-align: center; font-size: 11.5px; line-height: 1.45; color: #E0E7FF; }
+
+/* What if: the sentence under each skill. */
+.c3-action-main { font-size: 12.5px; line-height: 1.45; color: var(--color-text-secondary); }
+.c3-action-main strong { color: var(--color-text); }
+
+/* Evidence colour key: clear / partly clear / unclear. */
+.c3-evidence-key { display: inline-flex; flex-wrap: wrap; gap: 10px; }
+.c3-evidence-key i { display: inline-block; width: 8px; height: 8px; margin-right: 4px; border-radius: 2px; }
+.c3-evidence-key i.high { background: var(--c3-up); } .c3-evidence-key i.medium { background: var(--c3-gold); } .c3-evidence-key i.low { background: var(--c3-down); }
 
 /* ---------- Responsive ---------- */
 @media (max-width: 1100px) {
