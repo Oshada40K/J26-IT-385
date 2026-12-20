@@ -2,20 +2,11 @@
 // five simple steps, and the screen shown before a CV is uploaded.
 import { Link } from 'react-router-dom'
 import Icon from '../../components/Icon.jsx'
+import { CHAPTERS, CHAPTER_STEP } from '../../content/component03Text.js'
 
-// The five chapters of the page (ids are used by the chapter menu).
-export const CHAPTERS = [
-  { id: 'c3-ch-match', number: 1, title: 'Your best match', icon: 'career',
-    text: 'The career that fits you best, its match score out of 100, and the main reasons for it.' },
-  { id: 'c3-ch-personality', number: 2, title: 'Your personality', icon: 'personality',
-    text: 'How the results of your Personality analysis added points to your career scores.' },
-  { id: 'c3-ch-compare', number: 3, title: 'Compare careers', icon: 'grid',
-    text: 'Your top 5 careers, why your #1 ranks above any other career you pick, and how many jobs are open.' },
-  { id: 'c3-ch-plan', number: 4, title: 'Plan your next steps', icon: 'roadmap',
-    text: 'Choose a dream career, see which skills would raise your score most, and try changes yourself.' },
-  { id: 'c3-ch-trust', number: 5, title: 'How sure can you be?', icon: 'check',
-    text: 'How stable your ranking is, automatic checks on the explanation, and how everything is calculated.' },
-]
+// The five chapters of the page (ids are used by the chapter menu); names and text live in
+// src/content/component03Text.js.
+export { CHAPTERS }
 
 // Shown on Career prediction before a CV is uploaded: no results are shown as if they were yours.
 const PREVIEW = [
@@ -49,7 +40,7 @@ export function Chapter({ id }) {
   return <header id={id} className="c3-chapter">
     <span className="c3-chapter-num" aria-hidden="true">{chapter.number}</span>
     <div>
-      <h2><span className="sr-only">Step {chapter.number}: </span>{chapter.title}</h2>
+      <h2><span className="sr-only">{CHAPTER_STEP(chapter.number)}</span>{chapter.title}</h2>
       <p>{chapter.text}</p>
     </div>
   </header>

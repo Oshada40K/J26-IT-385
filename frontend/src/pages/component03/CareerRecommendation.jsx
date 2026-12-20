@@ -8,7 +8,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import Icon from '../../components/Icon.jsx'
 import { useInViewport } from '../home/viewport.js'
-import { gainsByTechnology, isTechnicalFactor } from './c3Model.js'
+import { gainsByTechnology, isTechnicalFactor, usableUnknownSkills } from './c3Model.js'
+import { UNUSED } from '../../content/component03Text.js'
 import { ConfidenceSection, Hero, MethodSection, PathsSection, SkillsSection, TopJobsSection, WhatIfSection, WhySection } from './c3Sections.jsx'
 import { WhyNotSection } from './c3WhyNot.jsx'
 import { GoalSection, QualitySection } from './c3Goal.jsx'
@@ -106,6 +107,10 @@ export default function CareerRecommendation() {
   // Soft skills from the student's own saved Personality analysis (Component 2), not the sample profile.
   const ownPersonality = [best, top, why].some(r => r?.soft_source === 'component02')
   const skippedPersonality = [best, top, why].some(r => r?.soft_source === 'skipped')
+  // CV words that are not in the O*NET catalogue, without headings like "Page 2".
+  const unusedSkills = usableUnknownSkills(best?.unrecognised_skills || [])
+  // Tool names that can appear in the plain-language story (shown with their short names).
+  const storyTools = why ? [...why.matched_technologies, ...why.skills_to_learn, ...(extra?.counterfactuals?.actions || []).map(a => a.technology)] : []
 
   // Interactions: what-if preview on the gauge, factor -> reason highlight, chip -> what-if row.
   const heroRef = useRef(null)
@@ -190,7 +195,6 @@ export default function CareerRecommendation() {
             matchedCount={why?.matched_technologies.length || 0}
             skills={why?.matched_technologies || []}
             uncertainty={extra?.uncertainty}
-            meaning={metadata.score_meaning}
             preview={preview}
             onWhy={() => scrollTo('c3-why')}
           />
@@ -198,7 +202,7 @@ export default function CareerRecommendation() {
         {why && (
           <>
             <WhySection reasons={why.key_reasons} factors={why.factors} score={why.match_score} shapText={why.explanation.split(/(?<=\.)\s+/).filter(Boolean)} focus={focus} onFocus={setFocus} />
-            {!experienceMode && <NarrativeSection />}
+            {!experienceMode && <NarrativeSection tools={storyTools} />}
             <SkillsSection matched={why.matched_technologies} toLearn={why.skills_to_learn} gains={gainsByTechnology(extra?.counterfactuals?.actions)}
               target={extra?.counterfactuals?.target || best?.best_job} highlightMatched={Boolean(focus && isTechnicalFactor(focus))} onLearn={showSkill} />
           </>
@@ -242,11 +246,7 @@ export default function CareerRecommendation() {
         {metadata && <Chapter id="c3-ch-trust" />}
         {extra && <ConfidenceSection unc={extra.uncertainty} stability={extra.explanation_stability} />}
         {metadata && !experienceMode && <QualitySection candidateId={metadata.candidate_id} />}
-        {best?.unrecognised_skills?.length > 0 && (
-          <p className="c3-note c3-unrecognised">
-            Skills in your CV that are not in the O*NET catalogue, so they were not used: {best.unrecognised_skills.join(', ')}
-          </p>
-        )}
+        {unusedSkills.length > 0 && <p className="c3-note c3-unrecognised">{UNUSED.line(unusedSkills.join(', '))}</p>}
         {metadata && <MethodSection data={metadata} />}
         {metadata && <StudySection />}
       </div>
